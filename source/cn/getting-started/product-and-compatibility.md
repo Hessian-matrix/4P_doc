@@ -8,7 +8,7 @@
 
 硬件标识、软件 `2.0.0`、文档和 SO ABI 独立识别。参数受支持不等于所有模式/负载/时长已通过；当前高帧率、压力、长录及外设限制见{ref}`能力与验证边界 <capability-verification-boundary>`。
 
-当前 IMU 使用内核 IIO 公共 ABI 6.0：实体 `libicm42670.so.6.0.0`、SONAME `libicm42670.so.6`，九个导出均为 `ICM42670_X5_6.0`。设备必须已绑定匹配的内核 IIO V4 capture 模块；V2/V3 即使 host 模式也不兼容。全部 consumer 与匹配头文件/库成套重建并清除旧 major 工件，不建立跨 major 链接。启动 `camera_timestamp_path=observer|official`（默认 `official`）与 `imu_timestamp_mode=host|tmst`（默认 `host`）提供四种组合，共用同一二进制和 IIO 读取/owner，停止/重启后切换，无热切换或回退。host 保留 MONOTONIC，物理误差未知；tmst 增加基于内核 FIFO/UI 证据的有界仿射 RAW sample 映射，同时保留 MONOTONIC，`200µs` 计算 admission 与 IMU 输出桥合同不变，不代表物理精度。official 相机为未知物理上界的同帧 IRQ 派生估计，不启动 SIF MMIO observer，使用实际测量的逐组 realtime 桥括号；可用性优先不构成精度或任意负载稳定保证。保存/ROS2 保留原生时间和桥证据，提供独立 FSYNC 诊断，无用户态 SPI/spidev。见 [non-ROS 使用](../usage/non-ros-demo.md)、[ROS2 使用](../usage/ros2-demo.md) 与[数据合同](../development/data-contracts.md)。历史 observer + host 短窗证据不认证新默认，本次不新增实板验收，见{ref}`能力与验证边界 <capability-verification-boundary>`。软件、文档、ABI 与发布状态独立。
+当前 IMU 使用内核 IIO 公共 ABI 6.0：实体 `libicm42670.so.6.0.0`、SONAME `libicm42670.so.6`，九个导出均为 `ICM42670_X5_6.0`。设备必须已绑定匹配的内核 IIO V4 capture 模块；V2/V3 即使 host 模式也不兼容。全部 consumer 与匹配头文件/库成套重建并清除旧 major 工件，不建立跨 major 链接。启动 `camera_timestamp_path=observer|official`（默认 `official`）与 `imu_timestamp_mode=host|tmst`（默认 `host`）提供四种组合，共用同一二进制和 IIO 读取/owner，停止/重启后切换，无热切换或回退。host 保留 MONOTONIC，物理误差未知；tmst 增加基于内核 FIFO/UI 证据的有界仿射 RAW sample 映射，同时保留 MONOTONIC，`200µs` 计算 admission 与 IMU 输出桥合同不变，不代表物理精度。official 相机为未知物理上界的同帧 IRQ 派生估计，不启动 SIF MMIO observer，使用实际测量的逐组 realtime 桥括号；可用性优先不构成精度或任意负载稳定保证。保存/ROS2 保留原生时间和桥证据，提供独立 FSYNC 诊断，无用户态 SPI/spidev。见 [non-ROS 使用](../usage/non-ros-demo.md)、[ROS2 使用](../usage/ros2-demo.md) 与[数据合同](../development/data-contracts.md)。默认 official + host 已完成有限范围实板验收，见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`；不外推其余三组合或物理精度。软件、文档、ABI 与发布状态独立。
 
 | 交付物 | 用户入口 |
 |---|---|
@@ -59,3 +59,5 @@ V2 系统镜像已完成制作并已有烧录启动的设备；当前匹配镜�
 ```
 
 部署时按整包更新和校验：non-ROS使用`manifest.sha256`，ROS2 install使用archive checksum和runtime `abi_manifest.sha256`。不要只替换单个可执行文件或单个`.so`；运行包中的程序、头文件和运行库应来自同一经验证的软件包，不能根据文档修订号判断软件或 ABI 是否匹配。
+
+上方官网镜像 URL 保持原样；本次公开 ABI6 应用包与文档更新不表示该下载已含 IIO V4。当前已验收组成与兼容前提见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`。

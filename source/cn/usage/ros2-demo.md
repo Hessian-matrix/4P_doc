@@ -135,7 +135,7 @@ ros2 run robobaton_4p_ros2_demo robobaton_sensors_node --ros-args -p camera_time
 
 两参数声明后只读，切换须停止并重启节点，不能用 `ros2 param set` 热切换。即使禁用该传感器，非法值也在硬件启动前拒绝。consumer 显式设置 `SC132_TIMESTAMP_PATH`。默认 official 使用同帧 RAW IRQ `timestamps − (tv − trig_tv) × 1000`，AON 微秒 delta 转 ns，不启动 SIF MMIO observer，因此其 `500µs` 调度窗口准入不再终止默认采集。整组 RAW→realtime 使用实际测量桥括号，超过 observer 的 `200µs` 投影预算也不因宽度停止，不替换为当前时刻；official 有界 timing validity `0`、uncertainty `UINT32_MAX` 表示精度未知，不表示图像无效或物理同步。显式 observer 是诊断／精度选择，保留严格 `500µs` SIF 与 `200µs` 投影准入及失败停止。host 保留 MONOTONIC，无物理上界；tmst 依据内核拥有的 FIFO/UI 跳变证据，由用户态解绕/有界仿射拟合到 RAW，`200µs` 计算 admission 和 IMU 输出桥合同不变，均不是物理精度。真实非法元数据、时钟读取／算术、传输、所有权及设备故障仍失败，不承诺任意负载无退出；提供独立 FSYNC 诊断，无失败回退、spidev 或自动帧关联。
 
-每种组合均要求设备已绑定匹配的 **内核 IIO V4 capture 模块**；现有 V2/V3 模块即使 host 模式也不兼容。应用部署不更新内核模块。历史 non-ROS observer + host 短窗证据不认证新默认，本次不新增实板或四组合验收，见{ref}`能力与验证边界 <capability-verification-boundary>`与[数据合同](../development/data-contracts.md)。
+每种组合均要求设备已绑定匹配的 **内核 IIO V4 capture 模块**；现有 V2/V3 模块即使 host 模式也不兼容。应用部署不更新内核模块。当前默认 official + host 的 ROS2 四路图像、IMU/timing、速率及启停验收见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`；不认证其余三组合、跨机 DDS 或全部编码路径，另见[数据合同](../development/data-contracts.md)。
 
 ## 快速检查
 
@@ -224,7 +224,7 @@ FastDDS SHM 和环境变量检查：
 | `imu.frame_id` | `robobaton_imu_link` | 消息来源标识；V2 物理轴向尚待确认，见[数据合同](../development/data-contracts.md#imu)。 |
 | `imu.publish_temperature` | `true` | 是否发布 `/robobaton/imu/temperature`。 |
 
-默认 monitor 稳定窗口应接近配置800Hz，相机和 IMU 速率独立。库按唯一 IIO name 发现设备，不假定编号；旧 `imu.read_mode` 与旧 FSYNC 关联参数不再支持；当前独立诊断参数为 `imu_fsync_diagnostics`。
+默认 monitor 稳定窗口应接近配置800Hz，相机和 IMU 速率独立。库按唯一 IIO name 发现设备，不假定编号；旧 `imu.read_mode` 与旧 FSYNC 关联参数不再支持；当前独立诊断参数为 `imu.fsync_diagnostics`。
 
 节点需要相机 `observer` FIFO/60（`official` 不启动该线程）、IMU owner FIFO/20、发布 RR/3 的实时调度权限，失败拒绝启动，不自动修改系统设置。STOP 保持 callback 接纳、排空 consumer 后终结；最终 health 含失败 stop 诊断、scan、record/ACK、fatal/尾部，不能由 topic 存在或发送计数证明 DDS 到达。
 
@@ -243,4 +243,4 @@ compressed topic 是标准 `CompressedImage` JPEG payload。插件只在有 `/im
 
 `CameraInfo` 只带当前帧宽高，畸变模型和标定矩阵为空。IMU orientation 不可用，消息设置 `orientation_covariance[0] = -1.0`；gyro/accel 协方差当前不伪造。`robobaton_imu_link` 只标识 IMU 消息来源；它不建立到相机、base、optical frame 或其他坐标系的变换，也不声明 TF 或外参。
 
-`imu_fsync_diagnostics` 为只读 bool 启动参数，默认 `true`，可用 `--ros-args -p imu_fsync_diagnostics:=false` 关闭。六个诊断字段复用 timing v3 topic，不增加帧关联或物理同步承诺。
+`imu.fsync_diagnostics` 为只读 bool 启动参数，默认 `true`，可用 `--ros-args -p imu.fsync_diagnostics:=false` 关闭。六个诊断字段复用 timing v3 topic，不增加帧关联或物理同步承诺。

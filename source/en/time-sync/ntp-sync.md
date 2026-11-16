@@ -34,6 +34,8 @@ A running process is not proof of synchronization. If the system lacks these too
 
 The current flashed image starts `ntpd` at boot and provides `ntpq`. Without a usable time source, a board may still show year `2000`, no association in `ntpq -pn`, and `leap_alarm` / `sync_unspec` / `stratum=16` in `ntpq -c rv`. This means unsynchronized time, not failed sensor acquisition. Check networking, DNS, and the chosen source, or configure a trusted LAN source below. Synchronize before recording, not by manually setting time during acquisition.
 
+During matched-composition power-loss recovery, the initial year was 2000; time was subsequently acquired within the same application process, with `leap_none / clock_sync` confirmed around 336 seconds after boot. Network observation did not cover the first step itself. This does not guarantee UTC accuracy, sustained lock, or a fixed convergence time; check before each recording. See {ref}`Current Acceptance Scope <public-runtime-acceptance>`.
+
 ## Change NTP Servers
 
 Run the following on the board as `root`. Exit demos, ROS2 nodes, and other timestamp-sensitive tasks first; keep `cam-service` running. Do not run another service disciplining `CLOCK_REALTIME` at the same time. See [Time Synchronization](system-time-sync.md) for the PTP direction.

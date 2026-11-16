@@ -34,6 +34,8 @@ command -v ntpq
 
 当前烧录镜像已确认开机启动 `ntpd` 并提供 `ntpq`。未取得授时时，实板可出现初始年份仍为 `2000`、`ntpq -pn` 无 association、`ntpq -c rv` 显示 `leap_alarm` / `sync_unspec` / `stratum=16`；这是未同步，不是传感器采集失败。先检查网络、DNS 与所选时间源，或按下节配置可信局域网源，完成同步后再录制；不要在采集中直接校时。
 
+当前匹配组成的真实断电恢复中，初始年份 2000，后续同一应用进程自动授时，开机约 336 秒确认 `leap_none / clock_sync`。网络观察未覆盖首次跳时瞬间，此结果不承诺 UTC 精度、持续锁定或固定收敛时间；每次录制前仍须检查，见{ref}`当前验收范围 <public-runtime-acceptance>`。
+
 ## 更换 NTP 服务器
 
 以下操作均在板端以 `root` 执行。先退出 demo、ROS2 节点和其他时间戳敏感任务，保持 `cam-service` 运行。不要同时运行另一个校准 `CLOCK_REALTIME` 的服务；PTP 的使用方向见[时间同步](system-time-sync.md)。

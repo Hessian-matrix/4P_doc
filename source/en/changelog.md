@@ -2,6 +2,12 @@
 
 This file records user-visible updates in the RoboBaton 4P public delivery, following the shared [Documentation Version Policy](release-and-support.md#documentation-version-policy). Documentation revisions on this page do not automatically change software versions and are distinct from SO SONAME/ABI versions.
 
+## 2.0.89 - 2026-11-17
+
+- Refresh the non-ROS repository's prebuilt `demo/` with the accepted complete ABI6 runtime payload. Public provenance binds an independent Demo commit; explicit `--portable` verification retains source, payload, symlink, and ABI checks without requiring original build-host files.
+- Synchronize default official + host results for capture, ROS2, short-recording readback, same-composition pre-reflash 30-minute recording, bidirectional USB stress, reboot, and non-recording power-loss recovery; retain LPWM warnings, host-to-board USB retransmissions, and unverified scope.
+- Align ABI6/IIO V4 prerequisites and the ROS2 `imu.fsync_diagnostics` parameter name. Software remains `2.0.0`; the existing official image download is unchanged.
+
 ## 2.0.88 - 2026-11-16
 
 - Frame-count verification uses a null output instead of writing another full MP4 copy; read and counting failures remain errors.

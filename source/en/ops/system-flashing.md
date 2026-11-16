@@ -10,13 +10,17 @@ Current images support **holding SW1 during power-on/reset to enter Fastboot and
 
 | Item | Status |
 |---|---|
-| V2 factory system image | Built; the booted system and preinstalled applications have been inspected on a flashed device, not full system acceptance |
+| V2 factory system image | The matching accepted composition passed flashing, functional regression, reboot, and non-recording power-loss recovery. This does not update the existing download below; see the scope below |
 | Image-package identifier and download | `V2.0.0`: [4P_V2.0.0_image.tar.gz](https://www.hessian-matrix.com/wp-content/uploads/2026/automaticupdates/4P_V2.0.0_image.tar.gz); identify image packages separately from software and documentation versions |
 | SHA-256 and supported hardware | This page does not yet provide the release archive's SHA-256; confirm the checksum and supported hardware with Product Support before flashing |
 | Flashing tool and connection | XBurn; SW1 button + USB 3.0 data cable, without DEBUG_UART |
 | Procedure and configuration image | See below; the screenshot path is an example, not a required local directory |
 
 Download the complete image package from the table above. Before flashing, confirm supported hardware and the publisher-provided SHA-256. Contact [Product Support](../release-and-support.md) if compatibility cannot be confirmed, the checksum is unavailable, or the device cannot enter flashing mode.
+
+```{important}
+This update publishes the ABI6 application runtime and documentation only; **the image download above has not been rebuilt, replaced, or updated**. The shared `2.0.0` name does not establish that an older download contains ABI6/IIO V4. Current board results belong to the matched accepted image composition; see {ref}`Initial Runtime Package and Verified Scope <public-runtime-acceptance>`. Confirm the downloaded image against its own delivery inventory.
+```
 
 ## Button + USB Flashing
 
@@ -82,7 +86,7 @@ cat /usr/share/4p-applications/manifest.json
 | System time | A boot-started `ntpd` does not establish synchronization. Without a reachable source, the date may remain at its initial value; check [NTP Sync](../time-sync/ntp-sync.md) before recording |
 | Configuration lifecycle | The matching new implementation stores Wi-Fi, UART passwordless-login, and Demo autostart choices in `/etc/4p`. USB, DNS, Ethernet, and application YAML already reside in system. Normal reboot retains manual choices; reflashing system restores image contents even with retained userdata, without importing old Wi-Fi, UART, or autostart registration state. Recording paths are unchanged: do not delete bags, MP4, or logs to reset settings. Refer to older images' own delivery notes for their behavior; replacing only the Demo package cannot complete the system-entry cutover. |
 
-Use the preinstalled applications per [First Power-On](../getting-started/first-boot.md), without reinstalling or launching a second instance. Checks on the flashed device cover non-ROS/ROS2 checksum manifests, actual non-ROS loaded libraries, and ROS2 version queries in the package environment. They do not replace ROS2 topic/DDS, all USB modes, recording, long-duration, or repeated-reboot acceptance. Establish image compatibility from its delivery instructions and checksums, not software or documentation versions.
+Use the preinstalled applications per [First Power-On](../getting-started/first-boot.md), without reinstalling or launching a second instance. Beyond manifests and loaded libraries, the matching accepted composition passed capture, ROS2, short recording, default-NCM stress, normal reboot, and non-recording power-loss recovery. See {ref}`Initial Runtime Package and Verified Scope <public-runtime-acceptance>` without extending results to all USB modes or arbitrary duration. Establish image compatibility from its delivery instructions and checksums, not software or documentation versions.
 
 ## Runtime Package Updates
 

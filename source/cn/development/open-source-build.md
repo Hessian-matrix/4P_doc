@@ -41,7 +41,7 @@ RoboBaton_4P_ROS2_demo
 
 non-ROS `runtime-provenance.json` 使用 v3：普通文件字节与链接原始文本分别绑定，源码输入中的链接按链接文本哈希。旧 provenance 的运行包须用当前脚本重新生成；软件版本与 SONAME/ABI 不因此改变。两个 SHA-256 manifest 仍包含别名解析后的字节哈希，不能单独代替链接元数据检查。
 
-当前成套库为 ICM42670 `libicm42670.so.6.0.0`、SONAME `libicm42670.so.6`、九个导出均为 `ICM42670_X5_6.0`；SC132 `libsc132.so.3.0.0`、SONAME `libsc132.so.3`、`LIBSC132_3.0`；PRRTSP `libprrtsp.so.2.0.1`、SONAME `libprrtsp.so.2`、`LIBPRRTSP_2.0`。同步公开头文件与库，移除 ICM42670 旧 `.2/.3/.4/.5` 及 SC132 旧 `.2` 库，成套重建所有 consumer，不建立跨 major 链接。四种启动时间戳组合使用相同二进制/IIO 采集，不构建方案专属二进制；当前默认相机 official + IMU host，见 [non-ROS 使用](../usage/non-ros-demo.md) 与 [ROS2 使用](../usage/ros2-demo.md)。每种 IMU 模式均要求匹配的内核 IIO V4 capture 模块，现有 V2/V3 不兼容；公开 demo 构建/package verifier 不构建、安装或升级内核模块。软件 `2.0.0`、硬件 V2.2、文档修订及 SO ABI 独立。历史 non-ROS observer + host 短窗证据不认证新默认；本次无新增实板验收，编译成功也不认证四组合运行、吞吐、压力或长录，见{ref}`能力与验证边界 <capability-verification-boundary>`。
+当前成套库为 ICM42670 `libicm42670.so.6.0.0`、SONAME `libicm42670.so.6`、九个导出均为 `ICM42670_X5_6.0`；SC132 `libsc132.so.3.0.0`、SONAME `libsc132.so.3`、`LIBSC132_3.0`；PRRTSP `libprrtsp.so.2.0.1`、SONAME `libprrtsp.so.2`、`LIBPRRTSP_2.0`。同步公开头文件与库，移除 ICM42670 旧 `.2/.3/.4/.5` 及 SC132 旧 `.2` 库，成套重建所有 consumer，不建立跨 major 链接。四种启动时间戳组合使用相同二进制/IIO 采集，不构建方案专属二进制；当前默认相机 official + IMU host，见 [non-ROS 使用](../usage/non-ros-demo.md) 与 [ROS2 使用](../usage/ros2-demo.md)。每种 IMU 模式均要求匹配的内核 IIO V4 capture 模块，现有 V2/V3 不兼容；公开 demo 构建/package verifier 不构建、安装或升级内核模块。软件 `2.0.0`、硬件 V2.2、文档修订及 SO ABI 独立。默认 official + host 的当前实板验收见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`；编译成功或默认组合验收均不认证其余三组合、全部负载或任意时长。
 
 当前匹配的 Buildroot 镜像负责提供 `/usr/bin/python3`、C++/SDK 运行库及 `/opt/ros/humble`；应用包负责各自程序、配置、匹配 producer 和工具。ROS2 install 还携带指定的传递依赖与 NumPy 所需 BLAS/LAPACK/Fortran 库，不是只有两个 producer；它不替代系统解释器或 BSP。烧录设备已检查 Python `3.10.12`、non-ROS 实际加载及 ROS2 包环境下版本/包查询。构建和 package/install verifier 不等于全部运行路径已验证，见[当前镜像组成](../ops/system-flashing.md)。
 
@@ -184,8 +184,10 @@ TOOLCHAIN_FILE="$TOOLCHAIN_FILE" scripts/package_runtime.sh
 手动校验已生成运行包：
 
 ```bash
-python3 scripts/verify_runtime_package.py demo
+python3 scripts/verify_runtime_package.py demo --portable
 ```
+
+公开预编译 ABI6 包的身份与实板范围见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`。`--portable` 仍检查来源提交／输入、载荷、符号链接、ELF 和 ABI，但不要求原构建机的编译器／toolchain 文件；不是可复现构建认证。构建机可省略该选项核验本地原始工具链。`--write-provenance --standalone-source` 可生成不依赖主仓历史的公开来源；默认组合工作区打包仍记录父仓 gitlink。
 
 自定义 `--build-dir` 必须位于源码仓库内，例如 `build_public_cross`。源码或运行包发生变化后需重新打包；来源验证会拒绝与打包快照不一致的文件。
 
