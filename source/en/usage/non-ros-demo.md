@@ -70,7 +70,7 @@ All functionality is on **one homepage**, without switching between camera, IMU,
 | Live summary | Camera connection count, source capture state, native/preview rates, and sensor temperature; assess connection and capture states separately. |
 | Cameras | CAM1–CAM4 in a 2×2 grid, with source resolution, frame rate, and codec beside the heading; double-click an image to expand/restore it. |
 | Inertial Attitude | Coordinate-model illustration, Roll/Pitch/relative Yaw, and automatic stationary bias-estimation status; Calibrate Gyro Bias and Reset Relative Heading affect browser preview only. |
-| Raw Six-Axis Telemetry | X/Y/Z acceleration (`m/s²`), angular rate (`rad/s`), and last-second trends; native/preview rates, sample sequence, and temperature below. No GPIO/mapper counters absent from ABI5 are displayed. |
+| Raw Six-Axis Telemetry | X/Y/Z acceleration (`m/s²`), angular rate (`rad/s`), and last-second trends; native/preview rates, sample sequence, and temperature below. No GPIO/mapper counters absent from ABI6 are displayed. |
 | Recording and Saving | ROS bag or MP4, runtime/eMMC or TF; start/stop/query, device-timed duration, and written size. Expand details for the output path and final outcome. |
 | Diagnostics | Expand below the workspace for source state, per-camera browser reception/decoding, fps, and packet loss. Browser fields not reported show `unknown`. |
 
@@ -78,7 +78,7 @@ At **≥1440px** wide (CSS pixels), cameras, attitude, six-axis telemetry, and r
 
 The video grid and expanded camera preserve the complete source aspect ratio without cropping/stretching, retaining source-image bars. Focus an image and press Enter/Space to expand/restore; `Esc` only returns to the grid, without stopping recording. If autoplay is blocked, use Click to Play on the image. CAM1–CAM4 correspond to internal `camera_id` 0–3; APIs, recording filenames, and indices still use internal IDs. Side-by-side images do not establish display synchronization or FSYNC accuracy.
 
-Switching languages, expanding video, or expanding/collapsing advanced options, details, or diagnostics does not recreate WebRTC, SSE, or the attitude Worker, change device recording, or clear accepted bias in the current page. **Refreshing restores browser-local recording defaults and clears attitude bias, but does not stop device recording**; query actual state after reopening. The page does not control camera resolution, frame rate, exposure, or native IMU rate; configure these startup parameters through YAML/CLI and restart the application. Current IIO V3/ABI5 provides no FSYNC configuration or association.
+Switching languages, expanding video, or expanding/collapsing advanced options, details, or diagnostics does not recreate WebRTC, SSE, or the attitude Worker, change device recording, or clear accepted bias in the current page. **Refreshing restores browser-local recording defaults and clears attitude bias, but does not stop device recording**; query actual state after reopening. The page does not control camera resolution, frame rate, exposure, or native IMU rate; configure these startup parameters through YAML/CLI and restart the application. Current IIO V4/ABI6 provides independent FSYNC diagnostics configuration without camera-frame association.
 
 ### Web Recording Control
 
@@ -193,7 +193,7 @@ At startup, `sensor_demo` reads `config/sensor_config.yaml` under `DEMO_DIR`, or
 Default configuration structure:
 
 ```yaml
-camera_timestamp_path: observer
+camera_timestamp_path: official
 imu_timestamp_mode: host
 camera:
   # width/height: 1280x1088 (default), 640x480, 720x480, or 1280x720, either axial orientation
@@ -230,7 +230,7 @@ save_data:
 
 Boundaries:
 
-- Top-level `camera_timestamp_path` accepts `observer` (default) or `official`; top-level `imu_timestamp_mode` accepts `host` (default) or `tmst`. They are not fields under `camera`/`imu`. CLI `--camera-timestamp-path` and `--imu-timestamp-mode` override YAML. Stop and restart to change them; invalid values are rejected before hardware startup.
+- Top-level `camera_timestamp_path` accepts `official` (default) or `observer`; top-level `imu_timestamp_mode` accepts `host` (default) or `tmst`. They are not fields under `camera`/`imu`. CLI `--camera-timestamp-path` and `--imu-timestamp-mode` override YAML. Stop and restart to change them, without hot switching or failure fallback; invalid values are rejected before hardware startup.
 
 - `camera.width` / `camera.height` support `1280x1088` (default), `640x480`, `720x480`, `1280x720`, either axial orientation; other values are rejected before the camera starts.
 - The full four-camera path is fixed to four channels; single-sensor diagnostics use `cam_demo --camera-id`.
@@ -272,14 +272,14 @@ For YAML use, choose one row and set the two top-level keys in `config/sensor_co
 
 | Combination | `camera_timestamp_path` | `imu_timestamp_mode` |
 |---|---|---|
-| Default | `observer` | `host` |
-| Observer + sensor TMST | `observer` | `tmst` |
-| Official + host | `official` | `host` |
+| Default: Official + host | `official` | `host` |
 | Official + sensor TMST | `official` | `tmst` |
+| Observer + host (explicit diagnostic/precision) | `observer` | `host` |
+| Observer + sensor TMST (explicit diagnostic/precision) | `observer` | `tmst` |
 
-Camera consumers set `SC132_TIMESTAMP_PATH` explicitly before startup; direct library use defaults to observer when the variable is unset. Observer retains the `500µs` SIF capture-window admission. Official uses the same frame's RAW IRQ `timestamps − (tv − trig_tv) × 1000`, never starts the SIF observer, and reports timing validity `0` with uncertainty `UINT32_MAX` (unknown physical bound). Host preserves MONOTONIC with unknown physical error. TMST unwraps kernel-owned FIFO/UI transition evidence into bounded affine RAW sample time with a `200µs` computational admission, not physical accuracy. No mode restores FSYNC, spidev, or automatic fallback. See [Data Contracts](../development/data-contracts.md).
+Camera consumers set `SC132_TIMESTAMP_PATH` explicitly before startup; direct library use also defaults to `official` when unset. Official uses same-frame RAW IRQ `timestamps − (tv − trig_tv) × 1000` (AON microsecond delta converted to ns), never starting the SIF MMIO observer, so scheduling overruns of its `500µs` window no longer terminate default capture. Each group uses the actually measured RAW-to-realtime bridge bracket even when wider than observer's `200µs` projection-admission budget, without stopping solely for bracket width or substituting current time for the trigger. Official bounded timing validity `0`/uncertainty `UINT32_MAX` certify no finite accuracy; they mean neither invalid imagery nor physical synchronization. Explicit observer is a diagnostic/precision option retaining strict `500µs` SIF capture admission, `200µs` output-projection admission, and fatal failures. Host preserves MONOTONIC with unknown physical error; tmst unwraps kernel-owned FIFO/UI transition evidence into bounded affine RAW sample time with unchanged `200µs` computational admission, not physical accuracy. IMU output-bridge contracts are unchanged. Actual invalid metadata, clock-read/arithmetic, transport, ownership, and device failures still fail. Availability-first does not guarantee arbitrary-load no-exit operation. Independent FSYNC diagnostics are available; no mode restores spidev or automatic fallback. See [Data Contracts](../development/data-contracts.md).
 
-**Prerequisite for every pair:** a matching kernel IIO V3 capture module must already be bound. The existing V2 module is incompatible even for host; app deployment does not upgrade it. See {ref}`Capability and Verification Boundaries <capability-verification-boundary>` for the current non-ROS HO short smoke and unverified scope.
+**Prerequisite for every pair:** a matching kernel IIO V4 capture module must already be bound. V2/V3 are incompatible even for host; app deployment does not upgrade it. See {ref}`Capability and Verification Boundaries <capability-verification-boundary>` for historical non-ROS observer + host smoke evidence and unverified scope. It does not certify the new default; this update adds no board or four-way acceptance.
 
 (non-ros-save)=
 
@@ -305,7 +305,7 @@ cd /root/demo
 
 MP4 mode requires `rtsp.codec: h264`, the full four-channel camera mask `0x0f`, and must not enable `--record-bag` or `record-frame-skip` at the same time. The configured final output directory must not end with `.partial`; if the target directory or a same-named `.partial` already exists, the program automatically writes to the sibling `<dirname>-YYYYMMDDTHHMMSSZ[-NNNN]`, and the exit summary `SENSOR_MP4_RESULT path=` gives the real directory.
 
-Current MP4 sessions contain `camera0.mp4` through `camera3.mp4`, four `cameraN_timestamps.csv`, extended `imu.csv`, `exposure.jsonl`, `camera_params.yaml`, `session_status.json`, and `publication_receipt.json`, without an FSYNC sidecar. Image CSV uses microsecond-quantized realtime group times; exposure sidecars retain per-camera input observations. IMU CSV `sample_realtime_ns` comes from the output bridge and retains MONOTONIC, RAW, burst/sequence/generation, origin, and bridge bases/half-width. See [Data Contracts](../development/data-contracts.md). `.partial` is recovery only.
+Current MP4 sessions contain `camera0.mp4` through `camera3.mp4`, four `cameraN_timestamps.csv`, extended `imu.csv`, `exposure.jsonl`, `camera_params.yaml`, `session_status.json`, and `publication_receipt.json`, with FSYNC diagnostic columns in `imu.csv`, without a separate sidecar. Image CSV uses microsecond-quantized realtime group times; exposure sidecars retain per-camera input observations. IMU CSV `sample_realtime_ns` comes from the output bridge and retains MONOTONIC, RAW, burst/sequence/generation, origin, and bridge bases/half-width. See [Data Contracts](../development/data-contracts.md). `.partial` is recovery only.
 
 To convert to a JPEG dataset offline, use the scripts in the public demo repository on the host:
 
@@ -442,7 +442,7 @@ V2 `accel_mps2` outputs `[X, Y, Z]`; PCB orientation and signs still need six-fa
 
 The library, standalone demos, and checked-in default YAML all use `800Hz`; explicit CLI values can override YAML. Distinguish supported rates, defaults, and the actual configuration after site-specific changes.
 
-The kernel IIO V3 driver owns IMU SPI/INT1; the older V2 module is incompatible. Discover the unique `icm42670-capture` instance and validate its control node without fixed device numbers. Buffer defaults to4096, API accepts powers of two in256..8192; watermark1 and seven native ODRs. Both modes use this same capture path, without userspace SPI/spidev, FSYNC, or automatic fallback.
+The kernel IIO V4 driver owns IMU SPI/INT1; the older V2/V3 modules are incompatible. Discover the unique `icm42670-capture` instance and validate its control node without fixed device numbers. Buffer defaults to4096, API accepts powers of two in256..8192; watermark1 and seven native ODRs. Both modes use this same capture path, with independent FSYNC diagnostics and without userspace SPI/spidev or automatic fallback.
 
 
 Realtime scheduling requires camera `observer` `SCHED_FIFO/60` (not started in `official`), IMU owner `SCHED_FIFO/20`, and consumers `SCHED_RR/3`. Failure rejects startup without automatic IRQ/debug/realtime-quota changes. The observer window remains `500µs`; official has unknown physical error. Neither IMU mode guarantees physical accuracy or zero loss.
@@ -499,7 +499,7 @@ The matching new system entry `/etc/init.d/S98sensor_demo_autostart` calls this 
 
 `stop`/`restart` identify this package's `bin/sensor_demo` and `bin/sensor_web` through `/proc/<pid>/exe`, using Linux pidfds to bind process identity; same-named processes from other directories are outside their scope. `stop` sends `SIGINT` only to the main process, which finalizes recordings, releases resources, and reaps the Web child. Stopping an already stopped program succeeds. The default wait is at most 1800 seconds; set `SENSOR_DEMO_STOP_TIMEOUT_S` to a positive number of seconds to adjust it. A timeout returns nonzero without force-killing; `restart` does not launch a replacement after stop failure. Runtime management requires Linux with pidfd support and Python 3.10 or newer.
 
-`restart` uses the package's `config/sensor_config.yaml`, not the previous command-line arguments. Background output defaults to `/userdata/sensor_demo_autostart.log`; override it with `SENSOR_DEMO_LOG_FILE`. Success means only that the new process did not exit within 2 seconds of startup, not camera/IMU/Web readiness; inspect the log and actual page. `stop`/`restart` do not change autostart registration or stop/restart `cam-service`; do not run them concurrently with manually launched camera applications.
+`restart` uses the package's `config/sensor_config.yaml`, not the previous command-line arguments. Background output defaults to `/userdata/sensor_demo_autostart.log`; override it with `SENSOR_DEMO_LOG_FILE`. Success requires all selected cameras and IMU data counters to advance continuously for at least 5 seconds. The startup health deadline defaults to 30 seconds; change it with `SENSOR_DEMO_START_TIMEOUT_S`. A private process channel reports progress independently of Web and log files; it does not certify WebRTC connectivity or long-term stability. On startup failure the launcher requests a normal stop of its new child and waits for cleanup without force-killing it. `stop`/`restart` do not change autostart registration or stop/restart `cam-service`; do not run them concurrently with manually launched camera applications.
 
 Boot autostart and `restart` override YAML with `--print-rate-hz 0`, disabling high-rate IMU sample blocks, including their metrics, while retaining startup information, errors, recording results, and final health summaries. Native IMU sampling, browser telemetry, and saved data are unchanged. Foreground `./sensor_demo` and argument-free `./start_sensor_demo.sh` still use YAML print settings. For detailed output, first stop the background instance gracefully, then run `./sensor_demo --print-rate-hz 10 --print-metrics` in the foreground. Logs remain append-only: existing logs are not cleared and no size limit is imposed.
 
@@ -592,3 +592,5 @@ TX-only options require `--mode tx`; `--fd` applies to TX or RX, and `--brs` als
 Application FD support is not board-level BSP integrity or sustained-throughput acceptance. Long FD payloads may be corrupted on affected BSPs; complete frame counts, no bus errors, or passing short frames do not establish reliability. Use the matching repaired BSP first, then verify long payloads byte-for-byte, FD/BRS flags, and bidirectional counts at a second physical node. Combined-load, latency, and error recovery are not fully closed; no throughput is promised for the current system composition. See {ref}`Capability and Verification Boundaries <capability-verification-boundary>`.
 
 Use `scripts/build_can_demo.sh` for a standalone build and `scripts/package_runtime.sh` for a full package; see [Building the Public Demo Source](../development/open-source-build.md).
+
+FSYNC startup configuration is `imu.fsync_diagnostics: true` by default; CLI `--imu-fsync-diagnostics off` disables it. It does not correct sample timestamps or associate camera frames; see the [FSYNC data contract](../development/data-contracts.md#independent-fsync-diagnostics) for fields and unresolved status.

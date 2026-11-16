@@ -63,7 +63,7 @@ RSS 包含存活对象、栈和分配器保留页，不等于泄漏字节；关�
 |---|---|
 | 现象 | `error while loading shared libraries` 或运行到 `bin/` 程序时报 `.so` 缺失。 |
 | 检查 | `ls -l /root/demo/lib`；从 `/root/demo` 顶层启动脚本运行；直接运行 `bin/` 前执行 `. ./env.sh`。 |
-| 正常结果 | `libsc132.so*`、`libicm42670.so*`、`libprrtsp.so*` 优先从 `/root/demo/lib` 加载；ICM 为 SONAME `libicm42670.so.5`、实体 `libicm42670.so.5.0.0`、九个 `ICM42670_X5_5.0` 导出及成套重建 consumer，无旧 `.2/.3/.4` 库或跨 major 链接。 |
+| 正常结果 | `libsc132.so*`、`libicm42670.so*`、`libprrtsp.so*` 优先从 `/root/demo/lib` 加载；ICM 为 SONAME `libicm42670.so.6`、实体 `libicm42670.so.6.0.0`、九个 `ICM42670_X5_6.0` 导出及成套重建 consumer，无旧 `.2/.3/.4/.5` 库或跨 major 链接。 |
 | 常见原因 | 只复制单个 ELF、漏复制 `lib/`、未加载 `env.sh`、混用了其他工程的同名 `.so`。 |
 | 恢复/需收集信息 | 重新整包部署并提供 `ls -l /root/demo /root/demo/lib` 和完整错误文本。 |
 
@@ -192,22 +192,22 @@ RSS 包含存活对象、栈和分配器保留页，不等于泄漏字节；关�
 
 `missing bounded LPWM clock mapping; fail closed` 表示正式交付帧未取得有效触发时间，不使用到帧时间或最近邻代替。`reason=exact_record_rejected` 表示精确触发已记录但未通过有界重建；保留 `record_vsync_ticks`、`record_trigger_ticks`、`lower_raw_ns`、`upper_raw_ns`，检查计数器关系及 `500000ns` 采样窗口上限。`reason=not_retained` 只说明查找时历史中没有该触发，不能仅凭历史已满断言覆盖；请求等于 `last_overwritten_trigger_ns` 才证明最近一次覆盖了该身份。收集整行日志、启动配置和系统调度状态，不放宽窗口或把此诊断当作稳定性修复。
 
-上述有界映射诊断适用于 `camera_timestamp_path=observer`，`500µs` admission 不变。`official` 绝不启动 SIF observer；`invalid official same-frame timestamp` 表示同帧 IRQ RAW/AON 元数据或算术非法。保留所选模式与完整 reason 行，不用到帧时间替代，也不自动换模式恢复。official 即使算术成功仍为 timing validity0、uncertainty `UINT32_MAX`，不是物理有界结果。
+上述有界映射诊断只适用于显式 `camera_timestamp_path=observer` 诊断／精度选择，`500µs` 严格 admission 与失败停止不变。当前默认 `official` 不启动 SIF MMIO observer，不因该窗口调度超预算停止；相机逐组 RAW→realtime 使用实际测得的桥括号，即使超过 observer 的 `200µs` 投影预算也不因宽度停止，不以当前时刻代替触发。`invalid official same-frame timestamp` 仍表示同帧 IRQ RAW/AON 元数据或算术非法；真实时钟读取、非法时钟值、传输、所有权及设备故障仍失败。保留所选模式与完整 reason 行，不用到帧时间替代，也不自动换模式恢复。official 有界 timing validity `0`、uncertainty `UINT32_MAX` 是没有有限精度证书，不表示图像无效或已物理同步；此可用性策略不承诺任意负载无退出，也不改变 IMU 输出桥或 TMST 合同。
 
-selector 非法或只读参数错误时，使用准确的顶层 `camera_timestamp_path: observer|official` 与 `imu_timestamp_mode: host|tmst`（默认 observer/host）、CLI `--camera-timestamp-path`/`--imu-timestamp-mode`，或 ROS2 同名顶层参数。切换须停止/重启，ROS2 不能用 `ros2 param set` 热切换。四组合均为同一二进制/IIO owner，不是另一套 SPI 后端。见 [non-ROS 使用](usage/non-ros-demo.md) 与 [ROS2 使用](usage/ros2-demo.md)。
+selector 非法或只读参数错误时，使用准确的顶层 `camera_timestamp_path: observer|official` 与 `imu_timestamp_mode: host|tmst`（默认相机 official + IMU host）、CLI `--camera-timestamp-path`/`--imu-timestamp-mode`，或 ROS2 同名顶层参数。切换须停止/重启，ROS2 不能用 `ros2 param set` 热切换。旧 YAML 显式 observer 不会因换库自动改变，核对实际配置与 CLI。四组合均为同一二进制/IIO owner，不是另一套 SPI 后端。见 [non-ROS 使用](usage/non-ros-demo.md) 与 [ROS2 使用](usage/ros2-demo.md)。
 
 ## IMU 无数据或异常
 
 | 项目 | 内容 |
 |---|---|
-| 检查 | 运行 `./imu_reader_demo --sample-rate-hz 800 --count 800 --print-metrics --imu-timestamp-mode host`（停止后也可选 `tmst`）；核对 ABI5 头文件/库、匹配内核 IIO V3 capture 模块，以及唯一 `icm42670-capture` sysfs/控制身份。现有 V2 模块两模式均不兼容，不硬编码编号。 |
+| 检查 | 运行 `./imu_reader_demo --sample-rate-hz 800 --count 800 --print-metrics --imu-timestamp-mode host`（停止后也可选 `tmst`）；核对 ABI6 头文件/库、匹配内核 IIO V4 capture 模块，以及唯一 `icm42670-capture` sysfs/控制身份。现有 V2 模块两模式均不兼容，不硬编码编号。 |
 | 正常合同 | 两模式均分开保留 MONOTONIC 主机估计和 RAW burst 观测。host 的 `sample_raw_ns=0`、uncertainty `UINT32_MAX`；tmst 增加 RAW sample 映射，不替代 MONOTONIC。count 为 STOP 阈值，最终数量可更大；独立 CLI 不转 Unix 时间。 |
 | 常见原因 | V3 模块/设备树缺失或不匹配、身份歧义、scan 布局不符、其他 owner 占用、调度权限、内核 I/O/overflow/push/evidence/quiesce 错误，或 TMST FIFO/UI 时间证据非法。库不加载模块、不抢资源、不使用 spidev、不回退到 host；部署应用不升级模块。 |
 | 需保留信息 | 完整启动/退出日志、stop返回值、`IMU_TIMING_SUMMARY`、最终`IMU_RUNTIME_HEALTH`和实际序号/载荷；stop失败仍读取终态诊断。检查record/ACK与transport_complete，不把物理尾部排除解释为所有物理采样已交付。 |
 
 `timestamp_hz`是主机赋时统计，`acquisition_hz`来自普通burst的独立RAW端点且需`acquisition_valid=yes`；二者不证明物理精度。不要跨MONOTONIC/RAW作差。保存/ROS2输出桥失败会令输出失败，不能扩大括号或合成递增值掩盖错误。参考[IMU数据合同](development/data-contracts.md#imu)。
 
-TMST 证据缺失、矛盾、过期、歧义或超预算均失败，`200µs` 计算 admission 不是物理精度，不得扩大门限掩盖失败。保存/ROS2 使用 host MONOTONIC→REALTIME 或 tmst RAW→REALTIME；核对 `bridge_clock`、独立 `bridge_monotonic_ns`/`bridge_raw_ns` 和 schema `robobaton_imu_timing_v2`。不恢复 FSYNC 关联。当前 non-ROS HO 短窗证据及未验收范围见{ref}`能力与验证边界 <capability-verification-boundary>`。
+TMST 证据缺失、矛盾、过期、歧义或超预算均失败，`200µs` 计算 admission 不是物理精度，不得扩大门限掩盖失败。保存/ROS2 使用 host MONOTONIC→REALTIME 或 tmst RAW→REALTIME；核对 `bridge_clock`、独立 `bridge_monotonic_ns`/`bridge_raw_ns` 和 schema `robobaton_imu_timing_v3`。相机 official 可用性策略不改变这些 IMU 合同，也不恢复 FSYNC 关联。历史 non-ROS observer + host 短窗证据不认证新默认，见{ref}`能力与验证边界 <capability-verification-boundary>`。
 
 ## 曝光观测不可用
 

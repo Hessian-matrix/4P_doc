@@ -18,7 +18,7 @@
 
 发布版系统随板预烧录，并已配置 `sensor_demo` 开机自启动。等待系统、网络和传感器就绪后，即可通过下文网页入口使用；正常使用无需重新烧录、安装运行包或再次执行自启动 `enable`。默认启动用于采集与预览，不会自动录包；需要保存时在网页中开始录制。不要再手动启动第二个 `sensor_demo`、`cam_demo` 或 ROS2 相机节点。
 
-当前匹配镜像同时预装 `/root/demo`、`/root/ros2_demo/install` 和 `/opt/ros/humble`；ROS2 不自启，也不需要首次开机解压安装。开机默认是四路 `1280x1088@30fps`、IMU `800Hz`、Web 开、RTSP 关、observer/host 赋时。镜像组成与公开下载状态见 [系统烧录](../ops/system-flashing.md)。
+当前匹配镜像同时预装 `/root/demo`、`/root/ros2_demo/install` 和 `/opt/ros/humble`；ROS2 不自启，也不需要首次开机解压安装。配套当前源码的开机默认是四路 `1280x1088@30fps`、IMU `800Hz`、Web 开、RTSP 关、相机 official + IMU host 赋时。该默认优先采集可用性，不提供有限时间精度或物理同步保证，见[数据合同](../development/data-contracts.md)。本地源码／文档变更不表示已发布镜像或已有设备已升级；旧 YAML 显式 observer 仍按其选择运行。镜像组成与公开下载状态见 [系统烧录](../ops/system-flashing.md)。
 
 ## 3. 网络和登录
 

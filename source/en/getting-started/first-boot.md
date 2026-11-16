@@ -18,7 +18,7 @@ Confirm V2 power, harnesses, and actual pinout first, then complete camera, powe
 
 Boards ship with the release system pre-flashed and `sensor_demo` boot autostart configured. Once the system, network, and sensors are ready, use the browser entry below; normal use does not require reflashing, installing the runtime, or running autostart `enable` again. The default startup acquires and previews data without recording automatically; start recording from the page when needed. Do not manually launch a second `sensor_demo`, `cam_demo`, or ROS2 camera node.
 
-The current matching image preinstalls `/root/demo`, `/root/ros2_demo/install`, and `/opt/ros/humble`. ROS2 does not autostart or need first-boot extraction. Boot defaults are four cameras at `1280x1088@30fps`, IMU `800Hz`, Web on, RTSP off, and observer/host timestamps. See [System Flashing](../ops/system-flashing.md) for image contents and public download status.
+The current matching image preinstalls `/root/demo`, `/root/ros2_demo/install`, and `/opt/ros/humble`. ROS2 does not autostart or need first-boot extraction. Boot defaults matched to current source are four cameras at `1280x1088@30fps`, IMU `800Hz`, Web on, RTSP off, and camera official + IMU host timestamps. This prioritizes acquisition availability, not finite timing accuracy or physical synchronization; see [Data Contracts](../development/data-contracts.md). Local source/documentation changes do not establish an updated published image or upgrades to existing devices; an old YAML explicitly selecting observer still uses it. See [System Flashing](../ops/system-flashing.md) for image contents and public download status.
 
 ## 3. Network and Login
 

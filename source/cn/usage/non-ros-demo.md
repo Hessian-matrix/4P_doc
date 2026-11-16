@@ -70,7 +70,7 @@ non-ROS 联合入口的网页工作台（中文界面示例）。画面、数值
 | 顶部实时摘要 | 查看相机连接数、源采集状态、原生/预览采样率和传感器温度；连接与采集状态分别判断。 |
 | 相机 | CAM1～CAM4 以 2×2 网格显示，标题旁显示源分辨率、帧率和编码；双击画面放大/还原。 |
 | 惯性姿态 | 查看板体坐标示意、Roll/Pitch/相对 Yaw、自动静置零偏估计状态；可手动“静置校准零偏”或“重置相对航向”。只影响浏览器预览。 |
-| 六轴原始遥测 | 查看 X/Y/Z 加速度（`m/s²`）、角速度（`rad/s`）与最近 1 秒趋势；底部显示原生/预览采样率、样本序号和温度，不显示 ABI5 未提供的 GPIO/mapper 计数。 |
+| 六轴原始遥测 | 查看 X/Y/Z 加速度（`m/s²`）、角速度（`rad/s`）与最近 1 秒趋势；底部显示原生/预览采样率、样本序号和温度，不显示 ABI6 未提供的 GPIO/mapper 计数。 |
 | 录制与保存 | 选择 ROS bag 或 MP4、运行目录/eMMC 或 TF，开始/停止录制、查询状态，查看设备计时时长和已写入量；展开详情查看输出路径和最终结果。 |
 | 运行诊断 | 在工作区下方展开源状态、各路浏览器接收/解码、帧率与丢包信息；浏览器未报告的字段显示 `unknown`。 |
 
@@ -78,7 +78,7 @@ non-ROS 联合入口的网页工作台（中文界面示例）。画面、数值
 
 相机网格和单路放大按源比例完整显示，不裁剪或拉伸，源画面黑边保留。键盘聚焦画面后按 Enter/空格也可放大或还原；`Esc` 只返回网格，不停止录制。若浏览器阻止自动播放，点击画面中的“点击播放”。界面 CAM1～CAM4 对应内部 `camera_id` 0～3，API、录制文件名和索引仍使用内部 ID；并排画面不证明显示同步或 FSYNC 精度。
 
-切换语言、放大画面、展开/折叠高级选项、详情或诊断都不重建 WebRTC、SSE 或姿态 Worker，不改变设备录制，也不清除当前页面已接受的零偏。**刷新恢复浏览器本地录制选项默认值并清除姿态零偏，但不会停止设备录制**；重新打开后查询真实状态。网页不提供相机分辨率、帧率、曝光或 IMU 原生采样率控制；这些启动参数在 YAML/CLI 配置后重启应用生效。当前 IIO V3/ABI5 不提供 FSYNC 配置或关联。
+切换语言、放大画面、展开/折叠高级选项、详情或诊断都不重建 WebRTC、SSE 或姿态 Worker，不改变设备录制，也不清除当前页面已接受的零偏。**刷新恢复浏览器本地录制选项默认值并清除姿态零偏，但不会停止设备录制**；重新打开后查询真实状态。网页不提供相机分辨率、帧率、曝光或 IMU 原生采样率控制；这些启动参数在 YAML/CLI 配置后重启应用生效。当前 IIO V4/ABI6 提供独立 FSYNC 诊断配置，不提供相机帧关联。
 
 ### 网页控制录制
 
@@ -193,7 +193,7 @@ SENSOR_IMU_RESULT samples=... invalid=... timestamp_duplicates=... timestamp_reg
 默认配置结构：
 
 ```yaml
-camera_timestamp_path: observer
+camera_timestamp_path: official
 imu_timestamp_mode: host
 camera:
   # width/height: 1280x1088（默认）、640x480、720x480 或 1280x720，任一轴向
@@ -230,7 +230,7 @@ save_data:
 
 边界：
 
-- 顶层 `camera_timestamp_path` 接受 `observer`（默认）或 `official`；顶层 `imu_timestamp_mode` 接受 `host`（默认）或 `tmst`，不能放在 `camera`/`imu` 下。CLI `--camera-timestamp-path`、`--imu-timestamp-mode` 覆盖 YAML。切换必须停止后重启；非法值在硬件启动前拒绝。
+- 顶层 `camera_timestamp_path` 接受 `official`（默认）或 `observer`；顶层 `imu_timestamp_mode` 接受 `host`（默认）或 `tmst`，不能放在 `camera`/`imu` 下。CLI `--camera-timestamp-path`、`--imu-timestamp-mode` 覆盖 YAML。切换必须停止后重启，无热切换或失败回退；非法值在硬件启动前拒绝。
 
 - `camera.width` / `camera.height` 支持 `1280x1088`（默认）、`640x480`、`720x480`、`1280x720`，两种轴向写法均合法，其余值在启动相机前拒绝。
 - 完整四目路径固定为四路；单颗 sensor 诊断使用 `cam_demo --camera-id`。
@@ -272,14 +272,14 @@ camera:
 
 | 组合 | `camera_timestamp_path` | `imu_timestamp_mode` |
 |---|---|---|
-| 默认 | `observer` | `host` |
-| Observer + sensor TMST | `observer` | `tmst` |
-| Official + host | `official` | `host` |
+| 默认：Official + host | `official` | `host` |
 | Official + sensor TMST | `official` | `tmst` |
+| Observer + host（显式诊断／精度） | `observer` | `host` |
+| Observer + sensor TMST（显式诊断／精度） | `observer` | `tmst` |
 
-相机 consumer 在启动前显式设置 `SC132_TIMESTAMP_PATH`；直接使用库且未设置变量时默认 observer。observer 保留 `500µs` SIF 捕获窗口 admission。official 使用同帧 RAW IRQ `timestamps − (tv − trig_tv) × 1000`，绝不启动 SIF observer，timing validity 为 `0`，uncertainty 为 `UINT32_MAX`（物理上界未知）。host 保留 MONOTONIC，物理误差未知；tmst 对内核拥有的 FIFO/UI 跳变证据解绕并作有界仿射 RAW 映射，`200µs` 为计算 admission 而非物理精度。任何模式均不恢复 FSYNC、spidev 或自动回退。见[数据合同](../development/data-contracts.md)。
+相机 consumer 在启动前显式设置 `SC132_TIMESTAMP_PATH`；直接使用库且未设置变量时也默认 `official`。official 使用同帧 RAW IRQ `timestamps − (tv − trig_tv) × 1000`（AON 微秒 delta 转 ns），不启动 SIF MMIO observer，因此其 `500µs` 窗口调度超预算不再终止默认采集。整组使用实际测得的 RAW→realtime 桥括号，即使超过 observer 的 `200µs` 投影准入预算也不因窗口宽度停止，不以当前时刻替代触发时间；official 的有界 timing validity 为 `0`、uncertainty 为 `UINT32_MAX`，不认证有限精度，不表示图像无效或已物理同步。显式 observer 是诊断／精度选择，保留 `500µs` SIF 严格捕获准入、`200µs` 输出投影准入与失败停止。host 保留 MONOTONIC，物理误差未知；tmst 对内核拥有的 FIFO/UI 跳变证据解绕并作有界仿射 RAW 映射，`200µs` 仍为计算 admission 而非物理精度；IMU 输出桥合同不变。真实非法元数据、时钟读取／算术、传输、所有权及设备故障仍失败。可用性优先不承诺任意负载无退出；提供独立 FSYNC 诊断，任何模式均不恢复 spidev 或自动回退。见[数据合同](../development/data-contracts.md)。
 
-**每种组合的前提：**匹配的内核 IIO V3 capture 模块已绑定。现有 V2 模块即使 host 模式也不兼容，部署应用不会升级模块。当前 non-ROS HO 短窗证据及未验收范围见{ref}`能力与验证边界 <capability-verification-boundary>`。不声明四组合实板验收通过。
+**每种组合的前提：**匹配的内核 IIO V4 capture 模块已绑定。现有 V2/V3 模块即使 host 模式也不兼容，部署应用不会升级模块。历史 non-ROS observer + host 短窗证据及未验收范围见{ref}`能力与验证边界 <capability-verification-boundary>`；它不认证新默认，本次不新增实板或四组合验收。
 
 (non-ros-save)=
 
@@ -305,7 +305,7 @@ cd /root/demo
 
 MP4 模式要求 `rtsp.codec: h264`、完整四路 camera mask `0x0f`，且不能同时启用 `--record-bag` 或 `record-frame-skip`。配置的 final 输出目录不得以 `.partial` 结尾；如果目标目录或同名 `.partial` 已存在，程序会自动写入同级 `<目录名>-YYYYMMDDTHHMMSSZ[-NNNN]`，退出摘要 `SENSOR_MP4_RESULT path=` 给出真实目录。
 
-当前 MP4 session 包含 `camera0.mp4`～`camera3.mp4`、四路 `cameraN_timestamps.csv`、扩展 `imu.csv`、`exposure.jsonl`、`camera_params.yaml`、`session_status.json` 和 `publication_receipt.json`。没有 FSYNC sidecar。图像 CSV 是微秒量化的 realtime 组时间；逐路输入观测见 exposure sidecar。IMU CSV 的 `sample_realtime_ns` 来自输出桥，同时保留 MONOTONIC、RAW、burst/sequence/generation、来源及桥基点/半宽；见[数据合同](../development/data-contracts.md)。`.partial` 仅用于恢复。
+当前 MP4 session 包含 `camera0.mp4`～`camera3.mp4`、四路 `cameraN_timestamps.csv`、扩展 `imu.csv`、`exposure.jsonl`、`camera_params.yaml`、`session_status.json` 和 `publication_receipt.json`。FSYNC 诊断列保存在 `imu.csv`，不生成独立 sidecar。图像 CSV 是微秒量化的 realtime 组时间；逐路输入观测见 exposure sidecar。IMU CSV 的 `sample_realtime_ns` 来自输出桥，同时保留 MONOTONIC、RAW、burst/sequence/generation、来源及桥基点/半宽；见[数据合同](../development/data-contracts.md)。`.partial` 仅用于恢复。
 
 离线转换 JPEG 数据集时，在开发机使用公开 demo 仓中的脚本：
 
@@ -442,7 +442,7 @@ V2 `accel_mps2` 按 `[X, Y, Z]` 输出；PCB 安装方向和符号尚待实板�
 
 公共库、独立 demo 与当前仓内默认 YAML 均为 `800Hz`；CLI 可显式覆盖 YAML。不要把硬件支持档位、默认值与现场修改后的实际配置混为同一值。
 
-IMU SPI/INT1 由内核 IIO V3 驱动拥有；旧 V2 模块不兼容。按 name `icm42670-capture` 发现唯一实例并验证控制节点，不依赖固定编号。buffer 默认4096、API接受256..8192的2次幂，watermark1，原生七档 ODR。两模式使用此同一采集路径，无用户态 SPI/spidev、FSYNC 或自动回退。
+IMU SPI/INT1 由内核 IIO V4 驱动拥有；旧 V2/V3 模块不兼容。按 name `icm42670-capture` 发现唯一实例并验证控制节点，不依赖固定编号。buffer 默认4096、API接受256..8192的2次幂，watermark1，原生七档 ODR。两模式使用此同一采集路径，提供独立 FSYNC 诊断，无用户态 SPI/spidev 或自动回退。
 
 
 实时调度要求相机 `observer` 为 `SCHED_FIFO/60`（`official` 不启动该线程）、IMU owner `SCHED_FIFO/20`、consumer `SCHED_RR/3`；失败拒绝启动，不自动改 IRQ/debug/实时配额。observer 窗口仍为 `500µs`，official 物理误差未知；两种 IMU 模式均不保证物理精度或零丢样。
@@ -499,7 +499,7 @@ cd /root/demo
 
 `stop`/`restart` 通过 `/proc/<pid>/exe` 识别本包 `bin/sensor_demo` 和 `bin/sensor_web`，使用 Linux pidfd 绑定进程身份；同名但来自其他目录的进程不属于管理对象。`stop` 仅向主进程发送 `SIGINT`，由主进程完成录制保存、资源释放与 Web 子进程回收；重复停止已退出的程序也成功。默认最多等待 1800 秒，可通过 `SENSOR_DEMO_STOP_TIMEOUT_S` 设置正数秒；超时返回非零，不强杀，`restart` 也不会启动新实例。正常运行板端需要支持 pidfd 的 Linux/Python 3.10 或更新版本。
 
-`restart` 使用包内 `config/sensor_config.yaml`，不保留上次命令行参数；后台日志默认写入 `/userdata/sensor_demo_autostart.log`，可用 `SENSOR_DEMO_LOG_FILE` 指定。返回成功仅表示新进程启动后 2 秒内未退出，不是相机/IMU/Web 就绪保证；仍需检查日志和实际页面。`stop`/`restart` 不改变自启动注册、不停止或重启 `cam-service`；不要与手动启动相机应用并发执行。
+`restart` 使用包内 `config/sensor_config.yaml`，不保留上次命令行参数；后台日志默认写入 `/userdata/sensor_demo_autostart.log`，可用 `SENSOR_DEMO_LOG_FILE` 指定。返回成功要求所选相机与 IMU 的数据计数连续推进至少 5 秒；默认启动健康检查上限为 30 秒，可用 `SENSOR_DEMO_START_TIMEOUT_S` 调整。检查通过私有进程通道完成，不依赖 Web 或日志文件；不表示 WebRTC 已连接或长期稳定性已通过。启动失败会正常停止本次新进程，等待收尾，不自动强杀。`stop`/`restart` 不改变自启动注册、不停止或重启 `cam-service`；不要与手动启动相机应用并发执行。
 
 开机自启动及 `restart` 会在 YAML 之上固定传入 `--print-rate-hz 0`，关闭高频 IMU 样本块（包含其 metrics）的打印，保留启动信息、错误、录制结果与退出健康摘要。这不改变 IMU 原生采样率、网页遥测或保存数据。前台 `./sensor_demo` 和无参数 `./start_sensor_demo.sh` 仍按 YAML 打印；需要详细输出时先正常停止后台实例，再前台运行 `./sensor_demo --print-rate-hz 10 --print-metrics`。日志仍为追加写入，不自动清空已有日志，也不提供容量上限。
 
@@ -592,3 +592,5 @@ CAN FD 示例（先完成 FD 接口配置，外部节点先准备好接收）：
 应用支持 FD 不等于当前 BSP 已通过实板完整性或持续吞吐验收。受影响 BSP 的长 FD 载荷可能损坏，不能仅凭收齐帧数、没有总线错误或短帧通过认定可靠；须先使用匹配的已修复 BSP，并在第二个物理节点逐字节核对长载荷、FD/BRS 标志及双向计数。组合负载、延迟和错误恢复仍未完整闭环，不对当前整机组合承诺吞吐；见{ref}`能力与验证边界 <capability-verification-boundary>`。
 
 单独编译使用 `scripts/build_can_demo.sh`，完整打包使用 `scripts/package_runtime.sh`，详见[公开 Demo 源码编译](../development/open-source-build.md)。
+
+FSYNC 启动配置为 `imu.fsync_diagnostics: true`（默认），CLI `--imu-fsync-diagnostics off` 可关闭。它不校正主时间戳、不关联相机帧；字段与未解析状态见[FSYNC 数据合同](../development/data-contracts.md#fsync-独立诊断)。

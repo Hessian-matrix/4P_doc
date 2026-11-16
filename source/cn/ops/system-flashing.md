@@ -74,7 +74,7 @@ cat /usr/share/4p-applications/manifest.json
 | 组成 | 当前镜像行为 |
 |---|---|
 | 网络与登录 | 有线出厂 IP 为 `192.168.1.12/24`，账号/密码为 `root` / `root`；修改地址后使用实际地址，不改变其他设备的出厂默认值 |
-| non-ROS | `/root/demo` 已预装，开机自动启动 `sensor_demo`；默认四路 `1280x1088@30fps`、IMU `800Hz`、Web 开、RTSP 关、不自动录制，时间戳组合为 observer/host |
+| non-ROS | `/root/demo` 已预装，开机自动启动 `sensor_demo`；配套当前源码默认四路 `1280x1088@30fps`、IMU `800Hz`、Web 开、RTSP 关、不自动录制，相机 official + IMU host 赋时。此为可用性优先策略，不认证有限时间精度；本地更新不表示上方已发布镜像或已有设备已升级，旧 YAML 显式 observer 仍有效，见[数据合同](../development/data-contracts.md) |
 | ROS2 | `/root/ros2_demo/install` 与 `/opt/ros/humble` 已预装，不依赖首次启动解压，不自动启动采集；使用包内环境脚本，运行前先正常退出 non-ROS |
 | 系统依赖 | 镜像提供 Python `3.10.12`、C++/SDK 运行库，以及 Wi-Fi、调试串口策略、温控与 USB 管理工具；不是仅复制两个应用目录即可补齐的内容 |
 | USB | 配套新镜像候选的出厂开机默认是 USB3 Device/CDC NCM；较旧固件可能仍默认 RNDIS 或不支持 NCM，不能据此认定上方已发布下载已更新。板端 USB 地址 `192.168.7.2/24` 与有线独立；电脑须支持 CDC NCM，Windows 兼容性尚未认证，RNDIS/ECM 可手动选择而不自动回退。详见 [USB 使用与切换](../usage/usb-gadget-switch.md) |

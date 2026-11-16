@@ -50,7 +50,7 @@ CAM1..CAM4 map respectively to software cam0..cam3 and `/robobaton/cam0..3`. See
 | `/robobaton/imu/data` | `sensor_msgs/msg/Imu` | ICM-42670-P gyro/accel | `SensorDataQoS`, keep last 100 |
 | `/robobaton/imu/temperature` | `sensor_msgs/msg/Temperature` | ICM-42670-P temperature | `SensorDataQoS`, keep last 10 |
 | `/robobaton/cam0..3/exposure` | `std_msgs/msg/String` | `robobaton_exposure_v1` per-frame ISP observation JSON | Reliable, keep last 8 |
-| `/robobaton/imu/timing` | `std_msgs/msg/String` | Per-sample `robobaton_imu_timing_v2` native-clock/output-bridge JSON | Reliable, keep last256 |
+| `/robobaton/imu/timing` | `std_msgs/msg/String` | Per-sample `robobaton_imu_timing_v3` native-clock/output-bridge JSON | Reliable, keep last256 |
 
 Exposure `timestamp_ns` equals that camera's Image stamp, a trigger-edge time by default. `exposure.status=1` is an estimate, not certified applied exposure; `0` is unavailable. Source frame ID/opaque source time and RAW query-completion time are diagnostic only. For the opt-in {ref}`Exposure-Midpoint Test Switch <test-exposure-midpoint>`, set `SC132_TEST_EXPOSURE_MIDPOINT=1` before starting the node/launch: Image/CameraInfo/exposure use trigger time plus half exposure. Set `0` or unset it and restart to restore the original mode. No trigger-delay compensation or certified exposure midpoint; unavailable exposure stops acquisition. Only newly rebuilt libraries support the switch. See [Exposure Observations](../development/data-contracts.md#per-frame-exposure-observations).
 
@@ -120,11 +120,11 @@ Set the two keys at the top level of `ros__parameters`, not inside `camera` or `
 ```yaml
 robobaton_sensors_node:
   ros__parameters:
-    camera_timestamp_path: observer
+    camera_timestamp_path: official
     imu_timestamp_mode: host
 ```
 
-`camera_timestamp_path` accepts `observer` (default) or `official`; `imu_timestamp_mode` accepts `host` (default) or `tmst`. Edit these independent keys in the installed `config/robobaton_sensors.yaml` used by launch, or use direct-node overrides. All four pairs use the same binary and the same kernel IIO reads/owner; run one at a time:
+`camera_timestamp_path` accepts `official` (default) or `observer`; `imu_timestamp_mode` accepts `host` (default) or `tmst`. Edit these independent keys in the installed `config/robobaton_sensors.yaml` used by launch, or use direct-node overrides. All four pairs use the same binary and the same kernel IIO reads/owner; run one at a time:
 
 ```bash
 ros2 run robobaton_4p_ros2_demo robobaton_sensors_node --ros-args -p camera_timestamp_path:=observer -p imu_timestamp_mode:=host
@@ -133,9 +133,9 @@ ros2 run robobaton_4p_ros2_demo robobaton_sensors_node --ros-args -p camera_time
 ros2 run robobaton_4p_ros2_demo robobaton_sensors_node --ros-args -p camera_timestamp_path:=official -p imu_timestamp_mode:=tmst
 ```
 
-Both parameters are read-only after declaration: stop and restart the node to change them, not `ros2 param set`. Invalid values fail before hardware startup even when that sensor is disabled. Consumers explicitly set `SC132_TIMESTAMP_PATH`. Observer retains its `500µs` SIF admission; official uses same-frame RAW IRQ `timestamps − (tv − trig_tv) × 1000`, never starts the SIF observer, and has validity `0`/uncertainty `UINT32_MAX` (unknown physical error). Host preserves MONOTONIC without a physical bound; tmst maps kernel-owned FIFO/UI transition evidence through userspace unwrapping/bounded affine fitting to RAW, with `200µs` computational admission rather than physical accuracy. Neither path falls back or restores FSYNC/spidev.
+Both parameters are read-only after declaration: stop and restart the node to change them, not `ros2 param set`. Invalid values fail before hardware startup even when that sensor is disabled. Consumers explicitly set `SC132_TIMESTAMP_PATH`. Default official uses same-frame RAW IRQ `timestamps − (tv − trig_tv) × 1000`, converting the AON microsecond delta to ns, without starting the SIF MMIO observer; its `500µs` scheduling-window admission no longer terminates default capture. Per-group RAW-to-realtime conversion uses the actual measured bridge bracket even beyond observer's `200µs` projection budget, without stopping solely for width or substituting current time. Official bounded timing validity `0`/uncertainty `UINT32_MAX` mean unknown accuracy, not invalid imagery or physical synchronization. Explicit observer is a diagnostic/precision option retaining strict `500µs` SIF and `200µs` projection admission with fatal failures. Host preserves MONOTONIC without a physical bound; tmst maps kernel-owned FIFO/UI transition evidence through userspace unwrapping/bounded affine fitting to RAW. Its `200µs` computational admission and IMU output-bridge contracts are unchanged, not physical precision. Actual invalid metadata, clock-read/arithmetic, transport, ownership, and device failures still fail; arbitrary-load no-exit operation is not guaranteed. Independent FSYNC diagnostics are available, without fallback or spidev.
 
-Every pair requires a matching **kernel IIO V3 capture module** already bound; the existing V2 module is incompatible even for host. Application deployment does not update the kernel module. See {ref}`Capability and Verification Boundaries <capability-verification-boundary>` for the current non-ROS HO short smoke and unverified scope. See [Data Contracts](../development/data-contracts.md).
+Every pair requires a matching **kernel IIO V4 capture module** already bound; V2/V3 are incompatible even for host. Application deployment does not update the kernel module. Historical non-ROS observer + host smoke evidence does not certify the new default; this update adds no board or four-way acceptance. See {ref}`Capability and Verification Boundaries <capability-verification-boundary>` and [Data Contracts](../development/data-contracts.md).
 
 ## Quick Check
 
@@ -202,7 +202,7 @@ Only when the launch has been stopped, `ros2 daemon stop` has run, and you have 
 |---|---:|---|
 | `enable_camera` | `true` | Whether to start the camera publishers. |
 | `enable_imu` | `true` | Whether to start the IMU publisher. |
-| `camera_timestamp_path` | `observer` | Top-level startup-only/read-only: `observer` or `official`; stop/restart to change. |
+| `camera_timestamp_path` | `official` | Top-level startup-only/read-only: `official` or `observer`; stop/restart to change. |
 | `imu_timestamp_mode` | `host` | Top-level startup-only/read-only: `host` or `tmst`; same IIO capture in both modes. |
 | `camera.camera_mask` | `15` | bit0..bit3 map respectively to CAM1..CAM4 / software cam0..cam3; only single or full four-channel is supported, not 2/3 channels. |
 | `camera.fps` | `30` | Supports `25/30/40/50/60fps`; other values are rejected before the camera starts. |
@@ -224,7 +224,7 @@ Only when the launch has been stopped, `ros2 daemon stop` has run, and you have 
 | `imu.frame_id` | `robobaton_imu_link` | Message-source identifier; V2 physical axes pending confirmation, see [Data Contracts](../development/data-contracts.md#imu). |
 | `imu.publish_temperature` | `true` | Whether to publish `/robobaton/imu/temperature`. |
 
-Default stable monitor windows should approach configured800Hz; camera and IMU rates are independent. Discover the unique IIO device by name, not a fixed number. Old `imu.read_mode` and FSYNC parameters are no longer supported.
+Default stable monitor windows should approach configured800Hz; camera and IMU rates are independent. Discover the unique IIO device by name, not a fixed number. Old `imu.read_mode` and FSYNC association parameters remain unsupported; the independent diagnostic parameter is `imu_fsync_diagnostics`.
 
 The node requires camera `observer` FIFO/60 (not started in `official`), IMU owner FIFO/20, and publication RR/3 scheduling permission. Failure rejects startup without automatic system changes. STOP retains callback admission and drains consumers before finalization. Final health includes failed-stop diagnostics, scans, records/ACK, fatal/tail status. Topic presence or send counts do not prove DDS delivery.
 
@@ -239,6 +239,8 @@ raw `Image` uses NV12. `Image.step` keeps the underlying DMA buffer's stride; `d
 The compressed topic is a standard `CompressedImage` JPEG payload. The plugin only performs compression when there is an `/image_raw/compressed` subscriber: it validates the NV12 layout per `Image.step` and `data.size()`, copies valid Y/UV rows into the X5 media-codec input buffer, and generates JPEG via `MEDIA_CODEC_ID_JPEG`, preserving the original message `header`.
 
 
-`header.stamp` is not publication time. Cameras use the selected realtime trigger estimate or opt-in exposure-midpoint estimate. IMU/Temperature use the output adapter's per-burst MONOTONIC→REALTIME bridge in host mode or RAW→REALTIME bridge in tmst mode. `/robobaton/imu/timing` uses `robobaton_imu_timing_v2`, retaining the original MONOTONIC host estimate even in tmst, independent RAW burst time, mode/FIFO TMST/RAW sample/uncertainty, identity, and correctly labeled bridge bases/half-width. The bridge bound and tmst `200µs` computational admission are not physical precision. Backward wall-clock steps remain visible without monotonic clamping or simulation `/clock` conversion. See [Data Contracts](../development/data-contracts.md#imu) for fields/lossless parsing.
+`header.stamp` is not publication time. Cameras use the selected realtime trigger estimate or opt-in exposure-midpoint estimate. IMU/Temperature use the output adapter's per-burst MONOTONIC→REALTIME bridge in host mode or RAW→REALTIME bridge in tmst mode. `/robobaton/imu/timing` uses `robobaton_imu_timing_v3`, retaining the original MONOTONIC host estimate even in tmst, independent RAW burst time, mode/FIFO TMST/RAW sample/uncertainty, identity, and correctly labeled bridge bases/half-width. The bridge bound and tmst `200µs` computational admission are not physical precision. Backward wall-clock steps remain visible without monotonic clamping or simulation `/clock` conversion. See [Data Contracts](../development/data-contracts.md#imu) for fields/lossless parsing.
 
 `CameraInfo` only carries the current frame width/height, with the distortion model and calibration matrices empty. IMU orientation is unavailable, and messages set `orientation_covariance[0] = -1.0`; gyro/accel covariance is currently not fabricated. `robobaton_imu_link` only identifies the source of the IMU message; it does not establish a transform to the camera, base, optical frame, or other coordinate systems, nor declare TF or extrinsics.
+
+`imu_fsync_diagnostics` is a read-only startup bool, default `true`; use `--ros-args -p imu_fsync_diagnostics:=false` to disable it. Six diagnostic fields reuse the timing v3 topic without adding frame association or a physical synchronization guarantee.

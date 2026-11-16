@@ -38,7 +38,9 @@ const char *rtsp_version = prrtsp_get_version();
 | `sc132_frame_set_t` | 同一组四路帧、`group_id`、`group_timestamp_ns` 和实际观测到的 `max_skew_ns`。 |
 | `sc132_frame_set_config_t` | frame-set callback、相机数量、尺寸、超时和配组放行 skew 上限。 |
 
-公开相机 `timestamp_ns` 与 `group_timestamp_ns` 使用 `CLOCK_REALTIME` Unix 纳秒，跟随系统校时并允许回拨。启动 `SC132_TIMESTAMP_PATH=observer`（默认）选择原有有界 SIF 映射，`official` 选择同帧 RAW IRQ `timestamps − (tv − trig_tv) × 1000`，不启动 SIF observer，物理误差上界未知。consumer 按启动 selector 设置环境；非法值启动失败，切换须停止/重启。observer 需要 X5 `/dev/mem` 只读权限，保留 `500µs` 窗口 admission。official 的 timing validity 为 `0`、uncertainty 为 `UINT32_MAX`，两路径均不回退。默认时间戳是触发估计；显式 {ref}`曝光中点测试开关 <test-exposure-midpoint>` 增加半曝光，不是已认证物理中点。详见[时间数据合同](data-contracts.md)。
+公开相机 `timestamp_ns` 与 `group_timestamp_ns` 使用 `CLOCK_REALTIME` Unix 纳秒，跟随系统校时并允许回拨。启动 `SC132_TIMESTAMP_PATH=official`（未设置时也为默认）选择同帧 RAW IRQ `timestamps − (tv − trig_tv) × 1000`，AON `tv`/`trig_tv` 单位为微秒；按组桥接到 realtime，不启动 SIF MMIO observer，因此其 `500µs` 窗口准入不再终止默认采集，物理误差上界仍未知。`observer` 是显式诊断／精度选择，使用原有有界 SIF 映射，需要 X5 `/dev/mem` 只读权限，保留 `500µs` 严格窗口 admission 与失败停止。consumer 按启动 selector 设置环境；非法值启动失败，切换须停止/重启，无热切换或失败回退。official 的有界 timing validity 为 `0`、uncertainty 为 `UINT32_MAX`，只表示没有有界时间证书，不表示图像无效或已物理同步。真实非法元数据、传输、所有权与设备故障仍失败，不承诺任意负载无退出。默认时间戳是触发估计；显式 {ref}`曝光中点测试开关 <test-exposure-midpoint>` 增加半曝光，不是已认证物理中点。详见[时间数据合同](data-contracts.md)。
+
+相机按组 RAW→realtime 投影时，observer 保留 `200µs` 桥括号严格准入，三次尝试仍超预算即失败；official 使用实际测得的桥括号，即使更宽也不因该调度窗口退出，不以当前时刻替代触发时间或认证有限精度。真实时钟读取、非法时钟值及算术错误仍失败。IMU 输出桥与 TMST `200µs` 合同不变。
 
 ABI 3.0 在 `sc132_frame_info_t` 尾部增加 `exposure`（`sc132_exposure_info_t`）。`sc132_frame_get_info()` 接受当前 `sizeof(info)` 或不含 `exposure` 的旧前缀尺寸，只写调用方声明的尺寸并原样返回 `struct_size`；新 consumer 必须与新头文件/SO 成套使用。
 
@@ -256,7 +258,7 @@ int run_camera(void) {
 
 ## `libicm42670.so`
 
-non-ROS 头文件：`include/icm42670_driver.h`；ROS2：`include/robobaton_4p_ros2_demo/icm42670_driver.h`。ABI `5.0`，实体 `libicm42670.so.5.0.0`，SONAME `libicm42670.so.5`，所有九个 C 导出仅使用 `ICM42670_X5_5.0`。相对 ABI4 是布局与语义不兼容的完整切换；同步头文件、库及所有重建 consumer，删除旧 major 库，不建立跨 major 链接或旧符号别名。要求匹配的内核 IIO V3 capture 模块；V2 即使 host 模式也不兼容。软件 VERSION 独立。
+non-ROS 头文件：`include/icm42670_driver.h`；ROS2：`include/robobaton_4p_ros2_demo/icm42670_driver.h`。ABI `6.0`，实体 `libicm42670.so.6.0.0`，SONAME `libicm42670.so.6`，所有九个 C 导出仅使用 `ICM42670_X5_6.0`。相对 ABI5 是布局与语义不兼容的完整切换；同步头文件、库及所有重建 consumer，删除旧 major 库，不建立跨 major 链接或旧符号别名。要求匹配的内核 IIO V4 capture 模块；V2/V3 即使 host 模式也不兼容。软件 VERSION 独立。
 
 | 导出 | 合同 |
 |---|---|
@@ -272,9 +274,11 @@ non-ROS 头文件：`include/icm42670_driver.h`；ROS2：`include/robobaton_4p_r
 
 状态为 `OK=0`、`INVALID_ARGUMENT=-1`、`INVALID_STATE=-2`、`IO_ERROR=-3`、`INTERNAL_ERROR=-4`（宏前缀 `ICM42670_STATUS_`）。
 
-`icm42670_config_t` 全为 u32：`struct_size, sample_rate_hz, fifo_watermark_samples, buffer_capacity, sample_drop_policy, timestamp_mode, reserved[2]`。使用 `ICM42670_CONFIG_INIT`：默认 `800Hz`、watermark `1`、buffer `4096`、`ALLOW_COUNTED`、`ICM42670_TIMESTAMP_MODE_HOST=0`；`ICM42670_TIMESTAMP_MODE_TMST=1` 选择 TMST。ODR 仅 `25/50/100/200/400/800/1600`；watermark 必须1，buffer 为256..8192的2次幂，reserved 为0。非法 mode 拒绝；创建 handle 时设置，切换需 stop/重建 handle/restart。`ALLOW_COUNTED`/`STRICT` 仅控制无效六轴 payload，不控制时间精度。两模式共用同一 IIO 读取/owner，无用户态 SPI/spidev、模块装载、DT 修改或回退。
+`icm42670_config_t` 全为 u32：`struct_size, sample_rate_hz, fifo_watermark_samples, buffer_capacity, sample_drop_policy, timestamp_mode, fsync_diagnostics, reserved[1]`。使用 `ICM42670_CONFIG_INIT`：默认 `800Hz`、watermark `1`、buffer `4096`、`ALLOW_COUNTED`、`ICM42670_TIMESTAMP_MODE_HOST=0`；`ICM42670_TIMESTAMP_MODE_TMST=1` 选择 TMST。ODR 仅 `25/50/100/200/400/800/1600`；watermark 必须1，buffer 为256..8192的2次幂，reserved 为0。非法 mode 拒绝；创建 handle 时设置，切换需 stop/重建 handle/restart。`ALLOW_COUNTED`/`STRICT` 仅控制无效六轴 payload，不控制时间精度。两模式共用同一 IIO 读取/owner，无用户态 SPI/spidev、模块装载、DT 修改或回退。
 
-`icm42670_sample_t` 包含 u32 `struct_size/session_generation`，u64 `sample_monotonic_ns/sample_sequence`，u32 `burst_flags/fifo_tmst`，u64 `evidence_id/burst_complete_raw_ns/observation_monotonic_ns/estimated_period_ns`，u32 `timestamp_source/packet_flags`，double `temperature_c/accel_mps2[3]/gyro_rps[3]`，16-byte `raw`（int16 温度、accel[3]、gyro[3]、reserved），尾部为 u64 `sample_raw_ns` 与 u32 `timestamp_uncertainty_ns/timestamp_mode`。`fifo_tmst` 是原始 u16 FIFO 值零扩展到 u32。两模式均保留原始 MONOTONIC 主机估计和独立 RAW burst 完成值，禁止跨时钟直接作差。host 的 `sample_raw_ns=0`、uncertainty 为 `UINT32_MAX`。TMST 依据内核拥有的 FIFO/UI 跳变证据，由用户态解绕并作有界仿射 RAW 映射，`200µs` 为计算 admission 而非物理精度。输出适配层将所选原生 sample 时钟桥接到 realtime，分开保留 MONOTONIC/RAW 桥基点。字段、flags、schema v2 及全部 health 字段见[IMU 数据合同](data-contracts.md#imu)；不恢复 FSYNC API 或触发—样本关联。
+`icm42670_sample_t` 包含 u32 `struct_size/session_generation`，u64 `sample_monotonic_ns/sample_sequence`，u32 `burst_flags/fifo_tmst`，u64 `evidence_id/burst_complete_raw_ns/observation_monotonic_ns/estimated_period_ns`，u32 `timestamp_source/packet_flags`，double `temperature_c/accel_mps2[3]/gyro_rps[3]`，16-byte `raw`（int16 温度、accel[3]、gyro[3]、reserved），随后为 u64 `sample_raw_ns` 与 u32 `timestamp_uncertainty_ns/timestamp_mode`；ABI6 尾部新增 u32 `fifo_header/fsync_flags`、u64 `fsync_sequence/fsync_raw_ns`、u32 `fsync_uncertainty_ns/fsync_delta_us`，sample 共 192 bytes。`fifo_tmst` 在普通包中是原始 u16 FIFO TMST，在 FSYNC 标记包中是 delta（µs），均零扩展为 u32。两模式均保留原始 MONOTONIC 主机估计和独立 RAW burst 完成值，禁止跨时钟直接作差。host 的 `sample_raw_ns=0`、uncertainty 为 `UINT32_MAX`。TMST 依据内核拥有的 FIFO/UI 跳变证据，由用户态解绕并作有界仿射 RAW 映射，`200µs` 为计算 admission 而非物理精度。输出适配层将所选原生 sample 时钟桥接到 realtime，分开保留 MONOTONIC/RAW 桥基点。字段、flags、schema v3 及全部 health 字段见[IMU 数据合同](data-contracts.md#imu)；FSYNC 诊断字段见下节，不提供触发—相机帧关联。
+
+config 为 32 bytes，`fsync_diagnostics=1` 默认启用独立诊断；只能取 `0/1`，`reserved[1]` 须零。六字段与 flags 的语义见[FSYNC 数据合同](data-contracts.md#fsync-独立诊断)。
 
 callback 的 sample 借用至返回，不抛异常、不调用 stop/destroy。异步消费须自行复制并保持 user_data 到 stop 返回；停止期间仍可能接收样本，应并行排空队列，不能先关接纳。所有覆盖 sample 交付后才 ACK 对应 record。`transport_complete` 只认证完整消费/ACK 的停止集合，不覆盖 fence 外物理尾部、不抵消 fatal。健康必须检查 stop 返回值、health 返回值、generation、错误与计数，不能只看最后一个样本。
 
@@ -399,4 +403,4 @@ int open_rtsp(prrtsp_stream_t **stream) {
 
 `libsc132.so`、`libicm42670.so`、`libprrtsp.so`、公开头文件和 demo 程序必须来自同一公开交付包。不要把当前 `.so` 单独替换到未迁移程序；ROS2 install 路径使用 `RoboBaton_4P_ROS2_demo` 自身携带的公开头文件、运行库和 manifest，不要与 non-ROS `/root/demo` 运行包混用。
 
-当前库集合为 `libicm42670.so.5.0.0` / `ICM42670_X5_5.0`、`libsc132.so.3.0.0` / `LIBSC132_3.0`、`libprrtsp.so.2.0.1` / `LIBPRRTSP_2.0`。移除 ICM42670 旧 `.2`/`.3`/`.4` 和 SC132 旧 `.2` 库，成套重建全部 consumer，不保留跨 major 别名；ROS2 不携带 PRRTSP。应用包不安装所需的匹配 IIO V3 内核模块。
+当前库集合为 `libicm42670.so.6.0.0` / `ICM42670_X5_6.0`、`libsc132.so.3.0.0` / `LIBSC132_3.0`、`libprrtsp.so.2.0.1` / `LIBPRRTSP_2.0`。移除 ICM42670 旧 `.2`/`.3`/`.4` 和 SC132 旧 `.2` 库，成套重建全部 consumer，不保留跨 major 别名；ROS2 不携带 PRRTSP。应用包不安装所需的匹配 IIO V4 内核模块。

@@ -2,6 +2,26 @@
 
 This file records user-visible updates in the RoboBaton 4P public delivery, following the shared [Documentation Version Policy](release-and-support.md#documentation-version-policy). Documentation revisions on this page do not automatically change software versions and are distinct from SO SONAME/ABI versions.
 
+## 2.0.88 - 2026-11-16
+
+- Frame-count verification uses a null output instead of writing another full MP4 copy; read and counting failures remain errors.
+- A new consumer may verify and retire queued data from a final, quiescent IMU session whose owner exited, then allocate a new generation. The old session remains failed with undelivered data, and old samples never enter new callbacks; quiesce errors or inconsistent state still reject recovery.
+- Startup health requires continued progress from all selected cameras and IMU instead of checking brief process survival. IMU ABI6 / IIO V4, software versions, and physical synchronization limits are unchanged.
+
+## 2.0.87 - 2026-11-16
+
+- Document IIO V4 / IMU ABI6, SONAME `.6`, and `ICM42670_X5_6.0`. Rebuild all consumers together; old V2/V3 kernel modules are incompatible. Software version remains independent.
+- Describe enabled-by-default independent FSYNC diagnostics, real FIFO tags/deltas, six new fields, and unresolved status. Bag/ROS2 timing uses v3; MP4 extends IMU CSV.
+- Retain camera official + IMU host. FSYNC neither corrects primary timestamps nor automatically associates camera frames, and certifies neither LPWM repair nor physical synchronization within 1 ms. Documentation updates do not imply formal publication or board acceptance of every combination.
+
+## 2.0.86 - 2026-11-12
+
+- Change the current camera timestamp default to `official`, retaining IMU `host`. Library, non-ROS, ROS2, and default YAML use the explicit official + host pair. All four startup pairs remain; changing them requires normal stop/restart, without runtime fallback or hot switching. Older entries' observer/host defaults and short-smoke evidence describe only their historical compositions.
+- The default path uses same-frame RAW IRQ `timestamps − (tv − trig_tv) × 1000` (AON `tv`/`trig_tv` in microseconds), bridged to realtime per group. It never starts the SIF MMIO observer, so that observer's `500µs` sampling-window admission can no longer terminate default capture. The policy prioritizes acquisition availability over bounded timestamp accuracy. Uncertainty `UINT32_MAX` and bounded timing validity `0` mean neither invalid imagery nor proof of physical synchronization.
+- Camera official per-group RAW-to-realtime projection uses the actual measured bridge bracket without stopping when it exceeds observer's `200µs` admission budget, substituting current time for the trigger, or certifying finite accuracy. Observer's strict three-attempt projection admission, IMU output bridges, and TMST contracts remain unchanged. Actual clock-read failures, invalid clock values, and arithmetic errors still fail; this is not a complete event-time architecture.
+- Retain explicit `observer` as a diagnostic/precision option with unchanged strict `500µs` admission and fatal failures; IMU `tmst` retains its `200µs` computational contract. Actual invalid metadata, transport, ownership, and device failures still fail; do not widen gates or swallow errors to keep capture running.
+- Synchronize current bilingual guidance and Demo READMEs at documentation revision `2.0.86`, without changing software versions, SO ABI, or published images. This is a local update, not new board, pressure, long-recording, reboot, or arbitrary-load no-exit acceptance, nor an upgrade to existing devices.
+
 ## 2.0.85 - 2026-11-06
 
 - Synchronize the Rust/str0m Web migration and musl mallocng fix across usage, troubleshooting, and build guidance. Clarify `/api/v1/info` implementation identity, toolchain PATH, complete-runtime update/normal-restart requirements, and why RSS alone is not leaked memory.
