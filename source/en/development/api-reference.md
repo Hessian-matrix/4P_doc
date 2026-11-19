@@ -16,7 +16,7 @@ Delivered executables also support `--version`. The non-ROS `cam_demo`/`sensor_d
 
 ## `libsc132.so`
 
-Header: `include/sc132camera.h`. ABI: `SC132_ABI_VERSION_MAJOR=2`, `SC132_ABI_VERSION_MINOR=0`; the real SO is `libsc132.so.2.0.1`, SONAME still `libsc132.so.2`.
+Header: `include/sc132camera.h`. ABI: `SC132_ABI_VERSION_MAJOR=2`, `SC132_ABI_VERSION_MINOR=0`; the current locally revised real SO is `libsc132.so.2.0.2`, with SONAME `libsc132.so.2` and symbol node `LIBSC132_2.0` unchanged. See [Release, License, and Support](../release-and-support.md) for formal release status.
 
 Status codes:
 
@@ -41,9 +41,9 @@ Configuration functions:
 | Function | Contract |
 |---|---|
 | `sc132_set_fps(uint32_t fps)` | Set the camera frame rate before startup; current public values are `25/30/40/50/60`. Must not reconfigure while running or before a stop completes. |
-| `sc132_set_output_rotation(uint32_t rotate_clockwise_degrees)` | Set clockwise rotation before startup, accepting `0/90/180/270`; `0/180` deliver canvas with unchanged width/height, `90/270` swap width/height. Software rotation (180/270) is done by Nano2D after scaling. The product demo additionally restricts `180` to `30fps` only. |
+| `sc132_set_output_rotation(uint32_t rotate_clockwise_degrees)` | Set clockwise rotation before startup, accepting `0/90/180/270`; `0/180` keep delivered width/height unchanged, while `90/270` swap them once, without a second swap for native `90`-degree output. Nano2D performs residual scaling and software rotation after VSE downscaling. The product demo additionally restricts `180` to `30fps` only. |
 
-`sc132_frame_set_config_t.width/height` declares the delivered canvas size; public support includes native `1280x1088` and the VSE hardware full-frame scaled `640x480`, `720x480`, `1280x720`, either axial orientation is legal, and other combinations are rejected. Scaling does not change the FOV: the whole frame is stretched to the target size, and the aspect ratio changes relative to the native canvas. The delivered frame size always equals the frame-set config.
+`sc132_frame_set_config_t.width/height` declares the delivered canvas size; public support includes native `1280x1088` and full-frame scaled `640x480`, `720x480`, `1280x720`, either axial orientation is legal, and other combinations are rejected. Scaling first uses legal VSE channel 0 downscaling, then Nano2D for residual scaling and rotation. Scaling does not change the FOV: the whole frame is stretched to the target size, and the aspect ratio changes relative to the native canvas. The delivered frame size always equals the frame-set config.
 
 Lifecycle and ownership:
 
@@ -96,7 +96,7 @@ int run_camera(void) {
 
 ## `libicm42688.so`
 
-Header: `include/icm42688_driver.h`. ABI: `ICM42688_ABI_VERSION_MAJOR=2`, `ICM42688_ABI_VERSION_MINOR=1`; the real SO is `libicm42688.so.2.1.1`, SONAME still `libicm42688.so.2`.
+Header: `include/icm42688_driver.h`. ABI: `ICM42688_ABI_VERSION_MAJOR=2`, `ICM42688_ABI_VERSION_MINOR=1`; the current locally revised real SO is `libicm42688.so.2.1.2`, with SONAME `libicm42688.so.2` and symbol nodes `ICM42688_X5_2.0`/`ICM42688_X5_2.1` unchanged. See [Release, License, and Support](../release-and-support.md) for formal release status.
 
 Status codes:
 

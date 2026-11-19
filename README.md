@@ -72,7 +72,7 @@ ISP 图像质量修复
 source/
 ├── requirements.txt   # 中英共享依赖
 ├── image/             # 中英共享图片
-├── ch/                # 中文文档（Sphinx srcdir）
+├── cn/                # 中文文档（Sphinx srcdir）
 │   ├── index.rst
 │   ├── conf.py
 │   ├── getting-started/   # 产品介绍、版本兼容、硬件安全、首次上电、Wi-Fi
@@ -84,7 +84,7 @@ source/
 │   ├── development/       # 部署、源码编译、数据合同、API 参考
 │   ├── changelog.md
 │   └── release-and-support.md
-└── en/                # 英文文档（Sphinx srcdir，与 ch/ 目录结构一一对应）
+└── en/                # 英文文档（Sphinx srcdir，与 cn/ 目录结构一一对应）
 ```
 
 正文引用共享图片时，树根页用 `../image/`，子目录页用 `../../image/`。

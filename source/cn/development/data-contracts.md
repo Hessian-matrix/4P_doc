@@ -6,7 +6,7 @@
 
 | 项目 | 合同 |
 |---|---|
-| `libsc132.so` / camera callback 原始帧 | NV12；native `1280x1088` 或 VSE 缩放 `640x480`/`720x480`/`1280x720`；旋转 `0/180` 宽高不变，`90/270` 宽高交换 |
+| `libsc132.so` / camera callback 原始帧 | NV12；native `1280x1088` 或 VSE/Nano2D 整幅缩放 `640x480`/`720x480`/`1280x720`；旋转 `0/180` 宽高不变，`90/270` 宽高交换一次 |
 | RTSP 对外流 | H.264 默认；支持 H.265 |
 | FOV | A 形态：水平 `148.4°`、垂直 `126.6°`、对角 `193.8°`；B 形态：水平 `115.6°`、垂直 `96.8°`、对角 `157.2°` |
 | camera FPS | 默认`30fps`，支持`25fps`、`30fps`、`40fps`、`50fps`和`60fps`；其他值在启动副作用前拒绝 |
@@ -14,6 +14,8 @@
 | 端口映射 | CAM1/CAM2/CAM3/CAM4 -> cam0/cam1/cam2/cam3 -> `554/555/556/557` |
 
 `libsc132.so` 的 callback 暴露 NV12 原始帧；RTSP 客户端接收 H.264/H.265 编码流，RTSP 不直接承载 NV12 原始帧。帧信息包含 `width`、`height`、`stride`、`vstride`、Y/UV 虚拟地址、Y/UV 物理地址和 Y/UV size。旋转 `90/270` 会交换对外宽高，输出画布可为 `640x480`/`720x480`/`1280x720`，消费端必须读取每帧元数据，不能固定假设 `1280x1088`。NV12 消费端也不得假设 buffer 一定紧凑；应使用 `stride`、`vstride` 和 size 字段处理对齐。A/B 是仅 FOV 不同的产品形态版本，按产品标识选择对应 FOV。
+
+缩放先使用 VSE channel 0 的合法降采样，再由 Nano2D 完成剩余缩放和旋转，不改变 FOV；原生 `90` 度输出不重复交换宽高。
 
 ## Frame Set 字段
 
@@ -31,12 +33,13 @@
 
 ## Trigger 模式
 
-| 模式 | V1 状态 | 公开合同 |
+| 模式 | 支持状态 | 公开合同 |
 |---|---|---|
-| `software_gpio` | 已验证；V1 唯一稳定模式 | 默认模式，使用 GPIO417 软件触发。 |
-| `none` | 实验性，不属于 V1 稳定配置。 | CLI/配置仍接受该值，但不属于 V1 稳定发布合同。 |
+| `software_gpio` | 唯一支持的模式 | 默认模式，使用 GPIO417 软件触发；其他值在访问硬件前被拒绝，无别名或回退。 |
 
-在 V1 已验证的 `software_gpio` 模式下，demo 对外诊断的 `camera_ts_ns` 和 RTSP PTS 会映射到启动时冻结 offset 对应的 `system_realtime` epoch。显式使用 `none` 诊断模式时，时间戳保留 SC132 原生时间域，不声明为 V1 wall/realtime 合同。底层 C API 头文件中的 `timestamp_ns` 不保证与墙上时钟同域；不要把 demo 打印时间和底层原始时间域混写。
+不要放宽 `max_skew_ns` 或 timeout 来掩盖配组失败。出现 skew/timeout 或输出不足时，按 [故障排查](../troubleshooting.md) 检查配置与运行负载。
+
+在 `software_gpio` 模式下，demo 对外诊断的 `camera_ts_ns` 和 RTSP PTS 会映射到启动时冻结 offset 对应的 `system_realtime` epoch。底层 C API 头文件中的 `timestamp_ns` 不保证与墙上时钟同域；不要把 demo 打印时间和底层原始时间域混写。
 
 ## IMU
 
@@ -63,6 +66,8 @@
 | demo `ts_ns` | 由冻结 `CLOCK_REALTIME - CLOCK_MONOTONIC_RAW` offset 映射到 `system_realtime` epoch 的 sample 时间戳。 |
 
 IMU 是独立连续采样路径。当前公开交付不提供相机/IMU 硬同步、公开 TF 外参或公开标定。
+
+GPIO 的 `CLOCK_MONOTONIC` 事件通过前后夹取读时与不确定度检查桥接到 `CLOCK_MONOTONIC_RAW`；不满足时序或精度要求的样本不能作为有效结果。若报告丢样或样本序号断续，检查 `SENSOR_IMU_RESULT`、样本序号和成功停止后的 runtime health，保留配置与错误信息，见 [故障排查](../troubleshooting.md)；health 快照的读取条件见 [API 参考](api-reference.md)。
 
 IMU 加速度 `accel_mps2` 按 `[X, Y, Z]` 顺序输出，符号以 [硬件连接与安全](../getting-started/hardware-and-safety.md#uart) 中当前板卡顶视图为物理参考：设备静止且水平放置时，`accel_mps2` 约为 `[0, 0, -9.8] m/s^2`；向图片左侧加速时 X 为负；向图片顶部/产品前方加速时 Y 为负。该说明不定义 IMU 到相机、base、optical frame 或其他坐标系的关系，也不提供 TF 或外参。
 
@@ -99,7 +104,9 @@ ROS2 QoS：
 
 ROS2 raw `Image.step` 使用底层 DMA buffer 的 stride；`data.size()` 使用底层 Y/UV buffer size，可能大于紧凑 `width * height * 3 / 2`。订阅端不得按紧凑 NV12 假设直接索引 UV 平面。
 
-ROS2 `header.stamp` 不是发布时刻。在 V1 已验证的 `software_gpio` 模式下，节点启动时冻结 `CLOCK_REALTIME - CLOCK_MONOTONIC_RAW` offset，并把相机 SC132 raw timestamp 映射到 system realtime/ROS stamp。显式 `none` 诊断模式保留底层 SC132 时间域，不声明为 V1 wall/realtime 合同。IMU `sample_timestamp_ns` 会通过同一个冻结 offset 映射到 system realtime/ROS 时间戳；IMU 不使用 `host_timestamp_ns` 作为消息时间。
+ROS2 `header.stamp` 不是发布时刻。节点启动时冻结 `CLOCK_REALTIME - CLOCK_MONOTONIC_RAW` offset，并把 `software_gpio` 相机 SC132 raw timestamp 映射到 system realtime/ROS stamp。IMU `sample_timestamp_ns` 会通过同一个冻结 offset 映射到 system realtime/ROS 时间戳；IMU 不使用 `host_timestamp_ns` 作为消息时间。
+
+`system_realtime`/墙上时钟映射不证明真实 UTC 准确度；采集前应确认同步源和状态，见 [时间同步](../time-sync/system-time-sync.md)。
 
 ROS2 当前不发布 RTSP、TF 外参或标定；相机/IMU 硬同步仍不提供。需要通用可视化时优先订阅 `/image_raw/compressed`，不要假设 raw NV12 可被普通 RGB/BGR 工具直接显示。
 

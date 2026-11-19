@@ -6,6 +6,21 @@
 保持 `cam-service` 运行。更新前只退出旧的 `sensor_demo`、`cam_demo` 或其他相机应用，不停止 `cam-service`。
 ```
 
+## 运行库布局与复制要求
+
+non-ROS 的 `lib/`、`demo/lib/` 与 ROS2 install 的 `lib/robobaton_4p_ros2_demo/` 对每个自研库只保存一份真实 ELF，另外两个名称是同目录的两级相对符号链接：
+
+```text
+libicm42688.so -> libicm42688.so.2 -> libicm42688.so.2.1.2
+libsc132.so    -> libsc132.so.2    -> libsc132.so.2.0.2
+libprrtsp.so   -> libprrtsp.so.2   -> libprrtsp.so.2.0.0  （仅 non-ROS）
+```
+
+无版本 `.so` 是编译链接入口；程序运行时按 SONAME `.so.2` 查找真实库。移动或传输整个包必须保留链接，使用下面的 tar 流程、`cp -a` 或 `rsync -a`，不要使用 `cp -L` 或将链接展开成普通副本。目标文件系统必须支持符号链接。此布局不改变 ELF 内容、软件版本或 SONAME/ABI，也不更新已发布的下载工件。
+
+`manifest.sha256` / `abi_manifest.sha256` 保留真实文件及别名路径的内容哈希，可继续使用 `sha256sum -c`。哈希相同不证明链接形态正确：在开发机同时运行对应 package/install verifier，它们只接受上述精确目标，拒绝绝对路径、断链、循环链接和普通副本替代链接。non-ROS 公开包中的 `runtime-provenance.json` 记录版本、文件和链接绑定及来源摘要，不包含构建路径。部署预检使用 `--artifact-only`，不证明来源提交、构建工具链或签名。旧包应使用随其版本提供的 verifier，不要改写旧 manifest 或 provenance。
+
+
 ## 1. non-ROS 预检
 
 开发机准备：
@@ -13,6 +28,7 @@
 ```bash
 NON_ROS_ROOT="$HOME/RoboBaton_4p_demo"  # 改成实际仓库目录
 cd "$NON_ROS_ROOT"
+python3 scripts/verify_runtime_package.py --artifact-only demo
 test -f demo/manifest.sha256
 test -x demo/cam_demo
 test -x demo/sensor_demo

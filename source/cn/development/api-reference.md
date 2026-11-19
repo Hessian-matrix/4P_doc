@@ -16,7 +16,7 @@ const char *rtsp_version = prrtsp_get_version();
 
 ## `libsc132.so`
 
-头文件：`include/sc132camera.h`。ABI：`SC132_ABI_VERSION_MAJOR=2`，`SC132_ABI_VERSION_MINOR=0`；real SO 为 `libsc132.so.2.0.1`，SONAME 仍为 `libsc132.so.2`。
+头文件：`include/sc132camera.h`。ABI：`SC132_ABI_VERSION_MAJOR=2`，`SC132_ABI_VERSION_MINOR=0`；当前本地修订的 real SO 为 `libsc132.so.2.0.2`，SONAME 仍为 `libsc132.so.2`，符号节点 `LIBSC132_2.0` 不变。正式发布状态见 [发布、授权与支持](../release-and-support.md)。
 
 状态码：
 
@@ -41,9 +41,9 @@ const char *rtsp_version = prrtsp_get_version();
 | 函数 | 合同 |
 |---|---|
 | `sc132_set_fps(uint32_t fps)` | 在启动前设置相机帧率；当前公开值为 `25/30/40/50/60`。运行中或停止未完成时不得重新配置。 |
-| `sc132_set_output_rotation(uint32_t rotate_clockwise_degrees)` | 在启动前设置顺时针旋转，接受 `0/90/180/270`；`0/180` 交付画布不交换宽高，`90/270` 交换宽高。软件旋转（180/270）在缩放之后由 Nano2D 完成。产品 demo 还限制 `180` 仅用于 `30fps`。 |
+| `sc132_set_output_rotation(uint32_t rotate_clockwise_degrees)` | 在启动前设置顺时针旋转，接受 `0/90/180/270`；`0/180` 交付画布不交换宽高，`90/270` 交换一次宽高，原生 `90` 度不重复交换。Nano2D 完成 VSE 降采样后的剩余缩放和软件旋转。产品 demo 还限制 `180` 仅用于 `30fps`。 |
 
-`sc132_frame_set_config_t.width/height` 声明交付画布尺寸；公开支持原生 `1280x1088` 与 VSE 硬件整幅缩放的 `640x480`、`720x480`、`1280x720`，两种轴向写法均合法，其余组合拒绝。缩放不改变 FOV：整幅拉伸到目标尺寸，横纵比相对原生画布改变。交付帧尺寸恒等于 frame-set config。
+`sc132_frame_set_config_t.width/height` 声明交付画布尺寸；公开支持原生 `1280x1088` 与整幅缩放的 `640x480`、`720x480`、`1280x720`，两种轴向写法均合法，其余组合拒绝。缩放先使用 VSE channel 0 的合法降采样，再由 Nano2D 完成剩余缩放与旋转；不改变 FOV：整幅拉伸到目标尺寸，横纵比相对原生画布改变。交付帧尺寸恒等于 frame-set config。
 
 生命周期和所有权：
 
@@ -96,7 +96,7 @@ int run_camera(void) {
 
 ## `libicm42688.so`
 
-头文件：`include/icm42688_driver.h`。ABI：`ICM42688_ABI_VERSION_MAJOR=2`，`ICM42688_ABI_VERSION_MINOR=1`；real SO 为 `libicm42688.so.2.1.1`，SONAME 仍为 `libicm42688.so.2`。
+头文件：`include/icm42688_driver.h`。ABI：`ICM42688_ABI_VERSION_MAJOR=2`，`ICM42688_ABI_VERSION_MINOR=1`；当前本地修订的 real SO 为 `libicm42688.so.2.1.2`，SONAME 仍为 `libicm42688.so.2`，符号节点 `ICM42688_X5_2.0`/`ICM42688_X5_2.1` 不变。正式发布状态见 [发布、授权与支持](../release-and-support.md)。
 
 状态码：
 

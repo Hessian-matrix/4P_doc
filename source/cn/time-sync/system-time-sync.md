@@ -25,6 +25,7 @@
 5. UART7 RX 切换 PPS 前，应停止使用 UART7 的程序，并准备 SSH 或其他恢复入口。
 6. 系统时间同步不等于采样同步。相机、IMU、PPS、PTP 和 ROS `header.stamp` 属于不同层次，字段语义见[数据合同](../development/data-contracts.md)。
 7. 当前 demo 在进程启动时冻结 `CLOCK_REALTIME - CLOCK_MONOTONIC_RAW` offset；进程启动后再改变系统时间不会自动更新已经冻结的映射。需要校准系统时间时，应先校准，再启动采集程序。
+8. `system_realtime`、ROS `header.stamp` 或看似正确的日期只表明墙上时钟时间域，不证明真实 UTC 准确度。必须确认同步源和当前同步状态；未同步的系统时间不能作为 UTC 精度依据。
 
 ## 三种同步方式
 

@@ -58,9 +58,9 @@
 |---|---|
 | 现象 | `ros2 launch` 找不到包、节点启动时报 `.so` 缺失，或搬迁 install 后环境不正确。 |
 | 检查 | 使用 Bash：`source /root/ros2_demo/install/robobaton_ros2_env.bash`；确认 `ls /root/ros2_demo/install/lib/robobaton_4p_ros2_demo`。 |
-| 正常结果 | 能找到 `robobaton_ros2_env.bash`、`robobaton_sensors_node`、`robobaton_imu_rate_monitor`、`abi_manifest.sha256`、NV12 compressed 插件、`libicm42688.so*` 和 `libsc132.so*`。 |
-| 常见原因 | 只上传了单个 ELF、没有上传完整 install、ROS2 underlay 路径不是默认 `/opt/ros/humble/setup.bash`、使用搬迁后的 POSIX `setup.sh` 但未设置 `COLCON_CURRENT_PREFIX`。 |
-| 恢复/需收集信息 | 重新部署完整 `/root/ros2_demo/install`；非默认 underlay 用 `ROBOBATON_ROS_UNDERLAY=/path/to/setup.bash` 覆盖；确需 `sh` 时用 `COLCON_CURRENT_PREFIX=/root/ros2_demo/install . /root/ros2_demo/install/setup.sh`。 |
+| 正常结果 | 能找到 `robobaton_ros2_env.bash`、节点、公开 IMU monitor、`abi_manifest.sha256`、NV12 compressed 插件和运行库；overlay hooks 加入板端存在的 `/usr/lib`、`/usr/lib/sensor`、`/usr/hobot/lib`、`/usr/hobot/lib/sensor` 媒体依赖目录。 |
+| 常见原因 | 只上传了单个 ELF、没有上传完整 install、未加载当前 overlay 的环境 hooks、板端缺少匹配的 ISP/媒体依赖、ROS2 underlay 路径不是默认值，或搬迁后使用 POSIX `setup.sh` 未设置 `COLCON_CURRENT_PREFIX`。 |
+| 恢复/需收集信息 | 重新部署完整 `/root/ros2_demo/install` 并加载环境脚本；缺少的系统依赖应使用匹配的产品系统/驱动，不要从其他工程复制同名库。非默认 underlay 用 `ROBOBATON_ROS_UNDERLAY=/path/to/setup.bash`；确需 `sh` 时用 `COLCON_CURRENT_PREFIX=/root/ros2_demo/install . /root/ros2_demo/install/setup.sh`。 |
 
 ## ROS2 topic list 只看到系统话题
 
@@ -70,7 +70,7 @@
 | 检查 | 先 `source /root/ros2_demo/install/robobaton_ros2_env.bash`，再执行 `ros2 topic list --no-daemon --include-hidden-topics`；必要时执行 `/root/ros2_demo/install/robobaton_ros2_env.bash --restart-daemon`。 |
 | 正常结果 | 能看到 `/robobaton/cam0/image_raw`、`/robobaton/cam0/image_raw/compressed`、`/robobaton/cam0/camera_info`、`/robobaton/imu/data` 等 topic。 |
 | 常见原因 | `ros2 daemon` 在未加载本包 overlay 或 FastDDS SHM profile 时启动；`/dev/shm` 不可写、空间不足或残留异常 FastDDS segment。 |
-| 恢复/需收集信息 | 使用环境脚本重新加载后重启 daemon；用 `/root/ros2_demo/install/robobaton_ros2_env.bash --check` 查看 profile 和 `/dev/shm`；只有确认 ROS2 节点、launch 和 run 进程都已退出后，才运行 `--clean-shm`。 |
+| 恢复/需收集信息 | 使用环境脚本重新加载后重启 daemon；用 `/root/ros2_demo/install/robobaton_ros2_env.bash --check` 查看 profile 和 `/dev/shm`。当前默认 segment 为每 participant `256 MiB`，不是所有进程合计上限，topic QoS 未改变；只有确认 ROS2 节点、launch 和 run 进程都已退出后，才运行 `--clean-shm`。 |
 
 ## ROS2 raw NV12 无法通用显示
 
@@ -133,6 +133,24 @@
 | 常见原因 | 对应 FPC、供电、I2C、MIPI/VIN 链路异常。 |
 | 恢复/需收集信息 | 记录失败 camera ID、端口、demo 日志。 |
 
+## 相机 I2C 超时或启动失败
+
+| 项目 | 内容 |
+|---|---|
+| 现象 | 相机启动返回失败，或出现 I2C 读写超时。 |
+| 检查 | 确认旧相机应用已正常退出、`cam-service` 运行，并按单路诊断定位 camera ID；核对产品系统、内核驱动与硬件是否匹配。 |
+| 常见原因 | 相机资源仍被其他应用占用，或系统/驱动不匹配、供电、FPC、I2C/MIPI 链路异常。 |
+| 恢复/需收集信息 | 保留启动错误、camera ID、系统/驱动版本和接线信息交给产品支持；不要盲目复位硬件、反复强行重启或停止 `cam-service`。 |
+
+## 帧组失败或高帧率丢帧
+
+| 项目 | 内容 |
+|---|---|
+| 现象 | 相机报告 frame-set skew/timeout，或 `60fps` 配置下实际图像输出不足。 |
+| 检查 | 触发模式只支持 `software_gpio`；核对帧率、分辨率、旋转、raw/compressed 订阅者及存储/网络/客户端负载。ROS2 默认 skew 上限为 `10000000 ns`、timeout 为 `100 ms`。 |
+| 常见原因 | CPU、存储、编码、网络或客户端处理能力不足；高帧率下需结合各环节的计数和错误定位丢帧。 |
+| 恢复/需收集信息 | 不要放宽 skew/timeout 来掩盖失败。先使用默认 `30fps`、正常退出其他相机应用，再收集配置、订阅方式和退出摘要；保存完整性按 [数据保存](usage/save-data-guide.md) 逐次判定。 |
+
 ## 四路 RTSP 无法拉流
 
 | 项目 | 内容 |
@@ -167,11 +185,15 @@
 
 | 项目 | 内容 |
 |---|---|
-| 现象 | `imu_reader_demo` 无输出、启动失败或 timestamp duplicate/regression 非零。 |
-| 检查 | `ls -l /dev/spidev2.0`；`./imu_reader_demo --sample-rate-hz 1000 --print-metrics`。 |
-| 正常结果 | 能持续输出样本；`timestamp_duplicates=0`、`timestamp_regressions=0`。 |
-| 常见原因 | SPI 设备不存在、IMU 供电/焊接/设备树异常、采样率参数不在支持列表。 |
-| 恢复/需收集信息 | 收集启动日志、`SENSOR_IMU_RESULT` 或 demo 退出摘要、`/dev/spidev2.0` 状态。 |
+| 现象 | `imu_reader_demo` 无输出、启动失败、报告丢样、样本序号断续或时序/时钟映射错误，或 timestamp duplicate/regression 非零。 |
+| 检查 | `ls -l /dev/spidev2.0`；`./imu_reader_demo --sample-rate-hz 1000 --print-metrics`。检查样本序号、producer drop 和 `SENSOR_IMU_RESULT` 或 demo 退出摘要。 |
+| 正常结果 | 能持续输出样本；`timestamp_duplicates=0`、`timestamp_regressions=0`，样本序号与丢样指标满足所需数据完整性要求。 |
+| 诊断重点 | SPI/供电/设备树或参数异常可能导致启动失败；运行期丢样应结合序号、结果摘要和 runtime health 检查 GPIO 缺口、FIFO 溢出、时间映射失败与时序丢弃。使用 C API 时，仅在最近一次采集成功停止后读取 health 快照，见 [API 参考](development/api-reference.md)。 |
+| 恢复/需收集信息 | 不要放宽 IMU 时序/精度检查；收集启动及运行错误、配置、结果摘要、有效 health 快照和 `/dev/spidev2.0` 状态。联合入口固定先启动相机、再启动 IMU，并反序停止，不提供启动顺序选项。 |
+
+## 时间戳看似正常但 UTC 不准确
+
+`system_realtime`/ROS `header.stamp` 属于墙上时钟时间域，不证明真实 UTC。先按 [时间同步](time-sync/system-time-sync.md) 确认同步源与状态，再启动采集；进程启动后校时不会自动更新冻结的 realtime/raw 映射。PPS 输入本身也不会自动校准系统时钟。
 
 ## UART 无数据
 
@@ -182,6 +204,8 @@
 | 软件示例预期 | 设备节点存在，双方 8N1/raw/no-flow-control 参数一致；`serial_port_demo` 只适用于 UART1/UART7，不适用于 DEBUG_UART。 |
 | 常见原因 | 端口选错、波特率不一致、TX/RX 未交叉或接线错误、对端未发送。 |
 | 恢复/需收集信息 | 收集端口、baud、mode、`3.3V` 对端和接线方向；UART1/UART7 3.3V 硬件通信已通过 V1 验收，`serial_port_demo` 是公开用户示例且不适用于 DEBUG_UART。禁止把 `3.3V` 或 `5V` 逻辑接到 DEBUG_UART；DEBUG_UART 仅使用 `1.8V` USB-UART 适配器。 |
+
+正常 `Ctrl+C`/`SIGTERM` 停止中的 `EINTR` 按退出处理，并恢复原 termios、清理 fd；设备断连仍报告失败。若断连后退出非零，不应把它当作正常完成；保留设备节点、退出码和完整错误文本。
 
 ## 退出后资源未释放
 

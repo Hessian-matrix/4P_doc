@@ -6,6 +6,8 @@
 
 当前文档修订号、软件发布版本和统一版本定义见 [发布、授权与支持](../release-and-support.md#文档版本政策)。文档修订不要求软件版本同步递增。
 
+当前软件补丁候选版本为 `1.3.4`，文档修订独立选定为 `1.3.4`。对应运行库为 `libicm42688.so.2.1.2` 和 `libsc132.so.2.0.2`，PRRTSP 文件名仍为 `libprrtsp.so.2.0.0`，包含 H.264 AU marker 修复；SONAME、ABI 和符号节点不变。完整版本表与发布状态见上述发布说明。
+
 | 交付物 | 用户入口 |
 |---|---|
 | 文档 | 本站与 `4P_doc` 仓库。 |
@@ -30,9 +32,11 @@
 | ROS2 | Humble underlay；通过 `robobaton_ros2_env.bash` 加载环境。 |
 | 交叉编译 | 只在开发机使用 X5 交叉编译包；不建议在 X5 板端原生编译。 |
 | non-ROS相机配置 | 默认`1280x1088@30fps`；支持`25/30/40/50/60fps`；输出画布 `1280x1088`/`640x480`/`720x480`/`1280x720`。 |
-| Trigger | `software_gpio` 是 V1 唯一稳定 trigger；`none` 仅用于显式 free-run 诊断。 |
+| Trigger | 只支持 `software_gpio`，默认使用 GPIO417 软件触发；其他值在访问硬件前被拒绝，无别名或回退。 |
 
 ROS2 路径不提供 RTSP；需要 RTSP 时使用 non-ROS 路径。当前不提供TF、外参、相机内参或畸变标定；CameraInfo 只有宽高，IMU orientation 不可用。
+
+高负载下可能丢帧，尤其是 `60fps`；保存数据须检查实际结果和完整性。遇到相机 I2C 超时、启动失败或 IMU 丢样时，按 [故障排查](../troubleshooting.md) 收集配置、错误和结果摘要。
 
 ## 出厂系统镜像与目标板兼容性
 

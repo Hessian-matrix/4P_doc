@@ -6,6 +6,21 @@ This page gives the safe deployment flow for the non-ROS runtime package and the
 Keep `cam-service` running. Before updating, only exit the old `sensor_demo`, `cam_demo`, or other camera applications; do not stop `cam-service`.
 ```
 
+## Runtime Library Layout and Copy Requirements
+
+For each project library, non-ROS `lib/` and `demo/lib/`, and ROS2 install `lib/robobaton_4p_ros2_demo/`, contain one real ELF and two same-directory relative symbolic links:
+
+```text
+libicm42688.so -> libicm42688.so.2 -> libicm42688.so.2.1.2
+libsc132.so    -> libsc132.so.2    -> libsc132.so.2.0.2
+libprrtsp.so   -> libprrtsp.so.2   -> libprrtsp.so.2.0.0  (non-ROS only)
+```
+
+The unversioned `.so` is the build-time linker entry; programs locate the real library at runtime through its SONAME `.so.2`. Preserve links when moving or transferring the whole package: use the tar flow below, `cp -a`, or `rsync -a`, not `cp -L` or copies that expand links into regular files. The destination filesystem must support symbolic links. This layout does not change ELF contents, software versions, or SONAME/ABI, and does not update published downloads.
+
+`manifest.sha256` / `abi_manifest.sha256` retain content hashes for real files and alias paths, preserving `sha256sum -c` compatibility. Equal hashes do not prove correct link topology: also run the matching package/install verifier on the host. These reject absolute paths, dangling or cyclic links, and regular-file replacements for aliases. The public non-ROS package's `runtime-provenance.json` records version, file and link bindings, and a provenance digest, not build paths. Deployment pre-checks use `--artifact-only`; they do not attest source commits, toolchains, or signatures. Verify older packages with their matching verifier; do not rewrite old manifests or provenance.
+
+
 ## 1. non-ROS Pre-Check
 
 Host preparation:
@@ -13,6 +28,7 @@ Host preparation:
 ```bash
 NON_ROS_ROOT="$HOME/RoboBaton_4p_demo"  # change to the actual repository directory
 cd "$NON_ROS_ROOT"
+python3 scripts/verify_runtime_package.py --artifact-only demo
 test -f demo/manifest.sha256
 test -x demo/cam_demo
 test -x demo/sensor_demo

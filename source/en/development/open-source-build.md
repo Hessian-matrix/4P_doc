@@ -141,7 +141,7 @@ The expected output contains `ARM aarch64`. If the output is `x86-64`, the X5 cr
 
 ## 4. Regenerate the non-ROS Runtime Package
 
-To publish the recompiled demos to the repository's `demo/` runtime package, use the packaging script:
+Regenerate a runtime package for local verification on the host. The command below refreshes the local `demo/` and keeps build provenance inside it. Do not publish this local package as a public download.
 
 ```bash
 TOOLCHAIN_FILE="$TOOLCHAIN_FILE" scripts/package_runtime.sh
@@ -155,7 +155,7 @@ The script:
 4. Writes and verifies `manifest.sha256` and `runtime-provenance.json`, recording the source commit and file hashes.
 5. Outputs `Runtime package generated and verified: <demo-dir>`.
 
-Manually verify the generated runtime package:
+Verify the generated local package and its provenance. For the public `demo/` instead, use `--artifact-only`.
 
 ```bash
 python3 scripts/verify_runtime_package.py demo

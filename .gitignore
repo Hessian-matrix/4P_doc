@@ -1,8 +1,21 @@
-# Sphinx build output
+# Reproducible build/temp trees; source/ remains public.
 build/
-source/_build/
+build_x5/
+build_x5_*/
+cmake-build-*/
+.*-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CTestTestfile.cmake
+Testing/
+_build/
+/install/
+/log/
 
 # Python virtual environments and cache files
+.cache/
+.pytest_cache/
 .venv/
 venv/
 __pycache__/

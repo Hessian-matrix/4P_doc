@@ -12,13 +12,13 @@
 
 Mid-360 官方支持 PTP、gPTP、GPS 三种同步方式；这里采用官方 PTP 流程。X5 作为唯一 master，Mid-360 作为 slave，链路需要支持硬件时间戳。
 
-X5 板端实测满足这个方案的基本条件：
+执行前应在实际 X5 环境逐项确认以下条件，不能把示例配置当作当前设备已满足条件的证明：
 
-| 项目 | 观测值 |
+| 项目 | 所需条件 |
 |---|---|
-| 系统 | Buildroot 2022.08，kernel `6.1.83-DR-PL5.1_V1.1.2` |
-| 网口 | `eth0` |
-| PTP 硬件时钟 | `/dev/ptp0` |
+| 系统 | 提供 LinuxPTP 及对应网卡硬件时间戳驱动的 Linux 环境 |
+| 网口 | 示例使用 `eth0`；按实际网口修改 |
+| PTP 硬件时钟 | 示例使用 `/dev/ptp0`；确认实际网卡对应的 PHC |
 | 硬件时间戳 | `SOF_TIMESTAMPING_TX_HARDWARE`、`SOF_TIMESTAMPING_RX_HARDWARE`、`SOF_TIMESTAMPING_RAW_HARDWARE` |
 | 工具 | `ptp4l`、`phc2sys`、`pmc`、`tcpdump` |
 

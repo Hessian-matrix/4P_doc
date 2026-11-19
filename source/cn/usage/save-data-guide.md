@@ -16,7 +16,7 @@
 
 ROS1 bag 与 MP4 是两种互斥的保存模式，当前不能在同一个进程中同时开启。
 
-推荐优先使用 H.264 MP4 保存：四路 `cameraN.mp4` 可直接播放，公开帧率档位均可完整保存（见第 9 节）；ROS1 bag 适合需要原始消息流或后续解包分析的场景。两种模式的启动与验收分别见第 5/7 节。
+推荐优先使用 H.264 MP4 保存：四路 `cameraN.mp4` 可直接播放；ROS1 bag 适合需要原始消息流或后续解包分析的场景。支持某个帧率不代表该次运行已完整保存，完整性须按实际结果判定，四路高帧率吞吐限制见第 9 节；两种模式的启动与验收分别见第 5/7 节。
 
 | 模式 | 入口 | 主要输出 | 完整保存判据 |
 |---|---|---|---|
@@ -34,7 +34,7 @@ ROS1 bag 与 MP4 是两种互斥的保存模式，当前不能在同一个进程
 ```bash
 NON_ROS_ROOT="$HOME/RoboBaton_4p_demo"  # 改成实际仓库目录
 cd ${NON_ROS_ROOT}
-python3 scripts/verify_runtime_package.py demo
+python3 scripts/verify_runtime_package.py --artifact-only demo
 ```
 
 在板端进入本次部署目录后验证：
@@ -49,7 +49,7 @@ cat VERSION
 
 `VERSION`、程序 `--version`、实际加载的 `libsc132`、`libprrtsp`、`libicm42688` 产品版本及 ABI 信息必须属于同一份包。不要混用系统目录、旧部署或其他工程中的同名动态库。
 
-当前 `v1.3.3` 运行包的 AArch64 ELF、`runtime-provenance.json` 和 `manifest.sha256` 成套生成；使用时以部署包内实际 `VERSION` 为准，不以文档标题推断版本。此版本标识不表示目标板已更新或通过硬件验收。
+本文对应软件补丁候选版本 `v1.3.4`；运行库版本与发布状态见 [发布、授权与支持](../release-and-support.md)。每次构建都应成套生成 AArch64 ELF、`runtime-provenance.json` 和 `manifest.sha256`；使用时以部署包内实际版本和 manifest 为准，不以文档修订号推断包内容。
 
 ## 3. 板端运行前检查
 
@@ -61,7 +61,7 @@ cat VERSION
 - ICM-42688 INT1 采集链路可用；
 - `cam-service` 正常运行；
 - 同一时刻没有另一个 `cam_demo` 或 `sensor_demo` 占用相机；
-- 默认稳定 trigger 模式为 `software_gpio`。
+- trigger 模式只支持 `software_gpio`，并以此为默认值。
 
 检查：
 
@@ -272,7 +272,7 @@ python3 scripts/mp4_extract.py \
 
 ### 7.1 前台启动
 
-以下以默认 `30fps` 作为完整保存示例；需要使用 `25/40/50/60fps` 时替换 `--fps`，并按对应目标板验收矩阵检查完整性：
+以下以默认 `30fps` 为例；需要使用 `25/40/50/60fps` 时替换 `--fps`，各档位均按本节结果判据检查完整性：
 
 ```bash
 DEMO_DIR=/root/demo  # 改成实际完整运行包目录
@@ -395,10 +395,12 @@ python3 scripts/rosbag_extract.py \
 
 ## 9. 帧率与压力边界
 
-按照保存模式分开判定：
+两种保存后端均接受 `25/30/40/50/60fps`，默认 `30fps`。高帧率、存储写入不足或订阅/编码负载过高时可能丢帧，应结合结果摘要、错误信息和实际文件检查。
 
-- H.264 MP4：参数集合支持25/30/40/50/60fps；所有档位均可完整保存，推荐使用。
-- ROS1 bag：参数集合支持25/30/40/50/60fps；40fps以下可以完整保存，50以上会有少量丢帧情况。
+- H.264 MP4：按每次运行的退出码、`data_complete`、session status、receipt 和四路文件/索引共同判定完整性，不能仅凭帧率参数宣称所有档位完整。
+- ROS1 bag：高帧率和压力下可能丢帧；逐次按最终结果与完整性检查判定，不保证低帧率必然零丢失。
+
+建议先使用默认 `30fps` 建立目标板基线；更高帧率需要对实际存储、网络、订阅/编码负载和目标板环境单独评估。未通过完整性判据的数据仍按 recovery/partial 处理。
 
 ## 10. 常见问题
 

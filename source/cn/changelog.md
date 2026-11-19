@@ -2,6 +2,25 @@
 
 本文件记录 RoboBaton 4P 公开交付的用户可见更新，版本定义统一遵循 [文档版本政策](release-and-support.md#文档版本政策)。本页文档修订号不自动改变软件版本，也不等于 SO 的 SONAME/ABI 版本。
 
+## 1.3.4 - 2026-11-17
+
+软件补丁候选版本 `1.3.4` 汇总以下修复，尚未正式发布；文档修订独立选定为 `1.3.4`，两者同号不改变各自的版本政策。既有版本化下载 URL 和工件不变，旧下载包不因此包含这些修复。
+
+### 改进与修复
+
+- ICM real SO 为 `libicm42688.so.2.1.2`，SC132 real SO 为 `libsc132.so.2.0.2`；SONAME 分别仍为 `libicm42688.so.2`/`libsc132.so.2`，ICM ABI 2.1、SC132 ABI 2.0 及符号节点均不变。PRRTSP 修复 H.264 access unit 末包 marker，文件名仍为 `libprrtsp.so.2.0.0`、SONAME/ABI 不变；文件名不变不表示 ELF 字节未变。
+- UART 正常停止时正确处理 `EINTR`，恢复原 termios 并清理 fd；断连仍返回失败。
+- ROS2 环境 hooks 补齐 X5 ISP/媒体依赖库搜索路径；默认 FastDDS 每 participant 的 SHM segment 从 `512 MiB` 减至 `256 MiB`，topic QoS 不变。
+- X5 JPEG 输出只移除紧随 SOI 的已知私有 APP9 段，保留其他元数据和编码图像数据，解码像素不变。逐相机图像 buffer 复用减少重复分配。
+- IMU 修复 deque 事件生命周期、`CLOCK_MONOTONIC`/`CLOCK_MONOTONIC_RAW` 桥接的前后夹取读时与不确定度处理、旧锚点退役、会话重置和 GPIO 请求失败时的 fd 清理；不放宽时序或精度检查。
+- SC132 修复 pipeline 所有权和失败路径清理；输出缩放先使用 VSE channel 0 的合法降采样，再由 Nano2D 完成剩余缩放和旋转，原生 `90` 度输出不再重复交换宽高。缩放仍覆盖整幅图像、不改变 FOV。
+- 联合采集固定先启动相机、再启动 IMU，不再提供启动顺序选择；停止时反序（先 IMU、后相机），不把相机初始化负载计入 IMU 采集阶段。仅预览模式也在相机阻塞销毁前等待 IMU owner 退出，保持保存模式原有的 recorder 排空顺序。
+- 相机触发统一为 `software_gpio`：non-ROS `--trigger-mode`、ROS2 `camera.trigger_mode` 和 producer `SC132_TRIGGER_MODE` 只接受该值；其他显式值在访问硬件前被拒绝，无别名或回退。ROS2 即使禁用相机也在任一硬件 owner 启动前校验此参数；producer 环境变量未设置或为空时使用默认值 `software_gpio`。同步中英文触发配置、时间戳合同和故障排查说明；GPIO417 脉冲、frame-set skew/timeout、载荷、QoS 和 SHM 合同不变。
+- 自研运行库交付改为一份真实 ELF 加两级同目录相对符号链接；同步、non-ROS 打包与 ROS2 install 保留链接，verifier 严格检查文件类型和精确链接目标。链接布局本身不改变 ELF 内容或 SONAME/ABI。
+- non-ROS 公开包保留版本、文件和精确链接绑定及来源摘要，不含构建路径；manifest 仍兼容 `sha256sum -c`。部署前使用 `--artifact-only`，工件检查不等于来源或签名认证。见 [部署、升级与回滚](development/deployment-and-upgrade.md)。
+- ROS2 安装包移除交叉构建机路径；搬迁时仍须保留符号链接，并在目标板加载 ROS Humble 环境。
+- 明确相机参数、数据完整性判据和故障诊断信息的使用说明，见 [保存数据](usage/save-data-guide.md) 与 [故障排查](troubleshooting.md)。
+
 ## 1.3.3 - 2026-10-21
 
 本次为 1.3 系列内的软件补丁和文档修订，修复 IMU 采集链路问题，各软件版本与文档修订独立管理。
@@ -74,13 +93,13 @@
 - 强化SC132、RTSP、IMU、writer和外部工具的停止顺序、callback ownership、超时进程组清理及错误传播。
 - MP4 complete严格绑定完整四路inventory、四路等量非零帧、IMU final health和status/receipt identity。
 
-### 已知限制与发布门
+### 已知限制
 
 - ROS1 bag与MP4当前只能选择一种保存模式，不能在同一进程同时开启。
 - MP4只支持H.264完整四路，不支持frame skip；板端需要`ffmpeg`，离线提取需要Host完整`ffmpeg`/`ffprobe`。
 - v1.1.1 non-ROS相机与RTSP的公开帧率集合为`25/30/40/50/60fps`，默认`30fps`；ROS2图像节点为`25/30fps`。IMU支持`25/50/100/200/500/1000/2000Hz`。保存后端的参数接受、完整性和压力边界见{ref}`数据保存：帧率与压力边界 <persistence-fps-boundary>`。
-- `trigger_mode=none` 仅用于显式 free-run 诊断，不属于 V1 稳定发布合同；V1 验证模式为 `software_gpio`。
-- non-ROS ROS1 bag 与 H.264 MP4 的完整保存判据和逐帧率边界见[保存数据](usage/save-data-guide.md)；历史证据仍按原始帧率保留，不替代当前发布门。
+- 当前相机触发合同只支持 `software_gpio`。
+- non-ROS ROS1 bag 与 H.264 MP4 的完整保存判据和逐帧率边界见[保存数据](usage/save-data-guide.md)。
 
 ## v1.0.0 - 2026-08-06
 
@@ -101,5 +120,5 @@
 
 - 40/50/60fps可用，但是当系统CPU压力过高的时候，可能会出现掉帧的情况，尤其是60fps。
 - V1 稳定性和正式交付默认使用四路 `30fps`。
-- 四路 `trigger` 当前稳定验证模式为 `software_gpio`。
+- 四路 `trigger` 只支持 `software_gpio`。
 - `180`度旋转只在`30fps`配置下受支持。

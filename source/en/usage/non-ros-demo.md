@@ -36,6 +36,8 @@ Deploy the full contents of `demo/`. The top-level `cam_demo`, `sensor_demo`, `m
 - PRRTSP v2 H.264/H.265 RTSP streaming;
 - ICM-42688 GPIO395 DRDY + sensor timestamp FIFO IMU acquisition thread.
 
+Combined acquisition uses a fixed startup sequence: cameras start first, then the IMU, with no startup-order option, avoiding IMU acquisition during camera initialization. See [Release, License, and Support](../release-and-support.md) for version information and release status.
+
 ```bash
 cd /root/demo
 ./sensor_demo
@@ -144,20 +146,15 @@ Common parameters:
 --rotate <0|90|180|270>
 --bps <kbps>
 --url <path>
---trigger-mode <software_gpio|none>
+--trigger-mode <software_gpio>
 --diagnostics
 --max-skew-ns <ns>
 --frame-timeout-ms <ms>
 ```
 
-Trigger mode status:
+`--trigger-mode` accepts only `software_gpio`, using GPIO417 software trigger by default. Other values are rejected before hardware access, with no aliases or fallback; frame-set skew/timeout limits are unchanged.
 
-| Mode | Current status |
-|---|---|
-| `software_gpio` | Default and the only verified stable mode. |
-| `none` | Experimental, not part of the V1 stable configuration. |
-
-Limits: `--width/--height` accepts `1280x1088` (default), `640x480`, `720x480`, `1280x720`, either axial orientation; other combinations are rejected; scaling is performed by `libsc132` VSE hardware full-frame stretch and does not change the FOV. `--rotate 180` supports only `30fps`, not `25fps`, `40fps`, `50fps`, or `60fps`. The external NV12/RTSP canvas keeps width/height unchanged under rotation `0/180` (e.g. `1280x1088`, `640x480`) and swaps them under `90/270` (e.g. `1088x1280`, `480x640`). Camera, RTSP, ROS1 bag, and H.264 MP4 share the same `25/30/40/50/60fps` public frame-rate set.
+Limits: `--width/--height` accepts `1280x1088` (default), `640x480`, `720x480`, `1280x720`, either axial orientation; other combinations are rejected. `libsc132` first uses legal VSE channel 0 downscaling, then Nano2D for residual scaling and rotation, stretching the whole frame without changing the FOV. `--rotate 180` supports only `30fps`, not `25fps`, `40fps`, `50fps`, or `60fps`. The external NV12/RTSP canvas keeps width/height unchanged under rotation `0/180` (e.g. `1280x1088`, `640x480`) and swaps them once under `90/270` (e.g. `1088x1280`, `480x640`), without a second swap for native `90`-degree output. Camera, RTSP, ROS1 bag, and H.264 MP4 share the same `25/30/40/50/60fps` public frame-rate set.
 
 Default four-channel RTSP:
 

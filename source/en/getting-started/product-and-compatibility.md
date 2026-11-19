@@ -6,6 +6,8 @@ This page describes the matching relationship among the RoboBaton 4P first-relea
 
 See [Release, License, and Support](../release-and-support.md#documentation-version-policy) for the current documentation revision, software releases, and shared version definitions. A documentation revision does not require software versions to increase with it.
 
+The current software patch candidate is `1.3.4`, with documentation revision `1.3.4` selected independently. The corresponding runtime libraries are `libicm42688.so.2.1.2` and `libsc132.so.2.0.2`; PRRTSP retains filename `libprrtsp.so.2.0.0` and includes the H.264 AU marker fix. SONAMEs, ABIs, and symbol nodes are unchanged. See the release page above for the complete version table and release status.
+
 | Deliverable | User entry |
 |---|---|
 | Documentation | This site and the `4P_doc` repository. |
@@ -30,9 +32,11 @@ Do not mix directories, headers, or `.so` files between the two paths. Run only 
 | ROS2 | Humble underlay; load the environment via `robobaton_ros2_env.bash`. |
 | Cross compilation | Only use the X5 cross-compilation package on the host; native compilation on the X5 is not recommended. |
 | non-ROS camera configuration | default `1280x1088@30fps`; supports `25/30/40/50/60fps`; output canvas `1280x1088`/`640x480`/`720x480`/`1280x720`. |
-| Trigger | `software_gpio` is the only stable V1 trigger; `none` is only for explicit free-run diagnostics. |
+| Trigger | Only `software_gpio` is supported, using GPIO417 software trigger by default; other values are rejected before hardware access, with no aliases or fallback. |
 
 The ROS2 path does not provide RTSP; use the non-ROS path when RTSP is needed. TF, extrinsics, camera intrinsics, and distortion calibration are not currently provided; CameraInfo only has width/height, and IMU orientation is unavailable.
+
+High load can cause frame loss, especially at `60fps`; saved data requires checks of actual results and completeness. For camera I2C timeouts, startup failures, or IMU sample drops, collect configuration, errors, and result summaries per [Troubleshooting](../troubleshooting.md).
 
 ## Factory system image and target-board compatibility
 

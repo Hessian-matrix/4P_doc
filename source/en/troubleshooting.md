@@ -58,9 +58,9 @@ For the full upload, interactive configuration, and log paths see [Wi-Fi Configu
 |---|---|
 | Symptom | `ros2 launch` cannot find the package, node startup reports a missing `.so`, or the environment is wrong after relocating the install. |
 | Check | Using Bash: `source /root/ros2_demo/install/robobaton_ros2_env.bash`; confirm `ls /root/ros2_demo/install/lib/robobaton_4p_ros2_demo`. |
-| Normal result | `robobaton_ros2_env.bash`, `robobaton_sensors_node`, `robobaton_imu_rate_monitor`, `abi_manifest.sha256`, the NV12 compressed plugin, `libicm42688.so*`, and `libsc132.so*` are found. |
-| Common causes | Only a single ELF uploaded, the full install not uploaded, the ROS2 underlay path is not the default `/opt/ros/humble/setup.bash`, or a relocated POSIX `setup.sh` was used without setting `COLCON_CURRENT_PREFIX`. |
-| Recovery / info to collect | Re-deploy the full `/root/ros2_demo/install`; for a non-default underlay use `ROBOBATON_ROS_UNDERLAY=/path/to/setup.bash`; when `sh` is required, use `COLCON_CURRENT_PREFIX=/root/ros2_demo/install . /root/ros2_demo/install/setup.sh`. |
+| Normal result | `robobaton_ros2_env.bash`, the node, public IMU monitor, `abi_manifest.sha256`, NV12 compressed plugin, and runtime libraries are found; overlay hooks add existing media dependency directories among `/usr/lib`, `/usr/lib/sensor`, `/usr/hobot/lib`, and `/usr/hobot/lib/sensor`. |
+| Common causes | Only a single ELF uploaded, the full install not uploaded, current overlay environment hooks not loaded, missing matching on-device ISP/media dependencies, a non-default ROS2 underlay, or relocated POSIX `setup.sh` used without `COLCON_CURRENT_PREFIX`. |
+| Recovery / info to collect | Re-deploy the full `/root/ros2_demo/install` and load the environment script; resolve missing system dependencies with the matching product system/drivers, not same-named libraries copied from other projects. For a non-default underlay use `ROBOBATON_ROS_UNDERLAY=/path/to/setup.bash`; when `sh` is required use `COLCON_CURRENT_PREFIX=/root/ros2_demo/install . /root/ros2_demo/install/setup.sh`. |
 
 ## ROS2 `topic list` Only Shows System Topics
 
@@ -70,7 +70,7 @@ For the full upload, interactive configuration, and log paths see [Wi-Fi Configu
 | Check | First `source /root/ros2_demo/install/robobaton_ros2_env.bash`, then run `ros2 topic list --no-daemon --include-hidden-topics`; if needed run `/root/ros2_demo/install/robobaton_ros2_env.bash --restart-daemon`. |
 | Normal result | `/robobaton/cam0/image_raw`, `/robobaton/cam0/image_raw/compressed`, `/robobaton/cam0/camera_info`, `/robobaton/imu/data`, etc. are visible. |
 | Common causes | `ros2 daemon` started without loading this package's overlay or FastDDS SHM profile; `/dev/shm` not writable, insufficient space, or leftover abnormal FastDDS segments. |
-| Recovery / info to collect | Reload via the environment script and restart the daemon; use `/root/ros2_demo/install/robobaton_ros2_env.bash --check` to view the profile and `/dev/shm`; run `--clean-shm` only after confirming the ROS2 node, launch, and run processes have all exited. |
+| Recovery / info to collect | Reload via the environment script and restart the daemon; use `/root/ros2_demo/install/robobaton_ros2_env.bash --check` to view the profile and `/dev/shm`. The current default segment is `256 MiB` per participant, not a total limit for all processes; topic QoS is unchanged. Run `--clean-shm` only after confirming the ROS2 node, launch, and run processes have all exited. |
 
 ## ROS2 raw NV12 Cannot Be Displayed Generally
 
@@ -133,6 +133,24 @@ For the full upload, interactive configuration, and log paths see [Wi-Fi Configu
 | Common causes | The corresponding FPC, power, I2C, or MIPI/VIN link is abnormal. |
 | Recovery / info to collect | Record the failed camera ID, port, and demo log. |
 
+## Camera I2C Timeout or Startup Failure
+
+| Item | Content |
+|---|---|
+| Symptom | Camera startup fails or I2C reads/writes time out. |
+| Check | Confirm old camera applications exited normally and `cam-service` is running; use single-channel diagnostics to identify the camera ID, and check that the product system, kernel drivers, and hardware match. |
+| Common causes | Another application still owns camera resources, or the system/drivers are mismatched, power is inadequate, or an FPC or I2C/MIPI link is abnormal. |
+| Recovery / info to collect | Preserve startup errors, camera ID, system/driver versions, and wiring details for product support; do not blindly reset hardware, repeatedly force restarts, or stop `cam-service`. |
+
+## Frame-Set Failures or High-Rate Frame Loss
+
+| Item | Content |
+|---|---|
+| Symptom | The camera reports frame-set skew/timeouts, or actual image output falls short under a `60fps` configuration. |
+| Check | The only supported trigger mode is `software_gpio`; check frame rate, resolution, rotation, raw/compressed subscribers, and storage/network/client load. ROS2 defaults are a `10000000 ns` skew limit and `100 ms` timeout. |
+| Common causes | Insufficient CPU, storage, encoding, network, or client capacity; use counts and errors from each stage to locate high-rate frame loss. |
+| Recovery / info to collect | Do not relax skew/timeout limits to hide failures. Start with the default `30fps`, exit other camera applications normally, then collect configuration, subscription method, and exit summaries; judge each saved run's completeness per [Saving Data](usage/save-data-guide.md). |
+
 ## Four-Channel RTSP Cannot Be Pulled
 
 | Item | Content |
@@ -167,11 +185,15 @@ For the full upload, interactive configuration, and log paths see [Wi-Fi Configu
 
 | Item | Content |
 |---|---|
-| Symptom | `imu_reader_demo` has no output, fails to start, or reports nonzero timestamp duplicate/regression. |
-| Check | `ls -l /dev/spidev2.0`; `./imu_reader_demo --sample-rate-hz 1000 --print-metrics`. |
-| Normal result | Samples output continuously; `timestamp_duplicates=0`, `timestamp_regressions=0`. |
-| Common causes | SPI device missing, IMU power/soldering/device-tree abnormal, or sample-rate parameter not in the supported list. |
-| Recovery / info to collect | Collect the startup log, `SENSOR_IMU_RESULT` or demo exit summary, and `/dev/spidev2.0` state. |
+| Symptom | `imu_reader_demo` has no output, fails to start, reports sample drops, sample-sequence gaps, or timing/clock-mapping errors, or has nonzero timestamp duplicate/regression counts. |
+| Check | `ls -l /dev/spidev2.0`; `./imu_reader_demo --sample-rate-hz 1000 --print-metrics`. Inspect sample sequences, producer drops, and `SENSOR_IMU_RESULT` or demo exit summaries. |
+| Normal result | Samples output continuously; `timestamp_duplicates=0`, `timestamp_regressions=0`, and sample-sequence and drop metrics meet the required data-completeness criteria. |
+| Diagnostic focus | SPI/power/device-tree or parameter problems can cause startup failures. For runtime drops, use sequences, result summaries, and runtime health to check GPIO gaps, FIFO overflows, time-mapping failures, and timing drops. When using the C API, read the health snapshot only after the most recent acquisition has successfully stopped; see [API Reference](development/api-reference.md). |
+| Recovery / info to collect | Do not relax IMU timing/accuracy checks. Collect startup and runtime errors, configuration, result summaries, a valid health snapshot, and `/dev/spidev2.0` state. Combined entries use a fixed camera-then-IMU startup sequence, with shutdown in reverse order and no startup-order option. |
+
+## Plausible Timestamps but Inaccurate UTC
+
+`system_realtime`/ROS `header.stamp` identifies a wall-clock time domain, not proven true UTC. Confirm the synchronization source and state per [Time Synchronization](time-sync/system-time-sync.md) before starting acquisition; clock corrections after startup do not automatically update the frozen realtime/raw mapping. PPS input alone does not discipline the system clock either.
 
 ## UART Has No Data
 
@@ -182,6 +204,8 @@ For the full upload, interactive configuration, and log paths see [Wi-Fi Configu
 | Software-example expectation | Device nodes exist and both sides agree on 8N1/raw/no-flow-control; `serial_port_demo` applies only to UART1/UART7, not DEBUG_UART. |
 | Common causes | Wrong port, mismatched baud rate, TX/RX not crossed or miswired, or the peer not sending. |
 | Recovery / info to collect | Collect port, baud, mode, the `3.3V` peer, and wiring direction; UART1/UART7 3.3V hardware communication passed V1 acceptance, `serial_port_demo` is a public user example and does not apply to DEBUG_UART. Do not connect `3.3V` or `5V` logic to DEBUG_UART; DEBUG_UART uses only a `1.8V` USB-UART adapter. |
+
+`EINTR` during normal `Ctrl+C`/`SIGTERM` shutdown is handled as a stop, restoring original termios settings and cleaning up file descriptors; device disconnects still report failure. A nonzero exit after disconnect is not successful completion; preserve the device node, exit code, and full error text.
 
 ## Resources Not Released After Exit
 

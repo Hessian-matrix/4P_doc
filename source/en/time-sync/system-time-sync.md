@@ -25,6 +25,7 @@ This chapter uniformly explains the current public time-related configuration me
 5. Before switching UART7 RX to PPS, stop programs using UART7 and prepare an SSH or other recovery entry.
 6. System time sync is not the same as sampling sync. Camera, IMU, PPS, PTP, and ROS `header.stamp` are different layers; field semantics are in [Data Contracts](../development/data-contracts.md).
 7. The current demo freezes the `CLOCK_REALTIME - CLOCK_MONOTONIC_RAW` offset at process startup; changing the system time after process startup does not automatically update the already-frozen mapping. To calibrate the system time, calibrate first, then start the acquisition program.
+8. `system_realtime`, ROS `header.stamp`, or a plausible date identifies a wall-clock time domain, not proven true UTC accuracy. Confirm the synchronization source and current synchronization state; an unsynchronized system clock is not evidence of UTC accuracy.
 
 ## Three Sync Methods
 

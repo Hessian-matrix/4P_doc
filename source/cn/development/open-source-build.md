@@ -141,7 +141,7 @@ file build_x5/serial_port_demo
 
 ## 4. 重新生成 non-ROS 运行包
 
-如果需要把重新编译的 demo 发布到仓库的 `demo/` 运行包，使用打包脚本：
+在开发机重新生成供本地验证的运行包。下面的命令会刷新本地 `demo/`，并在包内保留构建来源信息；不要把这份本地包作为公开下载发布。
 
 ```bash
 TOOLCHAIN_FILE="$TOOLCHAIN_FILE" scripts/package_runtime.sh
@@ -155,7 +155,7 @@ TOOLCHAIN_FILE="$TOOLCHAIN_FILE" scripts/package_runtime.sh
 4. 写入并校验 `manifest.sha256` 和 `runtime-provenance.json`，记录所用源码提交及文件哈希。
 5. 输出 `Runtime package generated and verified: <demo-dir>`。
 
-手动校验已生成运行包：
+校验刚生成的本地包及其来源；如果校验的是公开发布的 `demo/`，改用 `--artifact-only`。
 
 ```bash
 python3 scripts/verify_runtime_package.py demo

@@ -1,6 +1,6 @@
 # ROS2 Demo Usage
 
-The current `v1.3.3` ROS2 package has completed local build and install-package verification; after deploying to the target board, you must still actually check topics, compressed images, and the required frame rate — do not infer runtime results from the install verifier alone.
+This page describes software patch candidate `v1.3.4`; see [Release, License, and Support](../release-and-support.md) for runtime-library versions and release status.
 
 ```{important}
 ROS2 and non-ROS RTSP are two independent usage paths. The ROS2 demo does not provide RTSP; do not mix directories, headers, or `.so` between the non-ROS `/root/demo` runtime package and the ROS2 `/root/ros2_demo` install package.
@@ -8,7 +8,7 @@ ROS2 and non-ROS RTSP are two independent usage paths. The ROS2 demo does not pr
 
 ## Feature Boundary
 
-The ROS2 package is named `robobaton_4p_ros2_demo`, version `1.3.3`. Main artifacts:
+The ROS2 package is named `robobaton_4p_ros2_demo`, version `1.3.4`. Main artifacts:
 
 - Node: `robobaton_sensors_node`
 - IMU frequency check tool: `robobaton_imu_rate_monitor`
@@ -25,6 +25,8 @@ Exposed capabilities:
 - Temperature: `sensor_msgs/msg/Temperature`.
 
 RTSP, camera/IMU hardware sync, TF extrinsics, camera intrinsics, and distortion calibration are currently not provided. `CameraInfo` only publishes the current frame width/height, with empty calibration fields; IMU orientation is unavailable.
+
+Cameras support `25/30/40/50/60fps`, default `30fps`; `180`-degree rotation supports only `30fps`. Combined operation uses a fixed sequence: cameras start first, then the IMU, with no startup-order option. Shutdown reverses the sequence (IMU before cameras).
 
 The physical silkscreen-to-ROS2-prefix mapping is CAM1 -> `/robobaton/cam0`, CAM2 -> `/robobaton/cam1`, CAM3 -> `/robobaton/cam2`, CAM4 -> `/robobaton/cam3`; for the full RTSP port mapping see [Hardware Connection and Safety](../getting-started/hardware-and-safety.md#camera-interface).
 
@@ -56,6 +58,8 @@ Before switching, confirm the old ROS2 node has exited and keep `cam-service` ru
 ## Running
 
 On the X5 device, loading the install-root environment script is recommended. The script loads `/opt/ros/humble/setup.bash` by default, then loads this package's overlay, and sets the FastDDS SHM profile and `RCUTILS_LOGGING_BUFFERED_STREAM=0`:
+
+The overlay environment hooks also add existing X5 ISP/media dependency-library directories among `/usr/lib`, `/usr/lib/sensor`, `/usr/hobot/lib`, and `/usr/hobot/lib/sensor`. The default FastDDS SHM segment is `256 MiB` per participant (previously `512 MiB`); topic QoS in the table above is unchanged. Leave sufficient `/dev/shm` space for all participants and other shared-memory users.
 
 ```bash
 source /root/ros2_demo/install/robobaton_ros2_env.bash
@@ -148,7 +152,7 @@ Only when the launch has been stopped, `ros2 daemon stop` has run, and you have 
 /root/ros2_demo/install/robobaton_ros2_env.bash --clean-shm
 ```
 
-`ros2 topic hz` can be used for interactive diagnosis; formal evidence uniformly uses the in-package C++ monitor to avoid statistics drift between different client implementations.
+Use `ros2 topic hz` for interactive diagnosis and the in-package C++ monitor above to observe IMU frequency; neither alone proves four-channel image throughput, completeness, or zero loss.
 
 ## YAML Parameters
 
@@ -168,7 +172,7 @@ Only when the launch has been stopped, `ros2 daemon stop` has run, and you have 
 | `camera.publish_compressed_image` | `true` | Whether to register raw and compressed image_transport publish plugins. |
 | `camera.compressed_jpeg_quality` | `80` | JPEG quality, range `1..100`. |
 | `camera.frame_id_prefix` | `robobaton_cam` | Generates frame_ids such as `robobaton_cam0_optical_frame`. |
-| `camera.trigger_mode` | `software_gpio` | Only `software_gpio` is a V1-verified mode; `none` is only for explicit free-run diagnostics. |
+| `camera.trigger_mode` | `software_gpio` | Accepts only `software_gpio`; even with `enable_camera=false`, other explicit values (including an empty string) are rejected before camera or IMU hardware access, with no aliases or fallback. Do not relax skew/timeout limits to hide failures. |
 | `imu.sample_rate_hz` | `1000` | Only accepts `25/50/100/200/500/1000/2000`. |
 | `imu.read_mode` | `sensor_timestamp_fifo` | Currently only this mode is supported. |
 | `imu.fifo_watermark_samples` | `1` | Currently fixed to `1`. |
@@ -179,9 +183,15 @@ Only when the launch has been stopped, `ros2 daemon stop` has run, and you have 
 
 raw `Image` uses NV12. `Image.step` keeps the underlying DMA buffer's stride; `data.size()` uses the underlying Y/UV buffer size, which may be larger than the compact `width * height * 3 / 2`. Subscribers must handle alignment per `step` and `data.size()` and must not assume a compact layout.
 
+Per-camera image-buffer reuse reduces repeated allocation without changing NV12 layout, QoS, or message timestamps.
+
 The compressed topic is a standard `CompressedImage` JPEG payload. The plugin only performs compression when there is an `/image_raw/compressed` subscriber: it validates the NV12 layout per `Image.step` and `data.size()`, copies valid Y/UV rows into the X5 media-codec input buffer, and generates JPEG via `MEDIA_CODEC_ID_JPEG`, preserving the original message `header`.
 
+JPEG output removes only the known private APP9 segment immediately after SOI, preserving other APP metadata and encoded image data with identical decoded pixels.
 
-`header.stamp` is not the publish moment. In the V1-verified `software_gpio` mode, the node freezes the `CLOCK_REALTIME - CLOCK_MONOTONIC_RAW` offset at startup and maps the camera SC132 raw timestamp to system realtime/ROS stamp. The explicit `none` diagnostic mode keeps the underlying SC132 time domain and is not declared as a V1 wall/realtime contract. IMU `sample_timestamp_ns` is mapped to system realtime/ROS timestamps through the same frozen offset; IMU does not use `host_timestamp_ns` as the message time.
+
+`header.stamp` is not the publish moment. The node freezes the `CLOCK_REALTIME - CLOCK_MONOTONIC_RAW` offset at startup and maps the `software_gpio` camera SC132 raw timestamp to system realtime/ROS stamp. IMU `sample_timestamp_ns` is mapped to system realtime/ROS timestamps through the same frozen offset; IMU does not use `host_timestamp_ns` as the message time.
+
+Mapping into `system_realtime` establishes a time domain, not true UTC accuracy. Confirm the system-clock synchronization source and state before acquisition; see [Time Synchronization](../time-sync/system-time-sync.md).
 
 `CameraInfo` only carries the current frame width/height, with the distortion model and calibration matrices empty. IMU orientation is unavailable, and messages set `orientation_covariance[0] = -1.0`; gyro/accel covariance is currently not fabricated. `robobaton_imu_link` only identifies the source of the IMU message; it does not establish a transform to the camera, base, optical frame, or other coordinate systems, nor declare TF or extrinsics.

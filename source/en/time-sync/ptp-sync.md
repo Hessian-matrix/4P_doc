@@ -12,13 +12,13 @@
 
 Mid-360 officially supports three sync modes: PTP, gPTP, and GPS; the official PTP flow is used here. The X5 acts as the sole master, Mid-360 as the slave, and the link must support hardware timestamping.
 
-The X5 board satisfies the basic conditions of this scheme:
+Confirm these prerequisites on the actual X5 before execution; the example configuration does not establish that the current device meets them:
 
-| Item | Observed value |
+| Item | Prerequisite |
 |---|---|
-| System | Buildroot 2022.08, kernel `6.1.83-DR-PL5.1_V1.1.2` |
-| Network port | `eth0` |
-| PTP hardware clock | `/dev/ptp0` |
+| System | A Linux environment providing LinuxPTP and the matching network-driver hardware-timestamp support |
+| Network port | The example uses `eth0`; change it to the actual interface |
+| PTP hardware clock | The example uses `/dev/ptp0`; confirm the PHC associated with the actual interface |
 | Hardware timestamp | `SOF_TIMESTAMPING_TX_HARDWARE`, `SOF_TIMESTAMPING_RX_HARDWARE`, `SOF_TIMESTAMPING_RAW_HARDWARE` |
 | Tools | `ptp4l`, `phc2sys`, `pmc`, `tcpdump` |
 

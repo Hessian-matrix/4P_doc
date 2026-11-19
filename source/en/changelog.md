@@ -2,6 +2,25 @@
 
 This file records user-visible updates in the RoboBaton 4P public delivery, following the shared [Documentation Version Policy](release-and-support.md#documentation-version-policy). Documentation revisions on this page do not automatically change software versions and are distinct from SO SONAME/ABI versions.
 
+## 1.3.4 - 2026-11-17
+
+Software patch candidate `1.3.4` consolidates the fixes below and is not yet formally released. Documentation revision `1.3.4` is selected independently; equal numbers do not change their separate version policies. Existing versioned download URLs and artifacts are unchanged, so old downloads do not gain these fixes.
+
+### Improvements and Fixes
+
+- The ICM real SO is `libicm42688.so.2.1.2` and the SC132 real SO is `libsc132.so.2.0.2`; SONAMEs remain `libicm42688.so.2`/`libsc132.so.2`, with ICM ABI 2.1, SC132 ABI 2.0, and symbol nodes unchanged. PRRTSP fixes the H.264 access-unit end marker while retaining filename `libprrtsp.so.2.0.0` and SONAME/ABI; an unchanged filename does not mean unchanged ELF bytes.
+- UART handles `EINTR` correctly during a normal stop, restores the original termios settings, and cleans up file descriptors; disconnects still return failure.
+- ROS2 environment hooks add X5 ISP/media dependency-library search paths; the default FastDDS SHM segment per participant decreases from `512 MiB` to `256 MiB`, with topic QoS unchanged.
+- X5 JPEG output removes only the known private APP9 segment immediately after SOI, retaining other metadata and encoded image data with identical decoded pixels. Per-camera image-buffer reuse reduces repeated allocation.
+- IMU fixes deque event lifetime, bracketed clock reads and uncertainty handling for the `CLOCK_MONOTONIC`/`CLOCK_MONOTONIC_RAW` bridge, old-anchor retirement, session reset, and file-descriptor cleanup after failed GPIO requests; timing and accuracy checks are not relaxed.
+- SC132 fixes pipeline ownership and failure-path cleanup. Output scaling first uses legal VSE channel 0 downscaling, then Nano2D for residual scaling and rotation; native `90`-degree output no longer swaps width/height twice. Scaling still covers the whole frame without changing the FOV.
+- Combined acquisition uses a fixed camera-then-IMU startup sequence with no startup-order option, then stops in reverse order (IMU before cameras), excluding camera-initialization load from IMU acquisition. Preview-only shutdown also waits for the IMU owner before blocking camera destruction, preserving the existing recorder-drain order in saving modes.
+- Camera triggering is standardized on `software_gpio`: non-ROS `--trigger-mode`, ROS2 `camera.trigger_mode`, and producer `SC132_TRIGGER_MODE` accept only this value. Other explicit values are rejected before hardware access, with no aliases or fallback. ROS2 validates this parameter before either hardware owner starts even when cameras are disabled; an unset or empty producer environment variable defaults to `software_gpio`. Chinese and English trigger configuration, timestamp contracts, and troubleshooting guidance are updated together; GPIO417 pulses, frame-set skew/timeout, payload, QoS, and SHM contracts are unchanged.
+- Project runtime libraries now use one real ELF plus two same-directory relative symbolic links. Synchronization, non-ROS packaging, and ROS2 install preserve links; verifiers strictly check entry types and exact targets. The link layout itself does not change ELF contents or SONAME/ABI.
+- The public non-ROS package retains version, file and exact link bindings, and a provenance digest without build paths. The manifest remains compatible with `sha256sum -c`. Use `--artifact-only` before deployment; artifact checks are not source or signature authentication. See [Deployment, Upgrade, and Rollback](development/deployment-and-upgrade.md).
+- The ROS2 install package no longer embeds cross-build host paths. Preserve symlinks when relocating it and load the ROS Humble environment on the target.
+- Clarifies camera parameters, data-completeness criteria, and diagnostic information; see [Saving Data](usage/save-data-guide.md) and [Troubleshooting](troubleshooting.md).
+
 ## 1.3.3 - 2026-10-21
 
 This update provides a software patch and documentation revision within the 1.3 series, fixing IMU acquisition issues while managing software versions and documentation revisions independently.
@@ -74,13 +93,13 @@ This update revises build scripts and documentation within the 1.3 series. All s
 - Strengthens stop ordering, callback ownership, timeout process-group cleanup, and error propagation for SC132, RTSP, IMU, writer, and external tools.
 - MP4 complete strictly binds the full four-channel inventory, four-channel equal nonzero frames, IMU final health, and status/receipt identity.
 
-### Known Limitations and Release Gates
+### Known Limitations
 
 - ROS1 bag and MP4 currently support only one save mode and cannot be enabled simultaneously in the same process.
 - MP4 supports only H.264 full four-channel and no frame skip; the device requires `ffmpeg`, and offline extraction requires a full `ffmpeg`/`ffprobe` on the Host.
 - v1.1.1 non-ROS camera and RTSP public frame-rate set is `25/30/40/50/60fps`, default `30fps`; the ROS2 image node is `25/30fps`. IMU supports `25/50/100/200/500/1000/2000Hz`. Save-backend parameter acceptance, completeness, and stress boundaries are in {ref}`Saving Data: Frame Rate and Stress Boundaries <persistence-fps-boundary>`.
-- `trigger_mode=none` is only for explicit free-run diagnostics and is not part of the V1 stable release contract; the V1-verified mode is `software_gpio`.
-- The non-ROS ROS1 bag and H.264 MP4 complete-save criteria and per-frame-rate boundaries are in [Saving Data](usage/save-data-guide.md); historical evidence is still kept at its original frame rate and does not replace the current release gate.
+- The current camera-trigger contract supports only `software_gpio`.
+- The non-ROS ROS1 bag and H.264 MP4 complete-save criteria and per-frame-rate boundaries are in [Saving Data](usage/save-data-guide.md).
 
 ## v1.0.0 - 2026-08-06
 
@@ -101,5 +120,5 @@ This update revises build scripts and documentation within the 1.3 series. All s
 
 - 40/50/60fps are usable, but under high system CPU pressure frame drops may occur, especially at 60fps.
 - V1 stability and formal delivery default to four-channel `30fps`.
-- The current stable verified four-channel `trigger` mode is `software_gpio`.
+- Four-channel `trigger` supports only `software_gpio`.
 - `180`-degree rotation is supported only under the `30fps` configuration.

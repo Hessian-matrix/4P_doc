@@ -16,7 +16,7 @@ This document applies to runtime packages whose `sensor_demo --help` includes bo
 
 ROS1 bag and MP4 are two mutually exclusive save modes and currently cannot be enabled simultaneously in the same process.
 
-H.264 MP4 saving is recommended first: the four `cameraN.mp4` files play directly, and all public frame-rate tiers can be saved completely (see section 9); ROS1 bag suits scenarios that need the raw message stream or later unpacking analysis. Startup and acceptance for the two modes are in sections 5/7 respectively.
+H.264 MP4 saving is recommended first because the four `cameraN.mp4` files play directly; ROS1 bag suits scenarios that need the raw message stream or later unpacking analysis. A supported frame rate does not prove that a run saved completely: judge completeness from its actual results, and see section 9 for four-channel high-frame-rate throughput limits. Startup and acceptance for the two modes are in sections 5/7 respectively.
 
 | Mode | Entry | Main output | Complete-save criterion |
 |---|---|---|---|
@@ -34,7 +34,7 @@ Verify the runtime package in the public non-ROS repository on the host:
 ```bash
 NON_ROS_ROOT="$HOME/RoboBaton_4p_demo"  # change to the actual repository directory
 cd ${NON_ROS_ROOT}
-python3 scripts/verify_runtime_package.py demo
+python3 scripts/verify_runtime_package.py --artifact-only demo
 ```
 
 After entering this deployment's directory on-device, verify:
@@ -49,7 +49,7 @@ cat VERSION
 
 `VERSION`, the program `--version`, and the actually loaded `libsc132`, `libprrtsp`, `libicm42688` product versions and ABI information must belong to the same package. Do not mix same-named dynamic libraries from system directories, old deployments, or other projects.
 
-The AArch64 ELFs, `runtime-provenance.json`, and `manifest.sha256` in the current `v1.3.3` runtime package are generated together; in use, follow the actual `VERSION` inside the deployment package, not the version inferred from the document title. This version identifier does not imply that a target board has been updated or passed hardware acceptance.
+This page describes software patch candidate `v1.3.4`; see [Release, License, and Support](../release-and-support.md) for runtime-library versions and release status. Each build should generate its AArch64 ELFs, `runtime-provenance.json`, and `manifest.sha256` together; use the deployed package's actual versions and manifest rather than inferring contents from the documentation revision.
 
 ## 3. Pre-Run On-Device Checks
 
@@ -61,7 +61,7 @@ The current stable path requires:
 - ICM-42688 INT1 acquisition link available;
 - `cam-service` running normally;
 - No other `cam_demo` or `sensor_demo` occupying the cameras at the same time;
-- The default stable trigger mode is `software_gpio`.
+- The only supported trigger mode is `software_gpio`, which is also the default.
 
 Check:
 
@@ -270,7 +270,7 @@ The output directory must not exist. Final publication uses atomic no-replace an
 
 ### 7.1 Foreground Start
 
-The following uses the default `30fps` as the complete-save example; to use `25/40/50/60fps`, replace `--fps` and check completeness per the corresponding target-board acceptance matrix:
+The following uses the default `30fps` as an example; to use `25/40/50/60fps`, replace `--fps`. At every frame rate, check completeness using this section's result criteria:
 
 ```bash
 DEMO_DIR=/root/demo  # change to the actual full runtime package directory
@@ -393,10 +393,12 @@ The output directory must not exist. The current tool supports uncompressed, ful
 
 ## 9. Frame Rate and Stress Boundaries
 
-Judge separately by save mode:
+Both save backends accept `25/30/40/50/60fps`, default `30fps`. High frame rates, insufficient storage throughput, or excessive subscription/encoding load can cause frame loss; inspect result summaries, error details, and actual files together.
 
-- H.264 MP4: the parameter set supports 25/30/40/50/60fps; all tiers can be saved completely and are recommended.
-- ROS1 bag: the parameter set supports 25/30/40/50/60fps; below 40fps can be saved completely, above 50 there will be a small amount of frame drops.
+- H.264 MP4: judge each run's completeness from its exit code, `data_complete`, session status, receipt, and four-channel file/index inventory together; frame-rate parameters alone do not establish complete saving at every tier.
+- ROS1 bag: high frame rates and load can cause frame loss; judge each run by its final result and completeness checks, without assuming lower frame rates guarantee zero loss.
+
+Start with the default `30fps` to establish a target-board baseline; higher frame rates require separate assessment of actual storage, network, subscription/encoding load, and target-board environment. Data that fails completeness criteria remains recovery/partial data.
 
 ## 10. Common Issues
 

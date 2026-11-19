@@ -25,7 +25,7 @@ For release boundaries, versions, and compatibility, see [Product Version and Co
 | Memory | 4 GB (1 GB fixed for system and hardware) |
 | Storage | 32 GB |
 | Camera count | 4: CAM1, CAM2, CAM3, CAM4 |
-| Standard image output | NV12; native `1280x1088`, with VSE scaling to `640x480`/`720x480`/`1280x720`; rotation `90/270` swaps external width/height |
+| Standard image output | NV12; native `1280x1088`, with VSE/Nano2D full-frame scaling to `640x480`/`720x480`/`1280x720`; rotation `90/270` swaps external width/height once |
 | non-ROS camera fps | default `30fps`; supports `25fps`, `30fps`, `40fps`, `50fps`, and `60fps` |
 | FOV | Form A: horizontal `148.4°`, vertical `126.6°`, diagonal `193.8°`; Form B: horizontal `115.6°`, vertical `96.8°`, diagonal `157.2°` |
 | IMU | TDK ICM-42688-P, supports `25/50/100/200/500/1000/2000Hz` output, default `1000Hz` |

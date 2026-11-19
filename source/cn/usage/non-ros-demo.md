@@ -36,6 +36,8 @@
 - PRRTSP v2 H.264/H.265 RTSP 推流；
 - ICM-42688 GPIO395 DRDY + sensor timestamp FIFO IMU 采集线程。
 
+联合采集固定先启动相机、再启动 IMU，不提供启动顺序选项，避免在相机初始化期间启动 IMU 采集。版本与发布状态见 [发布、授权与支持](../release-and-support.md)。
+
 ```bash
 cd /root/demo
 ./sensor_demo
@@ -144,20 +146,15 @@ pgrep -a cam-service
 --rotate <0|90|180|270>
 --bps <kbps>
 --url <path>
---trigger-mode <software_gpio|none>
+--trigger-mode <software_gpio>
 --diagnostics
 --max-skew-ns <ns>
 --frame-timeout-ms <ms>
 ```
 
-Trigger 模式状态：
+`--trigger-mode` 只接受 `software_gpio`，默认使用 GPIO417 软件触发。其他值在访问硬件前被拒绝，不保留别名或回退；frame-set skew/timeout 门限不变。
 
-| 模式 | 当前状态 |
-|---|---|
-| `software_gpio` | 默认且唯一已验证的稳定模式。 |
-| `none` | 实验性，不属于 V1 稳定配置。 |
-
-限制：`--width/--height` 接受 `1280x1088`（默认）、`640x480`、`720x480`、`1280x720`，两种轴向写法均合法，其余组合拒绝；缩放由 `libsc132` VSE 硬件整幅拉伸完成，不改变 FOV。`--rotate 180`只支持`30fps`，不支持`25fps`、`40fps`、`50fps`和`60fps`。对外 NV12/RTSP 画布在旋转 `0/180` 时宽高不变（如 `1280x1088`、`640x480`），旋转 `90/270` 时宽高交换（如 `1088x1280`、`480x640`）。相机、RTSP、ROS1 bag和H.264 MP4使用同一`25/30/40/50/60fps`公开帧率集合。
+限制：`--width/--height` 接受 `1280x1088`（默认）、`640x480`、`720x480`、`1280x720`，两种轴向写法均合法，其余组合拒绝；`libsc132` 先使用 VSE channel 0 的合法降采样，再由 Nano2D 完成剩余缩放和旋转，整幅拉伸且不改变 FOV。`--rotate 180`只支持`30fps`，不支持`25fps`、`40fps`、`50fps`和`60fps`。对外 NV12/RTSP 画布在旋转 `0/180` 时宽高不变（如 `1280x1088`、`640x480`），旋转 `90/270` 时宽高交换一次（如 `1088x1280`、`480x640`），原生 `90` 度不重复交换。相机、RTSP、ROS1 bag和H.264 MP4使用同一`25/30/40/50/60fps`公开帧率集合。
 
 默认四路 RTSP：
 

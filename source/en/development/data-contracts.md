@@ -6,7 +6,7 @@ This page records the data formats, fields, and time semantics that users can re
 
 | Item | Contract |
 |---|---|
-| `libsc132.so` / camera callback raw frame | NV12; native `1280x1088` or VSE-scaled `640x480`/`720x480`/`1280x720`; rotation `0/180` keeps width/height unchanged, `90/270` swaps width/height |
+| `libsc132.so` / camera callback raw frame | NV12; native `1280x1088` or VSE/Nano2D full-frame scaled `640x480`/`720x480`/`1280x720`; rotation `0/180` keeps width/height unchanged, `90/270` swaps them once |
 | RTSP external stream | H.264 default; H.265 supported |
 | FOV | Form A: horizontal `148.4°`, vertical `126.6°`, diagonal `193.8°`; Form B: horizontal `115.6°`, vertical `96.8°`, diagonal `157.2°` |
 | camera FPS | Default `30fps`, supports `25fps`, `30fps`, `40fps`, `50fps`, and `60fps`; other values rejected before startup side effects |
@@ -14,6 +14,8 @@ This page records the data formats, fields, and time semantics that users can re
 | Port mapping | CAM1/CAM2/CAM3/CAM4 -> cam0/cam1/cam2/cam3 -> `554/555/556/557` |
 
 The `libsc132.so` callback exposes NV12 raw frames; the RTSP client receives the H.264/H.265 encoded stream, and RTSP does not directly carry NV12 raw frames. Frame information includes `width`, `height`, `stride`, `vstride`, Y/UV virtual addresses, Y/UV physical addresses, and Y/UV size. Rotation `90/270` swaps the external width/height, and the output canvas can be `640x480`/`720x480`/`1280x720`; consumers must read per-frame metadata and cannot fixedly assume `1280x1088`. NV12 consumers also cannot assume buffers are compact; use the `stride`, `vstride`, and size fields to handle alignment. A/B are product-form versions that differ only in FOV; select the corresponding FOV by the product identifier.
+
+Scaling first uses legal VSE channel 0 downscaling, then Nano2D for residual scaling and rotation, without changing the FOV; native `90`-degree output does not swap width/height twice.
 
 ## Frame Set Fields
 
@@ -29,14 +31,15 @@ The `libsc132.so` callback exposes NV12 raw frames; the RTSP client receives the
 
 `sc132_frame_set_config_t.max_skew_ns` is the frame-group admission upper bound; its default is `10000000 ns (10ms)`, used to cover the four-channel exposure-time difference.
 
-## Trigger Modes
+## Trigger Mode
 
-| Mode | V1 status | Public contract |
+| Mode | Support status | Public contract |
 |---|---|---|
-| `software_gpio` | Verified; the only V1 stable mode | Default mode, using GPIO417 software trigger. |
-| `none` | Experimental, not part of the V1 stable configuration. | The CLI/config still accepts the value, but it is not part of the V1 stable release contract. |
+| `software_gpio` | The only supported mode | Default mode, using GPIO417 software trigger; other values are rejected before hardware access, with no aliases or fallback. |
 
-In the V1-verified `software_gpio` mode, the demo's external-diagnostic `camera_ts_ns` and RTSP PTS are mapped to the `system_realtime` epoch corresponding to the frozen offset at startup. With the explicit `none` diagnostic mode, timestamps keep the SC132 native time domain and are not declared as a V1 wall/realtime contract. The `timestamp_ns` in the underlying C API header is not guaranteed to share the wall-clock domain; do not mix the demo-printed time with the underlying raw time domain.
+Do not relax `max_skew_ns` or timeouts to hide grouping failures. For skew/timeouts or insufficient output, check configuration and runtime load per [Troubleshooting](../troubleshooting.md).
+
+In `software_gpio` mode, the demo's external-diagnostic `camera_ts_ns` and RTSP PTS are mapped to the `system_realtime` epoch corresponding to the frozen offset at startup. The `timestamp_ns` in the underlying C API header is not guaranteed to share the wall-clock domain; do not mix the demo-printed time with the underlying raw time domain.
 
 ## IMU
 
@@ -63,6 +66,8 @@ Field semantics:
 | demo `ts_ns` | Sample timestamp mapped to the `system_realtime` epoch by the frozen `CLOCK_REALTIME - CLOCK_MONOTONIC_RAW` offset. |
 
 IMU is an independent continuous sampling path. The current public delivery does not provide camera/IMU hardware sync, public TF extrinsics, or public calibration.
+
+GPIO `CLOCK_MONOTONIC` events are bridged into `CLOCK_MONOTONIC_RAW` using bracketed clock reads and uncertainty checks; samples that fail timing or accuracy requirements cannot be treated as valid results. If drops or sample-sequence gaps are reported, inspect `SENSOR_IMU_RESULT`, sample sequences, and runtime health after a successful stop, and retain configuration and error details; see [Troubleshooting](../troubleshooting.md). Health-snapshot read conditions are in [API Reference](api-reference.md).
 
 IMU acceleration `accel_mps2` outputs in `[X, Y, Z]` order, with the sign using the current board top view in [Hardware Connection and Safety](../getting-started/hardware-and-safety.md#uart) as the physical reference: when the device is still and level, `accel_mps2` is about `[0, 0, -9.8] m/s^2`; accelerating toward the left of the image makes X negative; accelerating toward the top of the image / product front makes Y negative. This description does not define the relationship of the IMU to the camera, base, optical frame, or other coordinate systems, nor provide TF or extrinsics.
 
@@ -99,7 +104,9 @@ ROS2 QoS:
 
 ROS2 raw `Image.step` uses the underlying DMA buffer's stride; `data.size()` uses the underlying Y/UV buffer size, which may be larger than the compact `width * height * 3 / 2`. Subscribers must not index the UV plane directly under the compact-NV12 assumption.
 
-ROS2 `header.stamp` is not the publish moment. In the V1-verified `software_gpio` mode, the node freezes the `CLOCK_REALTIME - CLOCK_MONOTONIC_RAW` offset at startup and maps the camera SC132 raw timestamp to system realtime/ROS stamp. The explicit `none` diagnostic mode keeps the underlying SC132 time domain and is not declared as a V1 wall/realtime contract. IMU `sample_timestamp_ns` is mapped to system realtime/ROS timestamps through the same frozen offset; IMU does not use `host_timestamp_ns` as the message time.
+ROS2 `header.stamp` is not the publish moment. The node freezes the `CLOCK_REALTIME - CLOCK_MONOTONIC_RAW` offset at startup and maps the `software_gpio` camera SC132 raw timestamp to system realtime/ROS stamp. IMU `sample_timestamp_ns` is mapped to system realtime/ROS timestamps through the same frozen offset; IMU does not use `host_timestamp_ns` as the message time.
+
+`system_realtime`/wall-clock mapping does not prove true UTC accuracy; confirm the synchronization source and state before acquisition. See [Time Synchronization](../time-sync/system-time-sync.md).
 
 ROS2 currently does not publish RTSP, TF extrinsics, or calibration; camera/IMU hardware sync is still not provided. For general visualization, prefer subscribing to `/image_raw/compressed` and do not assume raw NV12 can be displayed directly by ordinary RGB/BGR tools.
 

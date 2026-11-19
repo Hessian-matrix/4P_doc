@@ -13,7 +13,7 @@ RoboBaton 4P camera FPC/coaxial cables, first-time UART wiring, and any unconfir
 | CAM3 | cam2 / camera ID 2 | `556` | `/robobaton/cam2` |
 | CAM4 | cam3 / camera ID 3 | `557` | `/robobaton/cam3` |
 
-The RTSP path is fixed to `/PRR`; H.264 is the default codec, H.265 optional. The camera callback exposes NV12 raw frames: native `1280x1088`, with VSE scaling to `640x480`/`720x480`/`1280x720`; rotation `90/270` swaps the external width/height; the RTSP client receives the H.264/H.265 encoded stream of the same picture. A/B are product form versions that differ only in FOV: form A is horizontal `148.4°`, vertical `126.6°`, diagonal `193.8°`; form B is horizontal `115.6°`, vertical `96.8°`, diagonal `157.2°`. Users select the matching FOV by the form-version marking on the received product. The coaxial-cable connectors snap directly onto the sockets on the main board and camera board.
+The RTSP path is fixed to `/PRR`; H.264 is the default codec, H.265 optional. The camera callback exposes NV12 raw frames: native `1280x1088`, with VSE/Nano2D full-frame scaling to `640x480`/`720x480`/`1280x720`; rotation `90/270` swaps the external width/height once; the RTSP client receives the H.264/H.265 encoded stream of the same picture. A/B are product form versions that differ only in FOV: form A is horizontal `148.4°`, vertical `126.6°`, diagonal `193.8°`; form B is horizontal `115.6°`, vertical `96.8°`, diagonal `157.2°`. Users select the matching FOV by the form-version marking on the received product. The coaxial-cable connectors snap directly onto the sockets on the main board and camera board.
 
 ## Power, Hot-Plug, and Thermal
 
