@@ -18,13 +18,13 @@
 
 发布版系统随板预烧录，并已配置 `sensor_demo` 开机自启动。等待系统、网络和传感器就绪后，即可通过下文网页入口使用；正常使用无需重新烧录、安装运行包或再次执行自启动 `enable`。默认启动用于采集与预览，不会自动录包；需要保存时在网页中开始录制。不要再手动启动第二个 `sensor_demo`、`cam_demo` 或 ROS2 相机节点。
 
-当前匹配镜像同时预装 `/root/demo`、`/root/ros2_demo/install` 和 `/opt/ros/humble`；ROS2 不自启，也不需要首次开机解压安装。配套当前源码的开机默认是四路 `1280x1088@30fps`、IMU `800Hz`、Web 开、RTSP 关、相机 official + IMU host 赋时。该默认优先采集可用性，不提供有限时间精度或物理同步保证，见[数据合同](../development/data-contracts.md)。本地源码／文档变更不表示已发布镜像或已有设备已升级；旧 YAML 显式 observer 仍按其选择运行。镜像组成与公开下载状态见 [系统烧录](../ops/system-flashing.md)。
+系统同时预装 `/root/demo`、`/root/ros2_demo/install` 和 `/opt/ros/humble`；ROS2 不自启，也不需要首次开机解压安装。开机默认是四路 `1280x1088@30fps`、IMU `800Hz`、Web 开、RTSP 关、相机 official + IMU host 赋时。该默认优先采集可用性，不提供有限时间精度或物理同步保证，见[数据合同](../development/data-contracts.md)。镜像组成与公开下载状态见 [系统烧录](../ops/system-flashing.md)。
 
 ## 3. 网络和登录
 
-配套新镜像在没有既有 Wi-Fi 状态时默认开启 `RoboBaton-4P` WPA2 热点，使用 5 GHz 信道 `36`（20 MHz、非 DFS）；支持 5 GHz 的电脑或手机使用随设备提供的热点密码连接，并自动获取地址后，可打开 `http://192.168.5.1/` 预览和录包。AP 可手动选择 2.4 GHz 或 5 GHz，一次只运行一个频段，不自动回退；客户端或法规不允许当前频段时，通过有线以太网或调试串口重新配置。普通重启保留已有 AP/STA、频段/信道或手动关闭选择，重烧 system 恢复新镜像的 5 GHz 默认值；较旧固件可能没有此策略，本说明不表示已发布下载已替换。完整信道、监管限制、`12` 小时 DHCP 租期、配置与恢复方法见{ref}`出厂热点与快速连接 <wifi-factory-hotspot>`。切换 Wi-Fi 模式会断开同一条 Wi-Fi SSH，不要依赖它完成切换。
+系统镜像在没有既有 Wi-Fi 状态时默认开启 `RoboBaton-4P` WPA2 热点，使用 5 GHz 信道 `36`（20 MHz、非 DFS）；支持 5 GHz 的电脑或手机使用随设备提供的热点密码连接，并自动获取地址后，可打开 `http://192.168.5.1/` 预览和录包。AP 可手动选择 2.4 GHz 或 5 GHz，一次只运行一个频段，不自动回退；客户端或法规不允许当前频段时，通过有线以太网或调试串口重新配置。普通重启保留已有 AP/STA、频段/信道或手动关闭选择，重烧 system 恢复镜像的 5 GHz 默认值；完整信道、监管限制、`12` 小时 DHCP 租期、配置与恢复方法见{ref}`出厂热点与快速连接 <wifi-factory-hotspot>`。切换 Wi-Fi 模式会断开同一条 Wi-Fi SSH，不要依赖它完成切换。
 
-需要 USB 直连电脑时，配套新镜像出厂默认配置 USB3 CDC NCM 网卡，出厂板端地址为 `192.168.7.2/24`，电脑选择自动获取地址。电脑必须支持 CDC NCM，Windows 兼容性尚未认证；RNDIS/ECM 仍可手动选择，不自动回退。较旧固件可能仍默认 RNDIS 或不支持 NCM，先查看 `switch_usb_gadget --help`；安装更新保留已有的开机选择。USB 地址与有线以太网独立，不是默认 USB 摄像头或 U 盘。修改地址见下文[修改设备 IP 地址](#修改设备-ip-地址)；切换 Host/Device 和具体 USB 功能见 [USB 接口功能与切换边界](../usage/usb-gadget-switch.md)。不要在唯一 USB 管理链路上切换。
+需要 USB 直连电脑时，系统镜像出厂默认配置 USB3 CDC NCM 网卡，出厂板端地址为 `192.168.7.2/24`，电脑选择自动获取地址。电脑必须支持 CDC NCM，Windows 兼容性尚未认证；RNDIS/ECM 仍可手动选择，不自动回退。手动保存的开机选择在普通重启及工具更新后保留。USB 地址与有线以太网独立，不是默认 USB 摄像头或 U 盘。修改地址见下文[修改设备 IP 地址](#修改设备-ip-地址)；切换 Host/Device 和具体 USB 功能见 [USB 接口功能与切换边界](../usage/usb-gadget-switch.md)。不要在唯一 USB 管理链路上切换。
 
 V2 保持有线以太网出厂地址 `192.168.1.12/24` 和 `root` 账号/密码，有线以太网配置继续使用 `/etc/network/interfaces`。这是公开出厂设置，不是实验设备的实际地址或凭据。
 
@@ -96,7 +96,7 @@ Windows 图形界面配置：
 
 #### USB 网卡（NCM / RNDIS / ECM）
 
-配套新镜像提供 `ip` 子命令，旧固件先用 `switch_usb_gadget --help` 确认是否支持。通过当前可达的地址 SSH 登录板端后，执行交互配置：
+`switch_usb_gadget ip` 用于配置 USB 网卡地址。通过当前可达的地址 SSH 登录板端后，执行交互配置：
 
 ```bash
 switch_usb_gadget ip
@@ -169,12 +169,12 @@ passwd
 如果用户修改过 IP 且需要通过调试口进入系统查看地址，只能使用 DEBUG_UART：`1.8V` 逻辑，调试终端波特率设置为 `921600`，板端 TX 接适配器 RX，板端 RX 接适配器 TX，并共地。禁止在 DEBUG_UART 使用 `3.3V` 或 `5V` USB-UART。
 
 ```{note}
-随板的发布版系统提供上述开机使用流程，无需先重新烧录。需要重刷时，可下载 [4P_V2.0.0_image.tar.gz](https://www.hessian-matrix.com/wp-content/uploads/2026/automaticupdates/4P_V2.0.0_image.tar.gz)；发布包 SHA-256 与适用硬件须在烧录前向产品支持核对。当前固件支持按住 SW1 上电或复位，再通过 USB3 Fastboot 使用 XBurn 烧录，无需调试串口；操作、镜像与硬件匹配要求见[系统烧录](../ops/system-flashing.md)。烧录前须备份数据；正式烧录会覆盖板载 eMMC 与用户数据，不是正常开机使用的前置步骤。
+随板的发布版系统提供上述开机使用流程，无需先重新烧录。需要重刷时，可下载 [4P_V2.0.0_image.tar.gz](https://www.hessian-matrix.com/wp-content/uploads/2026/automaticupdates/4P_V2.0.0_image.tar.gz)；发布包 SHA-256 与适用硬件须在烧录前向产品支持核对。当前固件支持按住 SW1 上电或复位，再通过 USB3 Fastboot 使用 XBurn 烧录，无需调试串口；操作、镜像与硬件匹配要求见[系统烧录](../ops/system-flashing.md)。烧录不是正常开机的前置步骤。配套镜像正常烧录保留 `/userdata`，但会覆盖系统分区内的配置和录制文件；数据保留条件及备份步骤见[配置备份、迁移与恢复默认设置](../ops/backup-and-restore.md)。
 ```
 
 ### 调试串口免密登录
 
-已集成该功能的系统镜像提供 `uart-autologin`。以 `root` 执行：
+系统提供 `uart-autologin` 管理调试串口免密登录。以 `root` 执行：
 
 ```bash
 uart-autologin status    # 查看状态
@@ -182,7 +182,7 @@ uart-autologin disable   # 下次调试串口登录要求用户名和密码
 uart-autologin enable    # 下次调试串口登录免密进入 root
 ```
 
-配套新实现缺省启用免密登录；能接触 DEBUG_UART 的人可直接获得 root，仅适用于可信物理环境。选择保存在系统分区 `/etc/4p/uart-autologin/state`：普通重启保留，重烧 system 恢复镜像默认值，不导入旧 userdata 策略。不影响已有会话、SSH 或 UART1/UART7。旧固件可能仍使用 userdata；命令不存在时联系产品支持，仅复制 Demo 脚本不会启用该功能。
+系统缺省启用免密登录；能接触 DEBUG_UART 的人可直接获得 root，仅适用于可信物理环境。选择保存在系统分区 `/etc/4p/uart-autologin/state`：普通重启保留，重烧 system 恢复镜像默认值，不导入旧 userdata 策略。不影响已有会话、SSH 或 UART1/UART7。
 
 ## 4. 最小系统检查
 

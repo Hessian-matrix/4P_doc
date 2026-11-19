@@ -18,13 +18,13 @@ This example checks that external pulses reach Linux PPS. It does not change the
 
 1. Prepare an external device with a 1 Hz PPS output, such as a GNSS receiver or signal generator. Confirm compatibility with the 3.3V logic input above, using level conversion first if needed.
 2. First disable or isolate the source output and external pull-up, then wire with power off: connect PPS output to pin 4 of UART7 connector CN2, and common GND to pin 5. Do not connect unconfirmed power pins.
-3. Once board power is stable, enable the source's 1 Hz output and log into the X5 as `root`. Check whether the image provides `ppstest`:
+3. Once board power is stable, enable the source's 1 Hz output and log into the X5 as `root`. Use `ppstest` to observe PPS events; first check the command path:
 
 ```bash
 command -v ppstest
 ```
 
-If the command is missing, obtain a matching system image with `pps-tools` or contact product support. Do not substitute a virtual PPS provider for the external input.
+Do not substitute a virtual PPS provider for the external input.
 
 ### 2. Identify the PPS Device
 

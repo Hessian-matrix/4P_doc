@@ -1,6 +1,13 @@
 RoboBaton 4P V2 产品文档
 ==================================
 
+**V2.0.0 · 首次发布**
+
+.. image:: ../image/main.jpg
+   :alt: RoboBaton 4P 四目相机与 X5 主板产品主图
+   :width: 100%
+   :align: center
+
 这是 RoboBaton 4P V2 的公开在线产品文档，面向拿到 4P V2 硬件、non-ROS demo 或 ROS2 demo 的用户。文档目标是帮助用户完成部署、运行、参数配置和常见问题排查。
 
 公开边界
@@ -28,7 +35,6 @@ V2 源码与本文档统一使用 ``V2_main`` 主分支；获取源码时显式�
    time-sync/system-time-sync
    quick-start
    development/code-and-interfaces
-   troubleshooting
    ops/fix-and-upgrade
    changelog
    release-and-support

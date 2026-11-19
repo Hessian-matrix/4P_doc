@@ -6,7 +6,7 @@
 保持 `cam-service` 运行。更新前只退出旧的 `sensor_demo`、`cam_demo` 或其他相机应用，不停止 `cam-service`。
 ```
 
-当前 IMU 使用内核 IIO 采集与 ABI 6.0：实体 `libicm42670.so.6.0.0`、SONAME `libicm42670.so.6`，九个导出均为 `ICM42670_X5_6.0`；相机仍为 ABI3.0/`libsc132.so.3`。按[版本更新记录](../changelog.md) 与 manifest 匹配头文件、库和所有重建 consumer，清除旧 ICM `.2`/`.3`/`.4`/`.5` 工件，不建立跨 major 链接或旧别名。相同二进制/IIO 读取/owner 支持四种启动组合 `camera_timestamp_path=observer|official` 与 `imu_timestamp_mode=host|tmst`，当前默认相机 official + IMU host，停止/重启后切换，无热切换或失败回退。旧 YAML 显式 `observer` 不会因换库自动变为 official；部署时核对实际配置与 CLI。默认 official 不启动 SIF observer，并使用实际测量的逐组 RAW→realtime 桥括号，不因 observer 的 `500µs` 捕获或 `200µs` 投影窗口超预算退出；精度仍未知，真实时钟／元数据／传输／所有权／设备错误仍失败。保存/ROS2 将所选原生 MONOTONIC 或 RAW sample 时钟桥接到 realtime，保留原始 MONOTONIC 主机估计、RAW burst 及独立桥基点；IMU 输出桥与 TMST `200µs` 计算合同不变，不认证物理精度，提供独立 FSYNC 诊断，不恢复 spidev。见[数据合同](data-contracts.md)。部署前目标必须已绑定匹配的 **内核 IIO V4 capture 模块**；V2/V3 即使 host 模式也不兼容。本流程不安装模块、不升级 BSP/内核，不改变 LPWM、IRQ/debug 或实时配额。历史 non-ROS observer + host 短窗证据不认证新默认，见{ref}`能力与验证边界 <capability-verification-boundary>`。后续部署须核对实际 `--version`、manifest、最终健康与 timing sidecar/topic；本地更新不表示已部署或实板验收。
+当前 IMU 使用内核 IIO 采集与 ABI 6.0：实体 `libicm42670.so.6.0.0`、SONAME `libicm42670.so.6`，九个导出均为 `ICM42670_X5_6.0`；相机仍为 ABI3.0/`libsc132.so.3`。按[发布说明](../release-and-support.md)与 manifest 匹配头文件、库和所有重建 consumer，清除旧 ICM `.2`/`.3`/`.4`/`.5` 工件，不建立跨 major 链接或旧别名。相同二进制/IIO 读取/owner 支持四种启动组合 `camera_timestamp_path=observer|official` 与 `imu_timestamp_mode=host|tmst`，当前默认相机 official + IMU host，停止/重启后切换，无热切换或失败回退。YAML 显式选择 `observer` 时按该配置运行；部署时核对实际配置与 CLI。默认 official 不启动 SIF observer，并使用实际测量的逐组 RAW→realtime 桥括号，不因 observer 的 `500µs` 捕获或 `200µs` 投影窗口超预算退出；精度仍未知，真实时钟／元数据／传输／所有权／设备错误仍失败。保存/ROS2 将所选原生 MONOTONIC 或 RAW sample 时钟桥接到 realtime，保留原始 MONOTONIC 主机估计、RAW burst 及独立桥基点；IMU 输出桥与 TMST `200µs` 计算合同不变，不认证物理精度，提供独立 FSYNC 诊断，不恢复 spidev。见[数据合同](data-contracts.md)。出厂系统已预装并绑定匹配的 **内核 IIO V4 capture 模块**；应用与模块须保持匹配，V2/V3 不兼容。本流程不安装模块、不升级 BSP/内核，不改变 LPWM、IRQ/debug 或实时配额。默认组合的实板验证范围见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`。后续部署须核对实际 `--version`、manifest、最终健康与 timing sidecar/topic。
 
 完整复制必须保留动态库的相对链接：`libNAME.so -> libNAME.so.M -> libNAME.so.M.m.p`，最后一个是唯一实体。使用下文不带解引用选项的 `tar`（或 `cp -a`/`rsync -a`），不要把链接展开。主机运行当前 package/install verifier，检查精确链接目标与 ELF；板端 `sha256sum -c` 仍检查别名解析后的字节，不能单独证明链接元数据正确。non-ROS 旧 provenance 包须用当前脚本重新打包为 v3。
 
@@ -14,7 +14,7 @@
 
 ## 1. non-ROS 预检
 
-当前源码使用 ABI6，仓内保留的历史 `demo/` 预编译包仍为 ABI5。先按[源码编译与运行包校验](open-source-build.md)重新构建完整包并运行当前 verifier，再执行下列上传步骤；不要仅凭旧包自身的 manifest 校验通过就将其用于 V4 模块。
+公开仓库的 `demo/` 提供 ABI6 完整运行包，可整包校验后部署。修改源码时，先按[源码编译与运行包校验](open-source-build.md)重新构建完整包并运行 verifier，再执行下列上传步骤。
 
 开发机准备：
 

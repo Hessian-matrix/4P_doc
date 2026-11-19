@@ -1,6 +1,13 @@
 RoboBaton 4P V2 Product Documentation
 =====================================
 
+**V2.0.0 · Initial release**
+
+.. image:: _static/main_en.jpg
+   :alt: RoboBaton 4P four-camera system and X5 main board, with English labels
+   :width: 100%
+   :align: center
+
 This is the public online product documentation for RoboBaton 4P V2, aimed at users
 who have the 4P V2 hardware, the non-ROS demo, or the ROS2 demo. It helps with
 deployment, operation, parameter configuration, and common troubleshooting.
@@ -33,7 +40,6 @@ V2 source and this documentation use the ``V2_main`` main branch. Select it expl
    time-sync/system-time-sync
    quick-start
    development/code-and-interfaces
-   troubleshooting
    ops/fix-and-upgrade
    changelog
    release-and-support

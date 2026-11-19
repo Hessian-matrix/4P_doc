@@ -33,7 +33,7 @@
 
 网页服务 `bin/sensor_web` 及内嵌页面由 `sensor_demo` 统一启动和回收，不是单独运行的 Demo。使用网页功能须部署包含它的完整匹配运行包，不只复制网页、单个 ELF 或动态库。
 
-当前源码的 `sensor_web` 使用 Rust/str0m 与静态 musl `1.2.5` / mallocng，板端不需要 Rust 或 Go；四路视频、IMU SSE、录制控制与应用生命周期入口不变。此实现修正旧分配器对已释放小块内存的长期保留，但关闭网页不承诺 RSS 为零或回到初始值，也不停止相机、原生 IMU 或设备录制。更新必须按[部署流程](../development/deployment-and-upgrade.md)完整重建、校验、替换匹配运行包并正常重启应用，仅刷新网页无效；构建工具链和许可证要求见[源码编译](../development/open-source-build.md)。
+系统中的 `sensor_web` 使用 Rust/str0m 与静态 musl `1.2.5` / mallocng，板端不需要 Rust 或 Go；它提供四路视频、IMU SSE、录制控制与应用生命周期管理。关闭网页不停止相机、原生 IMU 或设备录制，也不保证进程 RSS 为零或回到初始值。自行修改服务实现时，按[部署流程](../development/deployment-and-upgrade.md)完整重建、校验、替换匹配运行包并正常重启应用；构建工具链和许可证要求见[源码编译](../development/open-source-build.md)。
 
 ## 2. 运行联合入口 `sensor_demo`
 
@@ -57,7 +57,8 @@ non-ROS 联合入口的网页工作台（中文界面示例）。画面、数值
 
 **移动端效果预览**：手机或平板接入与板卡互通的同一局域网后，可直接用浏览器打开上述设备地址，无需安装 App 或 SSH 登录。窄屏面板纵向排列，可滚动查看四路相机、姿态与六轴数据；自动播放受限时点击“点击播放”。网络、WebRTC/H.264 解码支持和移动设备性能会影响流畅度，不保证任意手机四路同时流畅。连接步骤见{ref}`首次上电 <first-boot-web>`。网页录制仍保存到板端，不是手机本机录像。
 
-**连接板卡 AP**：手机接入板卡热点后，在板端运行 `ip -4 addr show wlan0`，使用其中 `inet` 的板端地址打开 `http://<AP地址>/`；不要使用手机获分配的地址或板卡有线地址。默认 Web 监听 `0.0.0.0`，允许 AP/STA 地址在服务启动后才配置完成；HTTP 校验实际连接的本机 IPv4，新建 WebRTC 会话读取当前网卡地址。显式绑定单个地址时仍只服务该地址；地址改变后刷新或重新连接，新会话不会迁移已有连接。需要同时放通 TCP `80` 和 UDP/TCP `8189`，仅用于可信隔离网络。
+**选择预览网口**：USB、有线和 Wi-Fi 客户端分别打开对应网口的板端 IPv4 地址。连接板卡热点后，可在板端用 `ip -4 addr show wlan0` 查看地址。默认监听 `0.0.0.0`，支持服务启动后配置的地址。新版 Web 运行包只在接收 HTTP 请求的板端地址上提供该会话的 WebRTC UDP 和被动 TCP 候选，不自动跨网口切换；更换网络或地址后，用新地址重新打开页面。显式绑定单个地址时只服务该地址。需要同时放通 TCP `80` 和 UDP/TCP `8189`，仅用于可信隔离网络。
+UDP 媒体经该板端地址所属的接口发出；HTTP 和被动 TCP 仍使用系统路由。默认最多 8 路 WebRTC 视频会话，每颗相机最多 2 路，因此三个网页不能同时各看四路。
 
 右上角语言按钮用 `CH` / `EN` 表示切换目标：中文页面显示 `EN`，英文页面显示 `CH`；默认中文，本浏览器允许本地存储时记住选择，存储被禁用时仍可在当前页面切换。切换更新静态文案、动态状态和无障碍提示，不刷新页面、不重建 WebRTC、SSE 或姿态 Worker，不重置录制选项、设备录制或已接受的陀螺零偏。刷新仍按下文恢复选项默认值并清除校准，但会保留可存储的语言选择。“在线文档 / Online Docs”随当前语言在新标签页打开[中文文档](https://4p-docs.readthedocs.io/zh-cn/4pv2.main/)或[英文文档](https://4p-doc-en.readthedocs.io/en/4pv2.main/)；访问在线文档需要互联网，设备页面和切换不依赖互联网。会话 ID、输出路径、API 状态码和设备原始错误保留原值。
 
@@ -140,9 +141,9 @@ CLI/YAML 的 `save_data.save_path` 及默认 `/root/demo/save_mp4/` 不变。已
 
 六轴数据无法完全区分零偏与匀速慢转：自动跟踪可能吸收低于上述门限的缓慢残余转动；首次估计或手动校准同样必须确保设备真实静止，不能仅靠质量检查判断静止，也不保证完美运动检测或保留任意慢转。校准后 ≥0.005 rad/s（约 0.29°/s）的真实转动仍应可测，不应被当作零偏消除。没有磁力计等外部航向参考，Yaw 不可观测且仍会漂移；不提供绝对或无漂移航向，不用于导航，也不代替完整传感器标定。运动加速度、振动、剩余偏置与遥测抽取均影响精度；此功能仅供预览。
 
-部署此更新须重新构建 `sensor_demo`、包含内嵌页面/Worker 的 `sensor_web` helper 和完整运行包，成套替换后正常重启应用；仅刷新浏览器不会更新正在运行的内嵌代码。当前初版包的实板范围见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`，不外推所有浏览器或客户端负载。
+系统已内置网页与姿态预览功能。开发者修改相关实现后，应重新构建 `sensor_demo`、包含内嵌页面/Worker 的 `sensor_web` helper 和完整运行包，成套替换后正常重启应用。当前初版包的实板范围见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`，不外推所有浏览器或客户端负载。
 
-公开 ABI6 包、既有镜像下载及目标设备的实际安装分别识别；部署后按匹配清单核验。
+应用更新后按运行包清单核验版本与配置。
 
 
 ### 手动运行与网络输出
@@ -173,7 +174,7 @@ cd /root/demo
 - 默认 HTTP 为 TCP `80`，WebRTC 媒体为 UDP/TCP `8189`；仅放通 HTTP 不能保证视频可达。RTSP 关闭时不创建内部或回环 RTSP 服务；开启后使用原端口与路径。`cam_demo`、拼接 demo 和 ROS2 默认不受此切换影响。
 - `rtsp.bps/codec` 是所有消费者共用的编码参数；Web 视频仅支持 H.264。H.265 显示 unsupported、不静默转码，HTTP/IMU 可继续。MP4、bag 与 tee 不受网络开关控制；双关且没有编码保存消费者时不启 VENC，仍采集相机与 IMU。
 - 端口冲突、Web 退出或慢客户端只使 Web 降级，不抢占服务、不把 RTSP 当隐藏兜底、不降低原有保存完整性要求。源采集故障仍执行原失败策略。网络恢复自动建立新会话，等待真实关键帧；仅停止的画面不能证明源已停止。
-- UDP 发送队列短时拥塞按丢包处理；仅受影响的视频会话等待下一真实 IDR。关闭一个会话不修改共享 UDP socket 的发送期限，不因此关闭其他会话；持续网络不可达仍可能触发各自重连。
+- UDP 发送缓冲区暂时不可用时，仅在原帧期限内重试尚未提交的加密包。超时后仅受影响的会话丢弃该帧并等待下一真实 IDR；持续网络不可达仍可能触发各自重连。
 - 被动 TCP 的备用 ICE 连接关闭不终止已选中的其他媒体连接；关闭正在使用的连接仍可能触发重连。每个 RTC 生命周期最多接纳 64 个不同远端协议/地址端点，达到上限后只拒绝新端点，不驱逐已接纳端点或其他会话。这不是支持 64 个网页的容量承诺，也不保证无重连或长期零丢帧。
 
 退出时会输出 IMU 摘要：
@@ -236,8 +237,8 @@ save_data:
 - 完整四目路径固定为四路；单颗 sensor 诊断使用 `cam_demo --camera-id`。
 - non-ROS公开帧率集合为25/30/40/50/60fps；默认`30`，其他值在启动相机前拒绝。
 - `camera.auto_exposure` 是布尔值，默认 `true`：忽略曝光时长，保留 SDK tuning 的自动曝光策略。设为 `false` 后使用 `camera.exposure_time_us`（默认 `2000`），每路启用相机进入 ISP `HBN_ISP_MODE_MANUAL`，模拟、sensor digital 和 ISP 增益固定 `1x`，用于可重复标定。
-- `camera.exposure_time_us` 必须是 `1..4294967295` 的整数微秒值；零、负数、小数、溢出和尾随文本均拒绝。时长除以 `1000000` 转为 SDK 秒数；实际范围由 SDK/profile 限制，配置失败即启动失败，不静默回退自动曝光。仅启动时生效，修改后须停止并重启；需重建应用和支持此配置的 `libsc132.so`。
-- `camera.test_exposure_midpoint` 默认 `false`；改为 `true` 并重启 `sensor_demo`，图像时间戳使用“触发时间＋半曝光时长”的估算曝光中点。显式 YAML 值优先于 `SC132_TEST_EXPOSURE_MIDPOINT`；旧配置省略此字段时沿用环境变量（未设置则关闭）。需要同时重建应用和支持该开关的 `libsc132.so`；不影响 IMU 时间戳或 bag record time。ROS1 bag 对齐读取图像 `header.stamp`，不要再加半曝光。曝光不可用时停止采集，不宣称已校准的真实曝光中点，详见 {ref}`数据合同 <test-exposure-midpoint>`。
+- `camera.exposure_time_us` 必须是 `1..4294967295` 的整数微秒值；零、负数、小数、溢出和尾随文本均拒绝。时长除以 `1000000` 转为 SDK 秒数；实际范围由 SDK/profile 限制，配置失败即启动失败，不静默回退自动曝光。仅启动时生效，修改后须停止并重启。
+- `camera.test_exposure_midpoint` 默认 `false`；改为 `true` 并重启 `sensor_demo`，图像时间戳使用“触发时间＋半曝光时长”的估算曝光中点。显式 YAML 值优先于 `SC132_TEST_EXPOSURE_MIDPOINT`；配置省略此字段时沿用环境变量（未设置则关闭）。不影响 IMU 时间戳或 bag record time。ROS1 bag 对齐读取图像 `header.stamp`，不要再加半曝光。曝光不可用时停止采集，不宣称已校准的真实曝光中点，详见 {ref}`数据合同 <test-exposure-midpoint>`。
 - `rtsp.codec` 支持 `h264` 和 `h265`。
 - `web.enabled`、`rtsp.enabled` 独立，CLI `--web/--no-web`、`--rtsp/--no-rtsp` 优先。Web 限额为每 camera 最多 2、全局最多 8 视频会话与最多 2 SSE 订阅；`imu_push_hz` 为 `1..50`，低 ODR 不补点；配置在重启应用后生效，不提供网页硬件控制。
 - IMU 原生采样率支持 `25/50/100/200/400/800/1600Hz`，默认 `800Hz`；其他值明确拒绝，不会重采样。
@@ -255,7 +256,7 @@ camera:
   exposure_time_us: 2000
 ```
 
-库在 frame-set 启动时读取 `SC132_AUTO_EXPOSURE=1|0` 和十进制 `SC132_EXPOSURE_TIME_US`；`sensor_demo` 的 YAML 显式值或默认值始终覆盖继承环境。手动曝光与 `camera.test_exposure_midpoint` 独立，不改时间戳公式或 C ABI，不证明实际生效帧或真实曝光中点。本功能尚未实板部署或验证；详见 {ref}`手动曝光合同 <manual-exposure>`。
+库在 frame-set 启动时读取 `SC132_AUTO_EXPOSURE=1|0` 和十进制 `SC132_EXPOSURE_TIME_US`；`sensor_demo` 的 YAML 显式值或默认值始终覆盖继承环境。手动曝光与 `camera.test_exposure_midpoint` 独立，不改时间戳公式或 C ABI，不证明实际生效帧或真实曝光中点。详见 {ref}`手动曝光合同 <manual-exposure>`。
 
 ### 四种时间戳组合
 
@@ -495,7 +496,7 @@ cd /root/demo
 ./start_sensor_demo.sh status     # 查看自启动与运行状态
 ```
 
-配套新系统入口 `/etc/init.d/S98sensor_demo_autostart` 直接调用本包 `--boot`，从系统分区 `/etc/4p/sensor-demo-autostart` 读取 `enabled`/`disabled`，缺失时默认开启；损坏、符号链接或不安全权限会拒绝启动。`enable`/`disable` 原子写入该策略，不再编辑 `/userdata/startup.sh` 或读取旧注册标记；遗留的本脚本 `--boot` 调用也遵守新策略，不修改其他应用命令。普通重启保留选择，重烧 system 恢复镜像默认值；更新时须同时安装匹配的系统入口与运行包，不能只换脚本。开机使用包内 `config/sensor_config.yaml`，修改后下次启动生效；Wi-Fi 使用独立入口。
+系统启动入口 `/etc/init.d/S98sensor_demo_autostart` 直接调用本包 `--boot`，从系统分区 `/etc/4p/sensor-demo-autostart` 读取 `enabled`/`disabled`，缺失时默认开启；损坏、符号链接或不安全权限会拒绝启动。`enable`/`disable` 原子写入该策略，不再编辑 `/userdata/startup.sh` 或读取旧注册标记；遗留的本脚本 `--boot` 调用也遵守新策略，不修改其他应用命令。普通重启保留选择，重烧 system 恢复镜像默认值。开机使用包内 `config/sensor_config.yaml`，修改后下次启动生效；Wi-Fi 使用独立入口。
 
 `stop`/`restart` 通过 `/proc/<pid>/exe` 识别本包 `bin/sensor_demo` 和 `bin/sensor_web`，使用 Linux pidfd 绑定进程身份；同名但来自其他目录的进程不属于管理对象。`stop` 仅向主进程发送 `SIGINT`，由主进程完成录制保存、资源释放与 Web 子进程回收；重复停止已退出的程序也成功。默认最多等待 1800 秒，可通过 `SENSOR_DEMO_STOP_TIMEOUT_S` 设置正数秒；超时返回非零，不强杀，`restart` 也不会启动新实例。正常运行板端需要支持 pidfd 的 Linux/Python 3.10 或更新版本。
 

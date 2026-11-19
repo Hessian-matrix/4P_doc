@@ -15,7 +15,7 @@ When switching AP/STA or disabling Wi-Fi, the script stops wireless `hostapd`, `
 (wifi-factory-hotspot)=
 ## Factory Hotspot and Quick Connection
 
-The matching new image initializes and enables the hotspot below only when no Wi-Fi state exists. Older firmware may lack this policy. Updating this documentation does not replace an already published image download or upgrade existing devices.
+On first boot, the device initializes and enables the hotspot below. Later boots use the saved Wi-Fi settings.
 
 | Item | Factory hotspot configuration |
 |---|---|
@@ -30,7 +30,7 @@ The matching new image initializes and enables the hotspot below only when no Wi
 2. Obtain an address automatically and confirm it belongs to the subnet above. A “no Internet” notice does not establish failure of the local connection.
 3. Open `http://192.168.5.1/` directly to view sensors or control recording on the board. Normal use needs no prior SSH login or manual application start. The page has no authentication: use only a trusted isolated network and do not expose it to the Internet. See the {ref}`First Power-On browser entry <first-boot-web>` for functions.
 
-The `/etc/init.d/S98wifi_default` initializer prepares configuration and a boot-enable marker from the protected template only when system-partition `/etc/4p/wifi` is absent. `/etc/init.d/S99wifi_setup` then starts the hotspot. Normal reboots preserve AP/STA, the selected AP band/channel, and disabled choices in that directory. Reflashing system restores the new image defaults, including 5 GHz AP channel `36`, even when userdata is retained; old `/userdata/wifi` settings are not imported. Changing the default band does not change the factory SSID, WPA2 security, hotspot password, or IP/DHCP settings. Failed initialization publishes no partial state, can retry at a later boot, and never falls back to an open hotspot. Use `wifi_setup` for routine changes; do not format userdata or delete recordings.
+The `/etc/init.d/S98wifi_default` initializer prepares configuration and a boot-enable marker from the protected template only when system-partition `/etc/4p/wifi` is absent. `/etc/init.d/S99wifi_setup` then starts the hotspot. Normal reboots preserve AP/STA, the selected AP band/channel, and disabled choices in that directory. Reflashing system restores image defaults, including 5 GHz AP channel `36`, even when userdata is retained; old `/userdata/wifi` settings are not imported. Failed initialization publishes no partial state, can retry at a later boot, and never falls back to an open hotspot. Use `wifi_setup` for routine changes; do not format userdata or delete recordings.
 
 Wi-Fi and USB NCM/RNDIS/ECM networking use separate DHCP instances and can coexist; their default subnets are `192.168.5.0/24` and `192.168.7.0/24`. Wi-Fi AP advertises its own address as gateway/DNS; USB advertises neither. AP does not automatically provide NAT or Internet sharing. Custom subnets must avoid overlap between these interfaces and the client's existing networks. Both currently use a `12`-hour lease: successful automatic renewal permits continued use, without a forced disconnect at that time. If renewal fails until expiry, the client must stop using the leased address.
 
@@ -169,7 +169,7 @@ After driver readiness, `/etc/init.d/S99wifi_setup` executes:
 
 Disabled restore never touches the interface; enabled restore with missing configuration fails explicitly without creating an open default hotspot. Repeated start after a successful restore in the same boot does not reset the connection. `/run/wifi_setup.boot-applied` records only that restore, not live connection health. `--stop` clears this runtime marker but preserves the persistent opt-in marker. No background reconnection supervisor or new DHCP renewal service is added.
 
-The matching new image initializes the factory hotspot and enables restore only under the no-existing-state condition above. Later boots follow the saved marker rather than resetting settings. To stop Wi-Fi now and disable restore on future boots, run `wifi_setup`, select “Disable WiFi,” and answer `y` to the boot-autostart question. Running only `--stop` / `--disable` does not disable restore on the next boot.
+The system image initializes the factory hotspot and enables restore only under the no-existing-state condition above. Later boots follow the saved marker rather than resetting settings. To stop Wi-Fi now and disable restore on future boots, run `wifi_setup`, select “Disable WiFi,” and answer `y` to the boot-autostart question. Running only `--stop` / `--disable` does not disable restore on the next boot.
 
 The script sets `current.conf`, `hostapd.conf`, and `wpa_supplicant.conf` to root-readable/writable only, but the Wi-Fi password is still stored in plaintext on the device. Do not upload, share, or commit these files.
 
@@ -208,7 +208,7 @@ After choosing "Disable Wi-Fi" in the interactive menu, it also asks whether to 
 |---|---|
 | `/usr/bin/wifi_setup` | Wi-Fi configuration program. |
 | `/etc/init.d/S99wifi_setup` | Dedicated boot-restore entry. |
-| `/etc/init.d/S98wifi_default` | Matching new image's first-time factory hotspot initializer, before S99 restore. |
+| `/etc/init.d/S98wifi_default` | System image's first-time factory hotspot initializer, before S99 restore. |
 | `/etc/default/4p-wifi-ap` | Protected factory AP template, root:root, `600`; contains a password and must not be shared publicly. |
 | `/etc/4p/wifi/autostart.enabled` | System-partition boot-enable marker, permissions `600`. |
 | `/etc/4p/wifi/current.conf` | Saved mode and credentials, permissions `600`. |
@@ -277,7 +277,7 @@ Confirm the channel is permitted for the selected band: `1–13` for 2.4 GHz, or
 
 ### Factory Hotspot Is Not Visible After Power-On
 
-Through wired Ethernet or the debug console, confirm that the matching image is installed, run `wifi_setup --status`, and inspect `/etc/4p/wifi` and this boot's logs. The factory default is 5 GHz channel `36`: confirm client support and local regulatory permission. If unsupported, configure 2.4 GHz manually; there is no automatic fallback. Normal reboot does not overwrite saved choices; the device may be in STA mode, use a different SSID/band/channel, or have boot restore disabled. Reflashing system restores image defaults without reading old userdata configuration. Use the interactive menu to configure AP and boot restore explicitly. Do not delete recordings or share templates, credentials, or password-bearing logs. Diagnose wireless-driver, antenna, and association issues using the AP troubleshooting above.
+Through wired Ethernet or the debug console, run `wifi_setup --status` and inspect `/etc/4p/wifi` and this boot's logs. The factory default is 5 GHz channel `36`: confirm client support and local regulatory permission. If unsupported, configure 2.4 GHz manually; there is no automatic fallback. Normal reboot does not overwrite saved choices; the device may be in STA mode, use a different SSID/band/channel, or have boot restore disabled. Reflashing system restores image defaults without reading old userdata configuration. Use the interactive menu to configure AP and boot restore explicitly. Do not delete recordings or share templates, credentials, or password-bearing logs. Diagnose wireless-driver, antenna, and association issues using the AP troubleshooting above.
 
 ### Wi-Fi Not Restored After Boot
 

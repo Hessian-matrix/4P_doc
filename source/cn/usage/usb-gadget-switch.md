@@ -1,6 +1,6 @@
 # USB 接口功能与切换边界
 
-系统已内置 `switch_usb_gadget`，用它选择 USB3 Type-C 接口的用途。配套新镜像的出厂默认是 **CDC NCM 网卡**；较旧固件可能仍默认 RNDIS，或尚不支持 NCM，请先查看 `switch_usb_gadget --help`。每次只能选择一种功能，切到摄像头、ADB 或磁盘后，USB 网卡就不能用了。
+系统已内置 `switch_usb_gadget`，用它选择 USB3 Type-C 接口的用途。出厂默认是 **CDC NCM 网卡**。每次只能选择一种功能，切到摄像头、ADB 或磁盘后，USB 网卡就不能用了。
 
 ## 1. 切换前先做什么
 
@@ -19,7 +19,7 @@
 
 | 想做什么 | 板端命令 | 说明 |
 |---|---|---|
-| USB 直连电脑上网卡 | `switch_usb_gadget ncm` | 配套新镜像的默认功能，用于 SSH、网页和传文件；电脑需支持 CDC NCM |
+| USB 直连电脑上网卡 | `switch_usb_gadget ncm` | 系统镜像的默认功能，用于 SSH、网页和传文件；电脑需支持 CDC NCM |
 | 使用 RNDIS 网卡 | `switch_usb_gadget rndis` | 保留的兼容选项，电脑需支持 RNDIS；不会从 NCM 自动回退 |
 | 使用 ECM 网卡 | `switch_usb_gadget ecm` | 另一种 USB 网卡协议，电脑需支持 CDC ECM |
 | 当作 USB 摄像头 | `switch_usb_gadget uvc` | 四路画面拼成一个摄像头，独占相机 |
@@ -80,7 +80,7 @@ cd /root/demo
 (usb-network-address)=
 ### 修改 USB 网卡 IPv4 地址
 
-配套新镜像中的 `switch_usb_gadget` 提供 `ip` 子命令；较旧固件可能没有，请先查看 `switch_usb_gadget --help`。以下命令在**板端 root 终端**执行，仅配置 NCM/RNDIS/ECM 共用的 USB 网卡地址，不修改有线以太网或 Wi-Fi 地址，也不通过 `/etc/network/interfaces` 配置 USB。
+`switch_usb_gadget ip` 用于设置 USB 网卡地址。以下命令在**板端 root 终端**执行，仅配置 NCM/RNDIS/ECM 共用的 USB 网卡地址，不修改有线以太网或 Wi-Fi 地址，也不通过 `/etc/network/interfaces` 配置 USB。
 
 ```bash
 switch_usb_gadget ip
@@ -145,7 +145,7 @@ switch_usb_gadget set-default ncm
 
 也可保存 `rndis` 或 `ecm`；保存 `host` 必须加 `--host-power-confirmed`。只影响下次启动，不立即切换。UVC、ADB 和 MSD 不能设为开机默认。
 
-设置保存在 `/etc/4p-usb-default.json`，由 `/etc/init.d/S99usb.sh` 读取。安装更新时保留已有的开机选择；配套新镜像候选显式设置出厂默认值为 NCM，不表示已有设备的保存值被改写，也不表示已发布的旧镜像下载内容发生变化。正常使用不需要手动执行 `boot` 或重跑启动脚本；`boot` 会实际重配 USB，不是查询。
+设置保存在 `/etc/4p-usb-default.json`，由 `/etc/init.d/S99usb.sh` 读取。出厂默认值为 NCM；手动保存的开机选择在普通重启及工具更新后保留。正常使用不需要手动执行 `boot` 或重跑启动脚本；`boot` 会实际重配 USB，不是查询。
 
 `switch_usb_gadget stop` 停止当前功能及本工具启动的后端，不修改默认值，也不保证把 Host 改成 Device。
 
@@ -179,13 +179,13 @@ NCM 默认值与内核模块已集成不代表电脑端枚举、收流、磁盘�
 
 | 公开文件 | 修改入口与职责 |
 |---|---|
-| [`uvc_mosaic.cpp`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/uvc_mosaic.cpp) | [`Source::Start()`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/uvc_mosaic.cpp#L146-L164) 配置采集；[`Compose()`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/uvc_mosaic.cpp#L266-L298) 拼接四路；[`Encoder`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/uvc_mosaic.cpp#L340-L423) 调用硬件 JPEG 编码；`FixedControl()` / `Gadget` 处理 UVC 协商和输出 |
+| [`uvc_mosaic.cpp`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/uvc_mosaic.cpp) | `Source::Start()` 配置采集；`Compose()` 拼接四路；`Encoder` 调用硬件 JPEG 编码；`FixedControl()` / `Gadget` 处理 UVC 协商和输出 |
 | [`build_uvc.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/build_uvc.sh) | 独立交叉编译入口，不重编 producer 库 |
-| [`switch_usb_gadget`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/switch_usb_gadget) | USB 功能管理和后端启停；[`uvc()`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/switch_usb_gadget#L384-L415) 创建 UVC 描述符并启动程序 |
+| [`switch_usb_gadget`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/switch_usb_gadget) | USB 功能管理和后端启停；`Manager.uvc()` 创建 UVC 描述符并启动程序 |
 | [`install.py`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/install.py) | `install(root, package)` 将已暂存工件安装到离线 rootfs，并生成 USB 清单 |
 | [`S98rootfs.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/S98rootfs.sh) / [`S99usb.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/S99usb.sh) | 根文件系统准备 / 按保存的默认值启动 USB |
 
-在线源码链接指向 `V2_main`，需在该分支及对应 Demo 源码修订推送后才可访问；本地文件入口见 Demo README。这些文件不属于根 CMake 目标，重编 `sensor_demo`、网页或其他拼图示例不会更新 UVC。
+在线源码链接指向 `V2_main`；本地文件入口见 Demo README。这些文件不属于根 CMake 目标，重编 `sensor_demo`、网页或其他拼图示例不会更新 UVC。
 
 ### 独立构建
 
@@ -227,4 +227,4 @@ python3 "$USB_DIR/install.py" \
 
 备份旧程序、脚本、库和清单；新文件先放在目标同一文件系统的临时位置，核对架构、依赖和 SHA-256 后通过原子重命名替换，不能原地覆盖在用的执行文件或 SO。保留完整库及 SONAME 链接，同步 `/usr/share/4p-usb/manifest.json` 和受影响的应用包清单/来源记录，使其与实际工件及 profile 一致，不能只手改哈希。管理器固定启动 `/usr/bin/x5-uvc-mosaic`，迁移目录也须修改启动路径。
 
-更新后重新启动 UVC，让电脑重新识别，检查输出格式、四路画面及切回原应用，失败时恢复备份。内核驱动或设备树支持的变化须单独更新对应系统组件。本节不代表已完成远端发布、板端部署、收流或模式切换验收。
+更新后重新启动 UVC，让电脑重新识别，检查输出格式、四路画面及切回原应用，失败时恢复备份。内核驱动或设备树支持的变化须单独更新对应系统组件。

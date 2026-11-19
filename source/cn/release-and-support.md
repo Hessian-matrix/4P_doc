@@ -4,10 +4,10 @@
 
 ## 文档版本政策
 
-本文是整套公开文档的统一版本定义；[版本更新记录](changelog.md) 按此政策记录用户可见更新。
+本文是整套公开文档的统一版本定义。[版本更新记录](changelog.md)介绍首版 `V2.0.0` 的主要功能，不列开发期修改或同步记录。
 
 - 文档版本采用“主版本.次版本.修订号”。末位修订号表示同一版本系列内的小 bug 修复、构建脚本调整或文档内容修正，不自动改变各软件版本号。
-- `4P_doc/VERSION` 是文档修订号的唯一来源；中英文 Sphinx 配置直接读取它。修订时同步两棵树的最新版本化 changelog 条目和本页版本信息。
+- `4P_doc/VERSION` 是文档修订号的唯一来源，存储不带 `V` 前缀的版本号；中英文 Sphinx 配置直接读取它，公开展示为 `V2.0.0`。首版 changelog 仅介绍主要功能；后续修订时同步两棵树的版本信息，并在 changelog 中记录用户可见更新。
 - 主仓、non-ROS、ROS2 的软件版本仍以各自 `VERSION`、ROS2 `package.xml`、包版本和 `--version` 输出为准。文档修订不得联动修改这些版本，也不要求文档版本与软件版本相等。
 - SO 的 SONAME/ABI 独立于文档和软件版本，例如 `libicm42670.so.6` 中的 `6` 表示 ABI major；real SO `6.0.0` 与产品 `--version` 也是不同标识。文档修订不表示软件重新发布或板端已更新。
 
@@ -26,29 +26,29 @@
 
 | 项目 | 当前版本 | 状态 |
 |---|---|---|
-| 文档修订 | `2.0.89` | 本站持续更新；修订内容见 [版本更新记录](changelog.md)，不表示软件版本升级。 |
-| non-ROS demo/运行包 | `v2.0.0` | 默认安装位置为 `/root/demo`，按 `manifest.sha256` 整包校验；不表示目标板已安装当前源码对应工件。 |
-| ROS2 package/install | `v2.0.0` | 默认安装位置为 `/root/ros2_demo/install`，包名 `robobaton_4p_ros2_demo`。源码更新或本地重编译不等于目标板已安装修订或正式升级；目标板实际安装版本须核对 manifest 与所加载库。使用前应按 [ROS2 Demo 使用](usage/ros2-demo.md)、[non-ROS Demo 使用](usage/non-ros-demo.md) 和 [保存数据](usage/save-data-guide.md) 完成对应路径的实际检查。 |
+| 文档版本 | `V2.0.0` | 首次公开发布，无此前公开版本的更新记录。 |
+| non-ROS demo/运行包 | `V2.0.0` | 已预装于 `/root/demo`，按 `manifest.sha256` 整包校验。 |
+| ROS2 package/install | `V2.0.0` | 已预装于 `/root/ros2_demo/install`，包名 `robobaton_4p_ros2_demo`。使用方法见 [ROS2 Demo 使用](usage/ros2-demo.md)、[non-ROS Demo 使用](usage/non-ros-demo.md) 和 [保存数据](usage/save-data-guide.md)。 |
 | 系统镜像包 | `V2.0.0` | [4P_V2.0.0_image.tar.gz](https://www.hessian-matrix.com/wp-content/uploads/2026/automaticupdates/4P_V2.0.0_image.tar.gz)；烧录步骤、校验值与硬件匹配要求见[系统烧录](ops/system-flashing.md)。 |
 
-功能新增、修复和兼容性变化见 [版本更新记录](changelog.md)。
+当前功能、兼容性与已知限制以本页和对应使用指南为准。
 
-V2 源码和文档仓库统一使用 `V2_main` 主分支，仓库浏览、源码链接和 clone 示例均显式选择该分支；分支名不代替版本、manifest 或兼容性检查。远端链接须在分支及修订推送后才可访问，Read the Docs 构建配置独立管理。
+V2 源码和文档仓库统一使用 `V2_main` 主分支，仓库浏览、源码链接和 clone 示例均显式选择该分支；分支名不代替版本、manifest 或兼容性检查。Read the Docs 构建配置独立管理。
 
 在线文档会根据用户反馈继续更新；当前入口为[中文文档](https://4p-docs.readthedocs.io/zh-cn/4pv2.main/)和[英文文档](https://4p-doc-en.readthedocs.io/en/4pv2.main/)，没有单独固定的 `stable` 文档版本。文档修订号按上述政策识别，Read the Docs 的 `4pv2.main` 是部署标识，不是软件版本或不可变发布快照。软件正式发布不等同于跳过目标板运行检查。相机参数集合公开支持 `25/30/40/50/60fps`，默认 `30fps`；保存和 ROS2 路径应以实际结果、退出码、manifest 和目标板环境检查判定。
 
-当前使用指南覆盖标识为 `2.0.0` 的 V2 软件及 changelog 中明确列出的源码修订；同一个版本字符串不证明工件组成相同，应核对运行包 manifest、实际链接库和对应说明。ICM-42670-P 头文件、库、consumer 与配置必须成套匹配。ICM 原生 `25/50/100/200/400/800/1600Hz`，默认 `800Hz`；不支持的速率明确拒绝，不静默重采样。文档修订不代表实板或整机验收。
+当前使用指南覆盖首次发布的 `V2.0.0` 软件与配套运行包；同一个版本字符串不证明工件组成相同，应核对运行包 manifest、实际链接库和对应说明。ICM-42670-P 头文件、库、consumer 与配置必须成套匹配。ICM 原生 `25/50/100/200/400/800/1600Hz`，默认 `800Hz`；不支持的速率明确拒绝，不静默重采样。文档修订不代表实板或整机验收。
 
 当前 `sensor_web` 源码为 Rust/str0m，使用静态 musl `1.2.5` / mallocng；应用拥有的子进程、WebRTC/SSE/录制入口保持不变。升级需完整匹配运行包及正常应用重启，不升级内核、SO ABI 或已发布镜像，也不代表任意时长无泄漏、无重连或所有采集异常已关闭。要求与限制见[源码编译](development/open-source-build.md)、[non-ROS 使用](usage/non-ros-demo.md)和[故障排查](troubleshooting.md)。
 
-硬件标识、软件 `2.0.0`、文档修订及各 SO ABI 是独立维度；不能互相代替兼容性或验收结论。本次同步初版应用运行包与文档，不改变软件版本或既有镜像下载。
+硬件标识、软件 `2.0.0`、文档修订及各 SO ABI 是独立维度；不能互相代替兼容性或验收结论。出厂系统、镜像及公开运行包使用当前发布组成。
 
-UVC 源码、独立构建、USB 管理与离线安装工具统一在 non-ROS Demo 的 `scripts/env_setup/x5_usb/`，命令及更新边界见{ref}`USB 开发修改入口 <usb-uvc-development>`。新增在线源码链接须随对应 Demo 修订发布才可访问；源码移动和安装 CLI 调整不新增运行功能、软件版本或 ABI，也不代表板端已部署或完成验收。
+UVC 源码、独立构建、USB 管理与离线安装工具统一在 non-ROS Demo 的 `scripts/env_setup/x5_usb/`，命令及更新边界见{ref}`USB 开发修改入口 <usb-uvc-development>`。系统已内置 UVC 运行工具；二次开发时按独立构建与安装流程更新。
 
 (public-runtime-acceptance)=
 ## 当前初版运行包与验证范围
 
-当前 `V2_main` 的 non-ROS `demo/` 已更新为与已验收组成相同的 ABI6 完整运行载荷，替换历史 ABI5 包。公开发布仅重记源码来源与包清单，可执行文件、库、配置及启动脚本与验收载荷逐项一致；软件仍为 `2.0.0`，不是新的软件版本号或所有组合的稳定性认证。
+当前 `V2_main` 的 non-ROS `demo/` 提供与已验收组成相同的 ABI6 完整运行载荷。公开发布仅重记源码来源与包清单，可执行文件、库、配置及启动脚本与验收载荷逐项一致；软件仍为 `2.0.0`，不是新的软件版本号或所有组合的稳定性认证。
 
 公开包 `demo/manifest.sha256` 的 SHA-256：
 
@@ -70,7 +70,9 @@ ecb2a043e5d52ee4133b4ba9a018ec0af2c1b2ff1a271f3d2e5cab1ff9454b0f
 
 LPWM 启动告警仍存在；USB 主机→板端本轮 TCP 重传 30,416 次（反向 0），作为初版已知问题继续跟踪。本验收不证明长尾消除、LPWM 完整修复、物理同步 ≤1ms、任意时长无泄漏、8 小时／全部高帧率／四种时间组合或全部外设矩阵通过。`unknown_hardware_tail` 的物理尾部未知边界仍保留；录制中掉电恢复及启动自动 MP4 被 Web 提前停止的完整性限制未关闭。
 
-**现有官网镜像下载保持原样。** 本次应用包与文档更新不代表既有镜像 URL 已包含该组成或 IIO V4；使用镜像前按实际交付清单和校验值确认，见[系统烧录](ops/system-flashing.md)。
+出厂设备和系统镜像均预装 ABI6 应用与匹配的 IIO V4 内核模块，公开运行包与系统内核接口匹配。镜像下载、烧录与校验见[系统烧录](ops/system-flashing.md)。
+
+系统默认通过公网 NTP 服务器自动校时，所有当前镜像默认显示时区为 `Asia/Shanghai`（UTC+08:00）。时间源配置、时区检查和同步状态确认见 [NTP 同步](time-sync/ntp-sync.md)。
 
 ## 当前实现能力
 
@@ -102,9 +104,9 @@ LPWM 启动告警仍存在；USB 主机→板端本轮 TCP 重传 30,416 次（�
 | 时间戳 selector 与短窗验证 | 默认 official + host 已完成当前组成采集、保存读回、ROS2、USB 压力和重启/未录制断电恢复，见{ref}`当前验收范围 <public-runtime-acceptance>`。其余三组合仅保留功能选择，不由默认验收外推；历史 ABI5／IIO V3 结果保持历史边界。 |
 | 捕获可用性与准确度 | 默认 official 不启动 SIF MMIO observer，其 `500µs` 采样窗口调度长尾不会再导致默认采集退出；这是接受未知时间误差的可用性策略，不是精度提升或任意负载无崩溃／无丢失保证。显式 observer 仍在超预算、缺失或匹配失败时停止，不回退。真实非法相机元数据、传输、所有权及设备故障仍失败。IIO 要求匹配 V4 模块（V2/V3 不兼容）、唯一设备及合法 scan/控制身份；overflow、push/evidence、I/O、quiesce、时间证据与 fatal 不得用成功前缀掩盖，TMST `200µs` 合同不变。旧用户态 FSYNC/Arm 分支仅为历史。 |
 | 编码 | 原生 bag JPEG 去除私有 JPU APP9，不改变 ROS2 JPEG 插件。bag JPEG 解码正常不关闭 H.264 RTSP `60fps` 的 missing-reference/slice 告警问题。 |
-| USB/CAN | 配套新 V2 Buildroot 镜像候选集成 USB3 Host/Device 切换与 CDC NCM、RNDIS、CDC ECM、四目 UVC、ADB、专用 MSD，出厂默认 NCM，由系统工具 `switch_usb_gadget` 管理；较旧固件可能仍默认 RNDIS 或不支持 NCM，安装更新保留已有的开机选择。电脑须支持 CDC NCM，Windows 兼容性尚未认证；RNDIS/ECM 可手动选择，不自动回退，见 [USB 接口功能与切换边界](usage/usb-gadget-switch.md)。使用镜像已有的 `usb_f_ncm.ko`，内核不变；各模式仍须分别检查电脑端枚举、收流、磁盘弹出、反复切换与重启，不能用一种模式的结果认证另一种。当前默认 NCM 的 600 秒双向压力、撤载恢复与开机枚举已通过，见{ref}`当前验收范围 <public-runtime-acceptance>`；主机→板端重传仍存在，不认证全部模式、反复切换或 Windows 兼容性。CAN 应用功能不等于匹配 BSP 的载荷完整性、持续吞吐、组合负载、延迟或错误恢复验收，不对当前整机组合承诺吞吐。 |
+| USB/CAN | V2 Buildroot 系统镜像集成 USB3 Host/Device 切换与 CDC NCM、RNDIS、CDC ECM、四目 UVC、ADB、专用 MSD，出厂默认 NCM，由系统工具 `switch_usb_gadget` 管理；手动保存的开机选择在普通重启及工具更新后保留。电脑须支持 CDC NCM，Windows 兼容性尚未认证；RNDIS/ECM 可手动选择，不自动回退，见 [USB 接口功能与切换边界](usage/usb-gadget-switch.md)。使用镜像已有的 `usb_f_ncm.ko`，内核不变；各模式仍须分别检查电脑端枚举、收流、磁盘弹出、反复切换与重启，不能用一种模式的结果认证另一种。当前默认 NCM 的 600 秒双向压力、撤载恢复与开机枚举已通过，见{ref}`当前验收范围 <public-runtime-acceptance>`；主机→板端重传仍存在，不认证全部模式、反复切换或 Windows 兼容性。CAN 应用功能不等于匹配 BSP 的载荷完整性、持续吞吐、组合负载、延迟或错误恢复验收，不对当前整机组合承诺吞吐。 |
 | TF 与单颗诊断 | TF 录制或写入期间禁止拔卡或断电，取卡前正常收尾、同步并成功卸载，见[TF 卡使用](getting-started/tf-card.md)。单颗相机诊断已由用户确认。 |
-| 系统镜像、时间与运行依赖 | 当前验收镜像已通过实刷、正常重启、未录制真实断电恢复、自启、网络/USB 和根/数据分区持久写入；冷启动 NTP 在约 336 秒确认同步。首次跳时瞬间、持续锁定、UTC 精度及录制中掉电未认证，见{ref}`当前验收范围 <public-runtime-acceptance>`与[NTP 同步](time-sync/ntp-sync.md)。官网既有镜像 URL 未更新，须核对实际交付清单，不按版本名推断组成；[系统烧录](ops/system-flashing.md)。 |
+| 系统镜像、时间与运行依赖 | 当前验收镜像已通过实刷、正常重启、未录制真实断电恢复、自启、网络/USB 和根/数据分区持久写入；冷启动 NTP 在约 336 秒确认同步。首次跳时瞬间、持续锁定、UTC 精度及录制中掉电未认证，见{ref}`当前验收范围 <public-runtime-acceptance>`与[NTP 同步](time-sync/ntp-sync.md)。镜像下载与烧录见[系统烧录](ops/system-flashing.md)。 |
 
 分别核对功能、实际保存/接收载荷、退出状态和目标环境，不用参数可接受、元数据或完整容器替代当前组成验收。
 

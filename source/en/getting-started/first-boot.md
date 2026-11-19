@@ -18,13 +18,13 @@ Confirm V2 power, harnesses, and actual pinout first, then complete camera, powe
 
 Boards ship with the release system pre-flashed and `sensor_demo` boot autostart configured. Once the system, network, and sensors are ready, use the browser entry below; normal use does not require reflashing, installing the runtime, or running autostart `enable` again. The default startup acquires and previews data without recording automatically; start recording from the page when needed. Do not manually launch a second `sensor_demo`, `cam_demo`, or ROS2 camera node.
 
-The current matching image preinstalls `/root/demo`, `/root/ros2_demo/install`, and `/opt/ros/humble`. ROS2 does not autostart or need first-boot extraction. Boot defaults matched to current source are four cameras at `1280x1088@30fps`, IMU `800Hz`, Web on, RTSP off, and camera official + IMU host timestamps. This prioritizes acquisition availability, not finite timing accuracy or physical synchronization; see [Data Contracts](../development/data-contracts.md). Local source/documentation changes do not establish an updated published image or upgrades to existing devices; an old YAML explicitly selecting observer still uses it. See [System Flashing](../ops/system-flashing.md) for image contents and public download status.
+The system preinstalls `/root/demo`, `/root/ros2_demo/install`, and `/opt/ros/humble`. ROS2 does not autostart or need first-boot extraction. Boot defaults are four cameras at `1280x1088@30fps`, IMU `800Hz`, Web on, RTSP off, and camera official + IMU host timestamps. This prioritizes acquisition availability, not finite timing accuracy or physical synchronization; see [Data Contracts](../development/data-contracts.md). See [System Flashing](../ops/system-flashing.md) for image contents and public download status.
 
 ## 3. Network and Login
 
-The matching new image defaults to the `RoboBaton-4P` WPA2 hotspot on 5 GHz channel `36` (20 MHz, non-DFS) when no Wi-Fi state exists. Connect a 5 GHz-capable computer or phone using the hotspot password supplied with the device, obtain an address automatically, then open `http://192.168.5.1/` for preview and recording. AP supports manual selection of 2.4 GHz or 5 GHz, one band at a time, without automatic fallback; if the client or regulations do not permit the current band, reconfigure through wired Ethernet or the debug console. Normal reboots preserve existing AP/STA, band/channel, or manual disable choices, while reflashing system restores the new image's 5 GHz default. Older firmware may lack this policy; this guidance does not establish replacement of published downloads. See {ref}`Factory Hotspot and Quick Connection <wifi-factory-hotspot>` for the full channel list, regulatory limits, the `12`-hour DHCP lease, configuration, and recovery. Switching Wi-Fi mode disconnects the same Wi-Fi SSH session, so do not rely on it to complete the change.
+The system image defaults to the `RoboBaton-4P` WPA2 hotspot on 5 GHz channel `36` (20 MHz, non-DFS) when no Wi-Fi state exists. Connect a 5 GHz-capable computer or phone using the hotspot password supplied with the device, obtain an address automatically, then open `http://192.168.5.1/` for preview and recording. AP supports manual selection of 2.4 GHz or 5 GHz, one band at a time, without automatic fallback; if the client or regulations do not permit the current band, reconfigure through wired Ethernet or the debug console. Normal reboots preserve existing AP/STA, band/channel, or manual disable choices, while reflashing system restores the image's 5 GHz default. See {ref}`Factory Hotspot and Quick Connection <wifi-factory-hotspot>` for the full channel list, regulatory limits, the `12`-hour DHCP lease, configuration, and recovery. Switching Wi-Fi mode disconnects the same Wi-Fi SSH session, so do not rely on it to complete the change.
 
-For a direct USB computer connection, the matching new image defaults to a USB3 CDC NCM NIC at factory board address `192.168.7.2/24`; set the computer to obtain an address automatically. The computer must support CDC NCM; Windows compatibility is not certified. RNDIS/ECM remain manually selectable, without automatic fallback. Older firmware may still default to RNDIS or lack NCM; check `switch_usb_gadget --help` first. Installer updates preserve an existing boot choice. USB addressing is independent of wired Ethernet. It is not a default USB camera or storage drive. To change the address, see [Change the Device IP Address](#change-the-device-ip-address) below; for Host/Device and function switching, see [USB Interface Functions and Switching Limits](../usage/usb-gadget-switch.md). Do not switch over the only USB management path.
+For a direct USB computer connection, the system image defaults to a USB3 CDC NCM NIC at factory board address `192.168.7.2/24`; set the computer to obtain an address automatically. The computer must support CDC NCM; Windows compatibility is not certified. RNDIS/ECM remain manually selectable, without automatic fallback. A manually saved boot choice survives normal reboots and tool updates. USB addressing is independent of wired Ethernet. It is not a default USB camera or storage drive. To change the address, see [Change the Device IP Address](#change-the-device-ip-address) below; for Host/Device and function switching, see [USB Interface Functions and Switching Limits](../usage/usb-gadget-switch.md). Do not switch over the only USB management path.
 
 V2 retains factory wired Ethernet address `192.168.1.12/24` and the `root` account/password. Wired Ethernet configuration continues to use `/etc/network/interfaces`. These are public factory defaults, not experiment-device addresses or credentials.
 
@@ -96,7 +96,7 @@ Identify the interface first: USB networking and wired Ethernet have independent
 
 #### USB Networking (NCM / RNDIS / ECM)
 
-The matching new image provides the `ip` subcommand; on older firmware, check `switch_usb_gadget --help` for support first. SSH into the board using a currently reachable address, then open interactive configuration:
+Use `switch_usb_gadget ip` to configure USB NIC addressing. SSH into the board using a currently reachable address, then open interactive configuration:
 
 ```bash
 switch_usb_gadget ip
@@ -169,12 +169,12 @@ passwd
 If the user has changed the IP and needs to enter the system through the debug port to check the address, only DEBUG_UART can be used: `1.8V` logic, debug terminal baud rate `921600`, board TX to adapter RX, board RX to adapter TX, with common ground. Do not use a `3.3V` or `5V` USB-UART on DEBUG_UART.
 
 ```{note}
-The supplied release system provides the startup workflow above without reflashing first. If reflashing is needed, download [4P_V2.0.0_image.tar.gz](https://www.hessian-matrix.com/wp-content/uploads/2026/automaticupdates/4P_V2.0.0_image.tar.gz); confirm the release archive's SHA-256 and supported hardware with Product Support before flashing. Current firmware supports holding SW1 during power-on or reset, then flashing with XBurn over USB3 Fastboot, without a debug UART connection. See [System Flashing](../ops/system-flashing.md) for the procedure and image/hardware compatibility requirements. Back up data before flashing: official flashing overwrites on-board eMMC and user data and is not a prerequisite for normal power-on use.
+The supplied release system provides the startup workflow above without reflashing first. If reflashing is needed, download [4P_V2.0.0_image.tar.gz](https://www.hessian-matrix.com/wp-content/uploads/2026/automaticupdates/4P_V2.0.0_image.tar.gz); confirm the release archive's SHA-256 and supported hardware with Product Support before flashing. Current firmware supports holding SW1 during power-on or reset, then flashing with XBurn over USB3 Fastboot, without a debug UART connection. See [System Flashing](../ops/system-flashing.md) for the procedure and image/hardware compatibility requirements. Flashing is not a prerequisite for normal power-on use. Normal flashing of the matching image retains `/userdata`, but overwrites configuration and recordings in the system partition. See [Configuration Backup, Migration, and Reset](../ops/backup-and-restore.md) for retention conditions and backup steps.
 ```
 
 ### Debug-Console Passwordless Login
 
-System images with this feature integrated provide `uart-autologin`. Run as `root`:
+Use the system's `uart-autologin` command to manage passwordless debug-console login. Run as `root`:
 
 ```bash
 uart-autologin status    # Show the current state
@@ -182,7 +182,7 @@ uart-autologin disable   # Require username and password at the next console log
 uart-autologin enable    # Enter root without a password at the next console login
 ```
 
-The matching new implementation defaults to passwordless login. Anyone with DEBUG_UART access can obtain root while enabled; use only in trusted physical environments. The choice is stored in system-partition `/etc/4p/uart-autologin/state`: normal reboot retains it, while reflashing system restores image defaults without importing old userdata policy. Existing sessions, SSH, and UART1/UART7 are unaffected. Older firmware may still use userdata. If the command is missing, contact product support; copying Demo scripts alone does not enable the feature.
+The system defaults to passwordless login. Anyone with DEBUG_UART access can obtain root while enabled; use only in trusted physical environments. The choice is stored in system-partition `/etc/4p/uart-autologin/state`: normal reboot retains it, while reflashing system restores image defaults without importing old userdata policy. Existing sessions, SSH, and UART1/UART7 are unaffected.
 
 ## 4. Minimal System Check
 

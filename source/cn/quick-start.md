@@ -1,8 +1,8 @@
 # 快速开始
 
-本页只负责“最快运行成功”。如果 `/root/demo` 或 `/root/ros2_demo/install` 尚未部署，先按 [部署、升级与回滚](development/deployment-and-upgrade.md) 完成安全部署；单路诊断、UART、详细参数和排错分别见 [non-ROS Demo 使用](usage/non-ros-demo.md)、[ROS2 Demo 使用](usage/ros2-demo.md)、[硬件连接与安全](getting-started/hardware-and-safety.md) 和 [故障排查](troubleshooting.md)。
+系统已预装 non-ROS 运行包 `/root/demo` 和 ROS2 运行包 `/root/ros2_demo/install`，本页介绍最短使用流程。单路诊断、UART、详细参数和排错分别见 [non-ROS Demo 使用](usage/non-ros-demo.md)、[ROS2 Demo 使用](usage/ros2-demo.md)、[硬件连接与安全](getting-started/hardware-and-safety.md) 和 [故障排查](troubleshooting.md)；自行更新应用时，参考[部署、升级与回滚](development/deployment-and-upgrade.md)。
 
-使用随板预烧录的发布版系统时，开机已自动启动 `sensor_demo`。只需在同一可信局域网浏览器打开 `http://192.168.1.12/`（按实际板卡地址修改），即可查看四路相机、IMU 和控制录包，无需执行下文的手动启动命令；图示与步骤见{ref}`首次上电：网页使用 <first-boot-web>`。
+系统开机自动启动 `sensor_demo`。只需在同一可信局域网浏览器打开 `http://192.168.1.12/`（按实际板卡地址修改），即可查看四路相机、IMU 和控制录包，无需执行下文的手动启动命令；图示与步骤见{ref}`首次上电：网页使用 <first-boot-web>`。
 
 ## 1. 选择路径
 

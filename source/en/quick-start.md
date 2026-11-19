@@ -1,8 +1,8 @@
 # Quick Start
 
-This page only covers "get it running as fast as possible". If `/root/demo` or `/root/ros2_demo/install` is not yet deployed, complete the safe deployment per [Deployment, Upgrade, and Rollback](development/deployment-and-upgrade.md) first; for single-sensor diagnostics, UART, detailed parameters, and error isolation see [non-ROS Demo Usage](usage/non-ros-demo.md), [ROS2 Demo Usage](usage/ros2-demo.md), [Hardware Connection and Safety](getting-started/hardware-and-safety.md), and [Troubleshooting](troubleshooting.md) respectively.
+The system includes the non-ROS runtime at `/root/demo` and the ROS2 runtime at `/root/ros2_demo/install`. This page gives the shortest usage workflow. For single-sensor diagnostics, UART, detailed parameters, and error isolation, see [non-ROS Demo Usage](usage/non-ros-demo.md), [ROS2 Demo Usage](usage/ros2-demo.md), [Hardware Connection and Safety](getting-started/hardware-and-safety.md), and [Troubleshooting](troubleshooting.md). For custom application updates, see [Deployment, Upgrade, and Rollback](development/deployment-and-upgrade.md).
 
-With the release system pre-flashed on the supplied board, `sensor_demo` starts automatically at boot. Open `http://192.168.1.12/` (adjust to the actual board address) in a browser on the same trusted LAN to view four cameras/IMU and control recording, without the manual launch commands below. See {ref}`First Power-On: Browser Use <first-boot-web>` for the illustration and steps.
+The system starts `sensor_demo` automatically at boot. Open `http://192.168.1.12/` (adjust to the actual board address) in a browser on the same trusted LAN to view four cameras/IMU and control recording, without the manual launch commands below. See {ref}`First Power-On: Browser Use <first-boot-web>` for the illustration and steps.
 
 ## 1. Choose a Path
 

@@ -10,6 +10,8 @@ This chapter uniformly explains the current public time-related configuration me
 | PPS | Bring edges through the independent IO on the UART7 5-pin connector into Linux PPS, enabled by default | [PPS Sync](pps-sync.md) | Does not automatically discipline the system clock |
 | PTP | Use the X5 as a LinuxPTP master, serving time from the X5 system clock via PHC to external PTP slaves | [PTP Sync](ptp-sync.md) | The current page uses X5 master + Livox Mid-360 slave as the example |
 
+The system automatically synchronizes with public NTP servers and displays time in `Asia/Shanghai` (UTC+08:00) by default. See [NTP Sync](ntp-sync.md) for time-source configuration, timezone checks, and synchronization status.
+
 ## How to Choose
 
 - X5 can reach a public or private LAN NTP server and needs its system time calibrated: use **NTP**. A private server without a trusted upstream only aligns device clocks, not certified UTC; NTP cannot operate without networking.

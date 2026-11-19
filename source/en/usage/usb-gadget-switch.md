@@ -1,6 +1,6 @@
 # USB Interface Functions and Switching Limits
 
-The system includes `switch_usb_gadget` to select the USB3 Type-C function. The matching new image defaults to a **CDC NCM NIC** at the factory. Older firmware may still default to RNDIS or lack NCM support; check `switch_usb_gadget --help` first. Only one function runs at a time: selecting a camera, ADB, or disk removes USB networking.
+The system includes `switch_usb_gadget` to select the USB3 Type-C function. The factory default is a **CDC NCM NIC**. Only one function runs at a time: selecting a camera, ADB, or disk removes USB networking.
 
 ## 1. Before Switching
 
@@ -19,7 +19,7 @@ Run only the command you need:
 
 | Goal | Board command | Notes |
 |---|---|---|
-| Direct USB networking | `switch_usb_gadget ncm` | Default on the matching new image; SSH, browser access, and file transfer. The computer must support CDC NCM |
+| Direct USB networking | `switch_usb_gadget ncm` | Default on the system image; SSH, browser access, and file transfer. The computer must support CDC NCM |
 | RNDIS networking | `switch_usb_gadget rndis` | Retained compatibility option; the computer must support RNDIS. There is no automatic fallback from NCM |
 | ECM networking | `switch_usb_gadget ecm` | Another USB NIC protocol; the computer must support CDC ECM |
 | USB camera | `switch_usb_gadget uvc` | Four images form one camera, with exclusive camera use |
@@ -80,7 +80,7 @@ The computer must support the selected protocol. NCM requires CDC NCM support; t
 (usb-network-address)=
 ### Change the USB NIC IPv4 Address
 
-The matching new image adds the `ip` subcommand to `switch_usb_gadget`. Older firmware may lack it; check `switch_usb_gadget --help` first. Run the following commands in a **root terminal on the board**. They configure only the USB NIC address shared by NCM/RNDIS/ECM, not wired Ethernet or Wi-Fi, and do not configure USB through `/etc/network/interfaces`.
+Use `switch_usb_gadget ip` to configure USB NIC addressing. Run the following commands in a **root terminal on the board**. They configure only the USB NIC address shared by NCM/RNDIS/ECM, not wired Ethernet or Wi-Fi, and do not configure USB through `/etc/network/interfaces`.
 
 ```bash
 switch_usb_gadget ip
@@ -145,7 +145,7 @@ switch_usb_gadget set-default ncm
 
 You can also save `rndis` or `ecm`; saving `host` requires `--host-power-confirmed`. This affects the next boot, not the current function. UVC, ADB, and MSD cannot be boot defaults.
 
-The setting is stored in `/etc/4p-usb-default.json` and read by `/etc/init.d/S99usb.sh`. Installer updates preserve an existing boot choice. The matching new image candidate explicitly sets its factory default to NCM; this neither overwrites existing devices' saved choices nor changes the contents of previously published image downloads. Normal use does not require running `boot` or rerunning startup scripts. `boot` actually reconfigures USB; it is not a query.
+The setting is stored in `/etc/4p-usb-default.json` and read by `/etc/init.d/S99usb.sh`. The factory default is NCM; a manually saved boot choice survives normal reboots and tool updates. Normal use does not require running `boot` or rerunning startup scripts. `boot` actually reconfigures USB; it is not a query.
 
 `switch_usb_gadget stop` stops the current function and tool-started backend. It does not change the default or guarantee a change from Host to Device.
 
@@ -179,13 +179,13 @@ The NCM default and integrated kernel module do not establish computer-side enum
 
 | Public file | Modification entry points and responsibilities |
 |---|---|
-| [`uvc_mosaic.cpp`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/uvc_mosaic.cpp) | [`Source::Start()`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/uvc_mosaic.cpp#L146-L164) configures acquisition; [`Compose()`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/uvc_mosaic.cpp#L266-L298) tiles the four images; [`Encoder`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/uvc_mosaic.cpp#L340-L423) uses hardware JPEG encoding; `FixedControl()` / `Gadget` handle UVC negotiation and output |
+| [`uvc_mosaic.cpp`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/uvc_mosaic.cpp) | `Source::Start()` configures acquisition; `Compose()` tiles the four images; `Encoder` uses hardware JPEG encoding; `FixedControl()` / `Gadget` handle UVC negotiation and output |
 | [`build_uvc.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/build_uvc.sh) | Standalone cross-build entry; does not rebuild producer libraries |
-| [`switch_usb_gadget`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/switch_usb_gadget) | Manages USB functions and backend start/stop; [`uvc()`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/switch_usb_gadget#L384-L415) creates UVC descriptors and launches the program |
+| [`switch_usb_gadget`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/switch_usb_gadget) | Manages USB functions and backend start/stop; `Manager.uvc()` creates UVC descriptors and launches the program |
 | [`install.py`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/install.py) | `install(root, package)` installs staged artifacts into an offline rootfs and generates the USB manifest |
 | [`S98rootfs.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/S98rootfs.sh) / [`S99usb.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/S99usb.sh) | Prepare the root filesystem / start USB using the saved default |
 
-Online source links point to `V2_main` and become accessible only after that branch and the corresponding Demo source revision are pushed; see the Demo README for local file links. These files are not root CMake targets. Rebuilding `sensor_demo`, the browser frontend, or other mosaic examples does not update UVC.
+Online source links point to `V2_main`; see the Demo README for local file links. These files are not root CMake targets. Rebuilding `sensor_demo`, the browser frontend, or other mosaic examples does not update UVC.
 
 ### Standalone Build
 
@@ -227,4 +227,4 @@ Replace the example rootfs path with an unpacked **offline SDK rootfs**. `--pack
 
 Back up old programs, scripts, libraries, and manifests. Stage replacements on the destination filesystem, check architecture, dependencies, and SHA-256, then use atomic renames rather than overwriting executables or SOs in use. Preserve complete libraries and SONAME links. Synchronize `/usr/share/4p-usb/manifest.json` and affected application-package manifests/provenance with the actual artifacts and profile, rather than manually changing hashes alone. The manager launches the fixed `/usr/bin/x5-uvc-mosaic` path; moving it also requires changing that launch path.
 
-Restart UVC, let the computer re-enumerate, then check output format, all four images, and return to the original application. Restore backups on failure. Kernel-driver or device-tree support changes require separate updates to those system components. This section does not establish remote publication, board deployment, video reception, or mode-switching acceptance.
+Restart UVC, let the computer re-enumerate, then check output format, all four images, and return to the original application. Restore backups on failure. Kernel-driver or device-tree support changes require separate updates to those system components.

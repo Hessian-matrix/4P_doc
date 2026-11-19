@@ -76,14 +76,14 @@ MP4 sidecar 的顶层键为 `camera_id/raw_frame_id/frame_id/group_id/group_time
 
 non-ROS `sensor_demo` 的 `camera.auto_exposure` 为布尔值、默认 `true`；`camera.exposure_time_us` 为整数微秒值、默认 `2000`，合法输入为 `1..4294967295`。零、负数、小数、溢出、尾随文本或非法布尔值在启动前拒绝。自动模式忽略时长，不改写 SDK tuning 的自动曝光策略；手动模式为每路启用相机选择 ISP `HBN_ISP_MODE_MANUAL`，以 `exposure_time_us / 1000000` 设置 SDK 秒数，并将模拟、sensor digital 和 ISP 增益均固定为 `1x`，用于可重复标定。实际可用范围受 SDK/profile 限制，SDK 拒绝即启动失败，不静默回退自动曝光。
 
-库每次 `sc132_start_frame_set()` 启动读取一次 `SC132_AUTO_EXPOSURE=1|0` 和十进制 `SC132_EXPOSURE_TIME_US`，未设置时默认为 `1` / `2000`。`sensor_demo` 始终将 YAML 显式值或默认值写入环境，覆盖继承环境；省略 YAML 键也不会保留环境控制。配置仅在启动时生效，改变后须停止并重启；需重建应用与支持此配置的库。YAML 示例见 {ref}`non-ROS 配置 <non-ros-yaml>`。
+库每次 `sc132_start_frame_set()` 启动读取一次 `SC132_AUTO_EXPOSURE=1|0` 和十进制 `SC132_EXPOSURE_TIME_US`，未设置时默认为 `1` / `2000`。`sensor_demo` 始终将 YAML 显式值或默认值写入环境，覆盖继承环境；省略 YAML 键也不会保留环境控制。配置仅在启动时生效，改变后须停止并重启应用。YAML 示例见 {ref}`non-ROS 配置 <non-ros-yaml>`。
 
-手动参数在相机 flow 启动成功后、worker 就绪前设置；每路先丢弃 `3` 帧过渡帧，即使普通 warmup 关闭也如此。这不证明后续每帧参数的实际生效身份，逐帧 `exposure` 仍遵守上文估计值合同。bag `/robobaton/session_config` 的 `auto_exposure` / `exposure_time_us` 记录请求值，不是实测曝光。该功能与 `camera.test_exposure_midpoint` 独立，不修改时间戳公式、C ABI 或 SONAME，不宣称真实曝光中点；尚未实板部署或验证。
+手动参数在相机 flow 启动成功后、worker 就绪前设置；每路先丢弃 `3` 帧过渡帧，即使普通 warmup 关闭也如此。这不证明后续每帧参数的实际生效身份，逐帧 `exposure` 仍遵守上文估计值合同。bag `/robobaton/session_config` 的 `auto_exposure` / `exposure_time_us` 记录请求值，不是实测曝光。该功能与 `camera.test_exposure_midpoint` 独立，不修改时间戳公式、C ABI 或 SONAME，不宣称真实曝光中点。
 
 (test-exposure-midpoint)=
 ### 曝光中点时间戳测试开关
 
-仅当前源码重建的 `libsc132.so` 支持 `SC132_TEST_EXPOSURE_MIDPOINT`，已有交付二进制不自动更新。默认关闭；启动前设为 `1` 开启，设为 `0` 或取消变量恢复原逻辑，无 C ABI、SONAME 或软件版本变更。
+`libsc132.so` 提供 `SC132_TEST_EXPOSURE_MIDPOINT` 曝光中点测试开关。默认关闭；启动前设为 `1` 开启，设为 `0` 或取消变量恢复原逻辑，无 C ABI、SONAME 或软件版本变更。
 
 ```bash
 SC132_TEST_EXPOSURE_MIDPOINT=1 ./cam_demo
@@ -92,7 +92,7 @@ SC132_TEST_EXPOSURE_MIDPOINT=0 ./cam_demo
 
 每次 `sc132_start_frame_set()` 启动时读取一次，运行中不切换。未设置、空值、`0/false/FALSE/off/OFF/no/NO` 均关闭，其他非空值开启。改变环境后须停止并重新启动进程/采集；ROS2 需把该变量传入节点或 launch 进程。
 
-non-ROS 联合入口 `sensor_demo` 也可在 `config/sensor_config.yaml` 中设置 `camera.test_exposure_midpoint: true|false`，随包及自动生成的配置默认 `false`。显式 YAML 值覆盖环境变量；省略该键才保留环境变量控制。需重建 `sensor_demo` 与支持此开关的库，改配置后重启；`cam_demo` 不读取该 YAML，ROS2 仍使用环境变量。见 {ref}`non-ROS YAML 配置 <non-ros-yaml>`。
+non-ROS 联合入口 `sensor_demo` 也可在 `config/sensor_config.yaml` 中设置 `camera.test_exposure_midpoint: true|false`，随包及自动生成的配置默认 `false`。显式 YAML 值覆盖环境变量；省略该键才保留环境变量控制。修改配置后重启应用生效；`cam_demo` 不读取该 YAML，ROS2 仍使用环境变量。见 {ref}`non-ROS YAML 配置 <non-ros-yaml>`。
 
 开启时逐路 `timestamp_ns = realtime 触发时间 + floor(exposure.duration_ns / 2)`，使用该帧冻结的最新 ISP 观测，忽略触发到积分起点的延迟，不用主机当前时间、到帧时间或 opaque 源时间。frame info 与 frame-set item 一致；组时间取调整后各路时间的最小值。non-ROS 保存/RTSP、ROS2 Image/CameraInfo 和 exposure 消息沿用这些值，消费端不得再加一次半曝光。曝光不可用、时长为零或加法溢出时停止采集，不静默退回触发时间。
 

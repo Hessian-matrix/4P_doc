@@ -10,6 +10,8 @@
 | PPS | 经 UART7 5pin 接口的独立 IO 接入 Linux PPS，系统默认启用 | [PPS 同步](pps-sync.md) | 不自动纪律系统时钟 |
 | PTP | 让 X5 作为 LinuxPTP master，由 X5 系统时间经 PHC 为外部 PTP slave 提供时间 | [PTP 同步](ptp-sync.md) | 当前页面以 X5 master + Livox Mid-360 slave 为示例 |
 
+系统默认通过公网 NTP 服务器自动校时，默认显示时区为 `Asia/Shanghai`（UTC+08:00）。时间源配置、时区检查和同步状态确认见 [NTP 同步](ntp-sync.md)。
+
 ## 如何选择
 
 - X5 能访问公网或自建局域网 NTP server，目标是校准系统时间：使用 **NTP**。自建服务器无可信上游时只能统一设备时钟，不能认证 UTC；完全无网络时 NTP 不适用。

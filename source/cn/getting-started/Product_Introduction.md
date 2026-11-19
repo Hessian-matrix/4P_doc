@@ -1,5 +1,13 @@
 # 产品介绍
 
+```{figure} ../../image/main.jpg
+:alt: RoboBaton 4P 四目相机、同轴线和 X5 主板产品主图
+:width: 100%
+:align: center
+
+RoboBaton 4P V2 四目相机与 X5 主板。
+```
+
 RoboBaton 4P V2 是面向 X5 平台的四目相机产品，提供 non-ROS RTSP/IMU/UART 示例，以及 ROS2 图像和 IMU topic 的使用路径。
 产品发布边界、版本和兼容性信息见 [产品版本与兼容性](product-and-compatibility.md)，本页只保留产品入门所需的组成、参数和安装顺序。
 

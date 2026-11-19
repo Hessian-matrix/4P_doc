@@ -1,5 +1,13 @@
 # Product Introduction
 
+```{figure} ../_static/main_en.jpg
+:alt: RoboBaton 4P four-camera system, coaxial cables, and X5 main board, with English labels
+:width: 100%
+:align: center
+
+RoboBaton 4P V2 four-camera system and X5 main board.
+```
+
 RoboBaton 4P V2 is a four-camera product for the X5 platform. It provides non-ROS RTSP/IMU/UART examples, plus ROS2 image and IMU topic usage paths.
 For release boundaries, versions, and compatibility, see [Product Version and Compatibility](product-and-compatibility.md). This page only covers the composition, parameters, and installation order needed to get started.
 

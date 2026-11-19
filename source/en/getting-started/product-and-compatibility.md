@@ -41,7 +41,7 @@ Cameras support only full four-camera operation or single-sensor diagnostics, no
 
 The ROS2 path does not provide RTSP; use the non-ROS path when RTSP is needed. TF, extrinsics, camera intrinsics, and distortion calibration are not currently provided; CameraInfo only has width/height, and IMU orientation is unavailable.
 
-Camera ABI 3.0 retains frozen per-frame ISP `exposure` observations and frame-info prefix-size reads; estimates do not certify applied-frame exposure. The startup selector chooses official (default) or observer timestamps, still estimating trigger time by default; see [Data Contracts](../development/data-contracts.md). Identical software versions do not prove identical packages: check [Changelog](../changelog.md), manifests, headers, and loaded libraries.
+Camera ABI 3.0 retains frozen per-frame ISP `exposure` observations and frame-info prefix-size reads; estimates do not certify applied-frame exposure. The startup selector chooses official (default) or observer timestamps, still estimating trigger time by default; see [Data Contracts](../development/data-contracts.md). Identical software versions do not prove identical packages: check [release information](../release-and-support.md), manifests, headers, and loaded libraries.
 
 ## Factory system image and target-board compatibility
 
@@ -60,4 +60,4 @@ The V2 system image has been built and devices have booted after flashing. The c
 
 Deploy and verify as a whole package: non-ROS uses `manifest.sha256`, and the ROS2 install uses the archive checksum plus the runtime `abi_manifest.sha256`. Do not replace only a single executable or a single `.so`; programs, headers, and runtime libraries must come from the same verified software package. The documentation revision cannot establish software or ABI compatibility.
 
-The official image URL above is unchanged. Publishing the ABI6 application package and documentation does not establish that the download includes IIO V4. See {ref}`Initial Runtime Package and Verified Scope <public-runtime-acceptance>` for accepted composition and prerequisites.
+System images and factory devices include the current ABI6 application runtime, matching IIO V4 kernel module, and system tools, with UTC+08:00 as the default timezone. See {ref}`Initial Runtime Package and Verified Scope <public-runtime-acceptance>` for the verification scope.

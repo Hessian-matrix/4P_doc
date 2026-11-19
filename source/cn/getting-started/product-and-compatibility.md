@@ -41,7 +41,7 @@
 
 ROS2 路径不提供 RTSP；需要 RTSP 时使用 non-ROS 路径。当前不提供TF、外参、相机内参或畸变标定；CameraInfo 只有宽高，IMU orientation 不可用。
 
-当前相机 ABI 3.0 提供逐帧冻结的 ISP `exposure` 观测及 frame-info 前缀尺寸读取；估计不证明该帧实际生效曝光。时间戳由启动 selector 选择 official（默认）或 observer，默认仍为触发时间估计；详见[数据合同](../development/data-contracts.md)。软件版本相同不证明包组成相同，须核对 [changelog](../changelog.md)、manifest、头文件与实际库。
+当前相机 ABI 3.0 提供逐帧冻结的 ISP `exposure` 观测及 frame-info 前缀尺寸读取；估计不证明该帧实际生效曝光。时间戳由启动 selector 选择 official（默认）或 observer，默认仍为触发时间估计；详见[数据合同](../development/data-contracts.md)。软件版本相同不证明包组成相同，须核对[发布说明](../release-and-support.md)、manifest、头文件与实际库。
 
 ## 出厂系统镜像与目标板兼容性
 
@@ -60,4 +60,4 @@ V2 系统镜像已完成制作并已有烧录启动的设备；当前匹配镜�
 
 部署时按整包更新和校验：non-ROS使用`manifest.sha256`，ROS2 install使用archive checksum和runtime `abi_manifest.sha256`。不要只替换单个可执行文件或单个`.so`；运行包中的程序、头文件和运行库应来自同一经验证的软件包，不能根据文档修订号判断软件或 ABI 是否匹配。
 
-上方官网镜像 URL 保持原样；本次公开 ABI6 应用包与文档更新不表示该下载已含 IIO V4。当前已验收组成与兼容前提见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`。
+系统镜像与出厂设备均包含当前 ABI6 应用运行包、匹配的 IIO V4 内核模块和系统工具，默认使用东八区。验证范围见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`。

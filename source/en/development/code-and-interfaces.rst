@@ -1,17 +1,16 @@
 Advanced Development
 =====================
 
-This section collects deployment/upgrade, source-code building, data contracts,
-the public API, and authorized on-site maintenance. Ordinary users completing
-first power-on, quick start, non-ROS/ROS2 usage, and troubleshooting usually do
-not need to read this section; enter it only for secondary development,
-whole-package upgrades, interface semantics, time-source configuration, or
-on-site repair. The PTP page is an external Mid-360 example.
+This section follows the development workflow from source-code building to deployment
+and upgrades, and provides data contracts and the public API for development and
+interface integration. For configuration backup, troubleshooting, and system flashing,
+see :doc:`../ops/fix-and-upgrade`.
+The PTP page is an external Mid-360 example.
 
 .. toctree::
    :maxdepth: 1
 
-   deployment-and-upgrade
    open-source-build
+   deployment-and-upgrade
    data-contracts
    api-reference

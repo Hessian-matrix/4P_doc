@@ -40,6 +40,8 @@
 | 运行目录 / eMMC | `/root/demo/save_data` | 固定绝对路径，不随可执行文件位置变化；不是电脑下载目录 |
 | TF 卡 | `/mnt/sdcard/recordings` | 必须先按 [TF 卡使用](../getting-started/tf-card.md)确认实际挂载；缺卡或未挂载会失败，不会退回 eMMC |
 
+**重刷前先取回录制文件**：`/root/demo/save_data` 和 CLI/YAML 默认 `/root/demo/save_mp4/` 位于系统分区；保留 `/userdata` 不会保留这两个目录。备份与恢复范围见[配置备份、迁移与恢复默认设置](../ops/backup-and-restore.md)。
+
 选择“运行目录 / eMMC”时，设备分配 bag 文件 `/root/demo/save_data/session-<id>.bag` 或 MP4 会话目录 `/root/demo/save_data/session-<id>`，其中 `<id>` 由设备生成，以详情中的实际输出路径为准。已有数据仍在原目录，不会自动移动或删除。固定目录沿用既有符号链接安全检查，不能用符号链接绕过路径约束。
 
 开始时设备会检查目标存储至少有 `64 MiB` 可用空间，但这不保证整个会话空间充足。详情中的“可用空间”关联已分配的会话路径，首次录制前可能仍为初始 `0 B`，切换存储选项也不会立即查询目标盘；具体见{ref}`录制详情逐项说明 <web-recording-details>`。网页不接受自定义路径，YAML `save_data.save_path` 不改写网页固定路径；CLI/YAML 保存路径语义及默认 `/root/demo/save_mp4/` 不变，自定义路径用下文进阶的 CLI/YAML 启动方式。

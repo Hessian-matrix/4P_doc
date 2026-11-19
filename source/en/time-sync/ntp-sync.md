@@ -1,8 +1,8 @@
 # NTP Sync
 
-NTP calibrates the X5 `CLOCK_REALTIME`. Choose persistent boot-time discipline or the manual recovery script; these are separate entry points. Without an RTC battery, UTC does not survive power loss. Saving configuration does not save the current time.
+The system enables automatic NTP synchronization by default. With Internet access, it obtains time from preconfigured public NTP servers and continuously disciplines the X5 system clock (`CLOCK_REALTIME`). All current system images display time in **`Asia/Shanghai` (UTC+08:00)** by default, with no separate timezone setup or manual calibration required at each boot.
 
-NTP does not require Internet access, but the board must reach a time server over a network. Public sources, private LAN sources, and completely disconnected operation have different limits below. PPS supplies edges, not a date or automatic system-clock discipline. The PTP master still serves system time outward through PHC; see [Time Synchronization](system-time-sync.md).
+Without Internet access, configure a reachable LAN NTP server instead. The table below lists requirements for public sources, private LAN sources, and disconnected operation. PPS supplies edges, not a date or automatic system-clock discipline. The PTP master still serves system time outward through PHC; see [Time Synchronization](system-time-sync.md).
 
 ## Choose a Time Source
 
@@ -15,9 +15,9 @@ NTP does not require Internet access, but the board must reach a time server ove
 
 ## Automatic Boot-Time Synchronization
 
-This section applies to systems that provide boot-time NTP. For normal use, connect a network that can reach the time servers. There is no per-board configuration-script installation or manual calibration command to run at each boot.
+The system image includes and enables the boot-time NTP service. For normal use, connect to a network with Internet access to obtain time automatically, without installing configuration scripts or running a manual calibration command at each boot.
 
-- `ntpd` starts at boot and continuously disciplines system time using the servers in `/etc/ntp.conf`. Defaults are `0.pool.ntp.org` through `3.pool.ntp.org`, not discovery of arbitrary LAN servers.
+- `ntpd` starts at boot and continuously disciplines system time using the servers in `/etc/ntp.conf`. The default public sources are `0.pool.ntp.org` through `3.pool.ntp.org`; these can be replaced with specified LAN servers as described below.
 - Hostname sources need working DNS. All sources need a network route and reachable UDP `123`; numeric IP addresses need no DNS. A same-subnet private source needs no Internet access.
 - The system remains usable when booting without networking. After connectivity returns, synchronization follows the daemon's polling/resolution retry schedule, not an immediate-sync guarantee.
 - Without an RTC battery, UTC does not survive power loss. Recheck synchronization after every boot; without an available time source, the displayed date is not evidence of accurate UTC.
@@ -30,11 +30,26 @@ pidof ntpd
 command -v ntpq
 ```
 
-A running process is not proof of synchronization. If the system lacks these tools or the boot service, contact technical support to confirm feature availability. Copying the Demo is not an NTP-enablement step.
+Both `ntpd` and `ntpq` are preinstalled. A running process is not proof of synchronization; follow [Check Synchronization Status](#check-synchronization-status) to confirm peer selection and synchronization state.
 
 The current flashed image starts `ntpd` at boot and provides `ntpq`. Without a usable time source, a board may still show year `2000`, no association in `ntpq -pn`, and `leap_alarm` / `sync_unspec` / `stratum=16` in `ntpq -c rv`. This means unsynchronized time, not failed sensor acquisition. Check networking, DNS, and the chosen source, or configure a trusted LAN source below. Synchronize before recording, not by manually setting time during acquisition.
 
 During matched-composition power-loss recovery, the initial year was 2000; time was subsequently acquired within the same application process, with `leap_none / clock_sync` confirmed around 336 seconds after boot. Network observation did not cover the first step itself. This does not guarantee UTC accuracy, sustained lock, or a fixed convergence time; check before each recording. See {ref}`Current Acceptance Scope <public-runtime-acceptance>`.
+
+## Check the Default Timezone
+
+The default system timezone is **`Asia/Shanghai` (UTC+08:00)**. Check the current timezone and displayed time on the board:
+
+```bash
+cat /etc/timezone
+readlink /etc/localtime
+date '+%F %T %Z %z'
+date -u '+%F %T %Z %z'
+```
+
+The timezone should be `Asia/Shanghai`, with `/etc/localtime` pointing to `../usr/share/zoneinfo/Asia/Shanghai`. The two `date` commands display `CST +0800` and `UTC +0000`, representing the same instant; a date difference across midnight is normal. Here `CST` means China Standard Time; confirm it together with `+0800`. Correct display does not establish NTP synchronization; still check `ntpq`.
+
+Logs and reports labeled `UTC`/`Z` still display UTC; browsers may use the client's timezone. Do not manually add eight hours to the system clock. Display timezone does not change bag/ROS2 timestamp or FSYNC semantics.
 
 ## Change NTP Servers
 
