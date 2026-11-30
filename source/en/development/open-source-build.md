@@ -41,13 +41,13 @@ Each library family has one regular `libNAME.so.M.m.p` file and two exact same-d
 
 Non-ROS `runtime-provenance.json` uses v3 to verify package files and symlinks. Regenerate packages with older provenance using the current script; software versions and SONAME/ABI do not change as a result. SHA-256 manifests alone do not replace symlink checks: also run the package verifier below.
 
-The current matched set is ICM42670 `libicm42670.so.6.0.0`, SONAME `libicm42670.so.6`, nine exports under `ICM42670_X5_6.0`; SC132 `libsc132.so.3.0.0`, SONAME `libsc132.so.3`, `LIBSC132_3.0`; PRRTSP `libprrtsp.so.2.0.1`, SONAME `libprrtsp.so.2`, `LIBPRRTSP_2.0`. Synchronize public headers and libraries, remove old ICM42670 `.2/.3/.4/.5` and SC132 `.2` libraries, and rebuild every consumer without cross-major links. The same runtime package supports all four camera `official|observer` and IMU `host|tmst` startup combinations without separate builds, defaulting to `official + host`; see [non-ROS Usage](../usage/non-ros-demo.md) and [ROS2 Usage](../usage/ros2-demo.md). The device must run the official system release matched to the application. Application builds and package verification do not update the system; see [System Flashing](../ops/system-flashing.md) for required upgrades. Software `2.0.0`, hardware V2.2, documentation revision, and SO ABI are independent. See {ref}`Initial Runtime Package and Verified Scope <public-runtime-acceptance>` for supported scope and limits; compilation does not guarantee sustained operation under arbitrary loads or durations.
+The matched set is ICM42670 `libicm42670.so.6.0.0` (SONAME `.so.6`, `ICM42670_X5_6.0`), SC132 `libsc132.so.3.0.0` (`.so.3`, `LIBSC132_3.0`), and PRRTSP `libprrtsp.so.2.0.1` (`.so.2`, `LIBPRRTSP_2.0`). Synchronize headers and libraries, rebuild consumers, and remove old majors rather than linking across them. The release uses only camera `official` and IMU `host`; see [Data Contracts](data-contracts.md). The device must run the official system release matched to the application. Building, packaging, or verifying public demos does not update the system; follow [System Flashing](../ops/system-flashing.md) for system updates. Software `2.0.0`, hardware V2.2, documentation, and SO ABI have independent versions.
 
-The current matching Buildroot image supplies `/usr/bin/python3`, C++/SDK runtime libraries, and `/opt/ros/humble`. Application packages supply their programs, configuration, matched runtime libraries, and tools. The ROS2 install also carries selected transitive dependencies and NumPy's BLAS/LAPACK/Fortran libraries, but does not replace the system interpreter or system dependencies. See [Current Image Contents](../ops/system-flashing.md) for image contents and dependency scope.
+The current matching Buildroot image supplies `/usr/bin/python3`, C++/SDK runtime libraries, and `/opt/ros/humble`. Application packages supply their programs, configuration, matched runtime libraries, and tools. The ROS2 install also carries selected transitive dependencies and NumPy's BLAS/LAPACK/Fortran libraries; it does not replace the system interpreter or a system update. See [Current Image Contents](../ops/system-flashing.md) for the division of system and application dependencies.
 
 ## 2. Prepare the Cross-Compilation Environment
 
-The verified host is **Ubuntu 22.04 x86_64**; the target is **X5 AArch64**. The bundle always selects its Arm GNU 11.3.Rel1 compiler. A system AArch64 cross compiler is not required.
+The host environment is **Ubuntu 22.04 x86_64**; the target is **X5 AArch64**. The bundle always selects its Arm GNU 11.3.Rel1 compiler. A system AArch64 cross compiler is not required.
 
 ```bash
 sudo apt-get update
@@ -66,7 +66,7 @@ Host ROS supplies Python/ament/colcon build tools; the cross bundle supplies AAr
 
 ### Obtain and Verify the X5 Cross-Compilation Package
 
-Download [x5_4cam_cross_toolchain_20261009.tar.gz](https://www.hessian-matrix.com/wp-content/uploads/2026/automaticupdates/x5_4cam_cross_toolchain_20261009.tar.gz): `2,058,709,673 bytes` (about `1.92 GiB`), SHA-256 `f708547c8936dddc0ce32e0d4a6dfbb605ff7bfc9d711b036ffd0ed982e6b035`. This version adds target ROS Humble (including image_transport/pluginlib), cross-environment scripts, sysroot linker entries, and relocatable CMake exports. Its supported build scope is the two consumer repositories on this page.
+Download [x5_4cam_cross_toolchain_20261009.tar.gz](https://www.hessian-matrix.com/wp-content/uploads/2026/automaticupdates/x5_4cam_cross_toolchain_20261009.tar.gz): `2,058,709,673 bytes` (about `1.92 GiB`), SHA-256 `f708547c8936dddc0ce32e0d4a6dfbb605ff7bfc9d711b036ffd0ed982e6b035`. The bundle contains target ROS Humble (including image_transport/pluginlib), cross-environment scripts, sysroot linker entries, and relocatable CMake exports. Its supported build scope is the two consumer repositories on this page.
 
 Download, verify, and build using the following steps:
 
@@ -115,9 +115,9 @@ cmake -S . -B build_x5 \
 cmake --build build_x5 -j
 ```
 
-The `sensor_demo` target also builds the `sensor_web` Web service. The runtime contains complete notices and the crate lock under `licenses/sensor_web/`. Rebuild and repackage after changes to Web source, assets, or locks; replacing pages or version JSON alone does not update the service. Build it alone with `scripts/build_sensor_web.sh --cargo "$CARGO" --output build_x5/sensor_web`, or package everything with `scripts/package_runtime.sh --cargo "$CARGO"`. Preserve the complete runtime package and provenance, and run the verifier for consistency checks; these are not digital signatures or reproducible-build certification. See [non-ROS Usage](../usage/non-ros-demo.md) for HTTP, four-camera WebRTC, IMU SSE, and recording-control configuration and entry points.
+The `sensor_demo` target also builds the Web service, `sensor_web`. The runtime includes complete notices and the crate lock under `licenses/sensor_web/`. Rebuild and repackage after changes to Web source, assets, or lockfiles; replacing only pages or version JSON does not update the service. Build it alone with `scripts/build_sensor_web.sh --cargo "$CARGO" --output build_x5/sensor_web`, or package everything with `scripts/package_runtime.sh --cargo "$CARGO"`. Preserve the complete runtime package and provenance, and run the verifier for consistency checks; these are not digital signatures or reproducible-build certification. See [non-ROS Usage](../usage/non-ros-demo.md) for HTTP, four-camera WebRTC, IMU SSE, and recording-control configuration and endpoints.
 
-Do not strip `sensor_web` or remove ELF metadata required by package verification; doing so makes runtime-package verification fail. Rebuild the complete runtime package and stop/restart the application normally when updating.
+Do not strip `sensor_web` or remove the ELF metadata needed for package verification; doing so fails runtime-package verification. Rebuild the complete runtime package for updates, and stop and restart the application normally.
 
 Or build a single target:
 
@@ -187,11 +187,11 @@ Manually verify the generated runtime package:
 python3 scripts/verify_runtime_package.py demo --portable
 ```
 
+`--portable` verifies source commits/inputs, payload, symlinks, ELF, and ABI, without requiring the original compiler/toolchain files; this check is not reproducible-build certification. Omit it on the build host to check the original local toolchain. `--write-provenance --standalone-source` records public provenance without parent commit records; default composition-workspace packaging records the parent gitlink.
+
 A custom `--build-dir` must remain inside the source repository, for example `build_public_cross`. Repackage after source or runtime changes; provenance verification rejects files that differ from the packaging snapshot.
 
-See {ref}`Initial Runtime Package and Verified Scope <public-runtime-acceptance>` for the public ABI6 package's supported scope. `--portable` still checks source versions, input files, runtime files, symlinks, ELF, and ABI without requiring the original compiler or toolchain files; it is not reproducible-build certification. Omit it on the build host to check the original local toolchain. Use `--write-provenance --standalone-source` when generating provenance from standalone public source.
-
-When deploying to the X5, do not delete `/root/demo` directly, and do not copy the outer `demo/` directory as `/root/demo/demo/`. Use the safe entry in [Deployment, Upgrade, and Rollback](deployment-and-upgrade.md): unique temporary directory, full `manifest.sha256` verification, old-application-exit check, old-directory backup, atomic switch, help/smoke verification, and failure rollback.
+When deploying to the X5, do not delete `/root/demo` directly, and do not copy the outer `demo/` directory as `/root/demo/demo/`. Use the safe entry in [Deployment, Upgrade, and Rollback](deployment-and-upgrade.md): unique temporary directory, full `manifest.sha256` verification, old-application-exit check, old-directory backup, atomic switch, help command and operation checks, and failure rollback.
 
 ## 5. Build the ROS2 Demo
 
@@ -213,7 +213,7 @@ CMAKE_BUILD_PARALLEL_LEVEL=4 script/build_x5_ros2.sh \
 
 `X5_CROSS_ROOT` identifies the bundled `cross_compile/new`; target ROS is in its `target_ros/humble`. The script uses this cross environment by default; an explicit `--toolchain-file` takes precedence over environment setup. No business overlay or private developer directory is needed. Use a new `--build-root` when switching bundles to avoid stale caches.
 
-The script explicitly passes the X5 CMake toolchain file and keeps colcon artifacts inside this package:
+The script explicitly passes the X5 CMake toolchain file and pins colcon artifacts to this package:
 
 ```text
 1.ros2_build/
@@ -228,7 +228,7 @@ The install package is at `1.ros2_build/install`, uses the merged-install layout
 python3 script/verify_install.py 1.ros2_build/install
 ```
 
-This verifier checks the ROS2 install runtime files, executables, the NV12 compressed image_transport plugin, related dynamic libraries, RUNPATH, the runtime environment script, relocatable Bash setup, and `abi_manifest.sha256`. It does not replace on-device topic, NV12-layout, or IMU-frequency checks.
+This verifier checks the ROS2 install runtime files, executables, the NV12 compressed image_transport plugin, related dynamic libraries, RUNPATH, the runtime environment script, relocatable Bash setup, and `abi_manifest.sha256`. See [ROS2 Demo Usage](../usage/ros2-demo.md) and [Data Contracts](data-contracts.md) for on-device startup, topics, and message formats.
 
 Common overrides:
 

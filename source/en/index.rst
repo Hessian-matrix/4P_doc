@@ -1,7 +1,7 @@
 RoboBaton 4P V2 Product Documentation
 =====================================
 
-**V2.0.1 · Documentation revision**
+**V2.0.0 · Initial version**
 
 .. image:: _static/main_en.jpg
    :alt: RoboBaton 4P four-camera system and X5 main board, with English labels

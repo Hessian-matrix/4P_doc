@@ -1,6 +1,6 @@
 # 4P_doc
 
-**V2.0.0 · 首次发布 / Initial release**
+**V2.0.0 · 首版 / Initial version**
 
 ![RoboBaton 4P 四目相机与 X5 主板](source/image/main.jpg)
 
@@ -38,13 +38,13 @@
 
 ## 文档版本政策
 
-文档版本采用“主版本.次版本.修订号”，文档修订不改变软件版本。`4P_doc/VERSION` 是文档修订号的唯一来源；用户可见更新见[中文版本更新记录](source/cn/changelog.md)与 [English changelog](source/en/changelog.md)。软件版本与 SO 的 SONAME/ABI 独立识别。
+文档版本采用“主版本.次版本.修订号”，末位修订号用于同一版本系列内的小 bug 修复、构建脚本调整或文档内容修正，不自动改变各软件版本。`4P_doc/VERSION` 是文档修订号的唯一来源，中英文 `conf.py` 直接读取它。首版 `V2.0.0` 仅介绍主要功能，不列开发期修改或同步记录；后续修订同步两棵树的版本和用户可见更新，见[中文版本更新记录](source/cn/changelog.md)和 [English changelog](source/en/changelog.md)。文档修订不改变主仓、non-ROS、ROS2 的 `VERSION` 或 `package.xml`；软件版本与 SO 的 SONAME/ABI 独立识别。
 
-完整公开政策见 [中文发布说明](source/cn/release-and-support.md#文档版本政策) 和 [English release policy](source/en/release-and-support.md#documentation-version-policy)。主仓门禁命令为 `python3 -B tests/version_reporting_contract_test.py`；中英文仍须分别通过严格 HTML 构建和 linkcheck。
+完整公开政策见[中文发布说明](source/cn/release-and-support.md#文档版本政策)和 [English release policy](source/en/release-and-support.md#documentation-version-policy)。
 
-请成套使用配套系统镜像和运行包。版本、兼容条件及校验方法见[中文发布说明](source/cn/release-and-support.md)和 [English release notes](source/en/release-and-support.md)。系统默认时区为 `Asia/Shanghai`（UTC+08:00）；时区和同步状态检查见[中文 NTP 同步](source/cn/time-sync/ntp-sync.md)和 [English NTP Sync](source/en/time-sync/ntp-sync.md)。
+请成套使用配套系统镜像和运行包。版本、兼容条件及校验方法见[中文发布说明](source/cn/release-and-support.md)和 [English release notes](source/en/release-and-support.md)。系统默认时区为 `Asia/Shanghai`（UTC+08:00）；校时与配置见[中文 NTP 同步](source/cn/time-sync/ntp-sync.md)和 [English NTP Sync](source/en/time-sync/ntp-sync.md)。
 
-设备首次启动时默认初始化 `RoboBaton-4P` WPA2 热点；使用随设备提供的密码连接后，打开 `http://192.168.5.1/` 预览与录包。已有 AP/STA 和停用选择保留；Wi-Fi 与 USB DHCP 独立，`12` 小时租期可自动续租，不是连接时限。出厂与手动配置默认值、恢复方法和验收边界见[中文 Wi-Fi 配置](source/cn/getting-started/wifi-configuration.md)和[English Wi-Fi Configuration](source/en/getting-started/wifi-configuration.md)。
+设备首次启动时默认初始化 `RoboBaton-4P` WPA2 热点。使用随设备提供的密码连接后，打开 `http://192.168.5.1/` 预览或录制。网络设置和恢复方法见[中文 Wi-Fi 配置](source/cn/getting-started/wifi-configuration.md)和 [English Wi-Fi Configuration](source/en/getting-started/wifi-configuration.md)。
 
 ## 当前在线文档目录
 

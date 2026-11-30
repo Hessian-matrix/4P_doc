@@ -60,7 +60,7 @@ An unmounted device normally gives no output and a nonzero status from `findmnt 
 | exFAT | Convenient for exchanging large files with a computer; confirm support in the supplied system. Computer readability alone does not establish board support. |
 | FAT32 (`vfat`) | Maximum individual file size is `4GiB−1` bytes. Unsuitable for bags or individual MP4 files that may exceed it. Do not assume the recorder automatically splits files. |
 
-Confirm card capacity, speed class, and model compatibility against the actual board and supplied system. Filesystem support does not establish card detection or guarantee sustained-write performance. Before preparing a new card on a computer, back up its contents and confirm the selected device is the TF card, then use appropriate partitioning and formatting tools. Never reuse a system-disk device name blindly.
+Match card capacity, speed class, and model to the actual board, BSP, and acquisition load. Check device detection, mounting, and writability separately before use. Before preparing a new card on a computer, back up its contents and confirm the selected device is the TF card, then use appropriate partitioning and formatting tools. Never reuse a system-disk device name blindly.
 
 ## 4. Mount Manually
 
@@ -96,7 +96,7 @@ These are user-initiated mounting steps that change mount state. Continue only w
 
 Before writing, confirm that SOURCE is the selected TF filesystem device, the filesystem type is correct, and OPTIONS contains `rw`. This data-only mount uses `noexec`, not execution of programs stored on the card. Mounting hides existing files beneath the mountpoint, so use a dedicated empty directory.
 
-For viewing existing files only, replace `rw,nosuid,nodev,noexec` with `ro,noload,nosuid,nodev,noexec` for ext4 or `ro,nosuid,nodev,noexec` for exFAT/FAT32. For ext4, `ro` alone may still replay the journal and write to the card. `noload` skips journal recovery: an uncleanly unmounted card can expose inconsistent data and is not suitable for normal-use acceptance in that state. Back up important or damaged data before handling the unmounted filesystem.
+For viewing existing files only, replace `rw,nosuid,nodev,noexec` with `ro,noload,nosuid,nodev,noexec` for ext4 or `ro,nosuid,nodev,noexec` for exFAT/FAT32. For ext4, `ro` alone may still replay the journal and write to the card. `noload` skips journal recovery: an uncleanly unmounted card can expose inconsistent data. Do not begin normal writing directly in that state. Back up important or damaged data before handling the unmounted filesystem.
 
 Manual mounts do not automatically survive reboot. Check again after every boot or card replacement. Do not copy a generic `/etc/fstab` entry blindly: the supplied system's mount timing, missing-card handling, UUID uniqueness, and application startup prerequisites require separate confirmation.
 
@@ -154,11 +154,11 @@ Use `Ctrl+C` to finish foreground recording normally, then wait for finalization
 | Symptom | Checks |
 |---|---|
 | Card inserted but no SD block device | Check orientation and seating. Inspect the card with a reader or try a known-good card. After reinsertion, inspect `dmesg`, `/sys/class/mmc_host/`, and `device/type`. Formatting does not solve failure to enumerate. |
-| MMC host exists but no SD device | A controller alone does not establish TF detection. Record `dmesg`, `lsblk`, and device-type checks, then contact Product Support. Do not change hardware configuration or device bindings, force a rescan, or format. |
+| MMC host exists but no SD device | A host alone does not establish TF detection. Read `/sys/kernel/debug/mmcN/ios` if available, record `dmesg` and device-detection results, and contact product support. `0 Hz` or `power mode: off` alone does not identify the cause. Do not arbitrarily change hardware configuration, toggle GPIO, unbind drivers, rescan, or format. |
 | SD device exists but no `p1` | The card may lack a partition table or it was not parsed. Inspect with `lsblk`/`blkid` without writing, then back up before changes. |
 | `unknown filesystem type` / `wrong fs type` | Cross-check the partition, `blkid`, and filesystems supported by the supplied system; filesystem damage is another possibility. Do not repeatedly force mounting, repair a mounted filesystem, or immediately format. |
 | `Read-only file system` / I/O error | Inspect mount options, the `lsblk` RO column, and errors in `dmesg`. Stop saving and back up first; do not force a remount to hide media errors. |
 | Failure near 4GiB per file | Check for FAT32; after backup, consider ext4/exFAT supported by the supplied system. |
 | Directory survives reboot but the card is unmounted | Manual mounts are not persistent. Repeat sections 2–4. A directory or free space reported by `df` does not prove TF backing; verify the exact mountpoint and device number. |
 
-See [Linux mount(8)](https://man7.org/linux/man-pages/man8/mount.8.html) for mount options and ext4 read-only journal behavior. TF cards may be removed after unmounting and reinserted, but never during recording or writes. After every insertion, recheck the device, mount, and writability. Not every card model, capacity, automatic mount, or long recording is guaranteed; see {ref}`Capability and Verification Boundaries <capability-verification-boundary>` for limits.
+See [Linux mount(8)](https://man7.org/linux/man-pages/man8/mount.8.html) for mount options and ext4 read-only journal behavior.

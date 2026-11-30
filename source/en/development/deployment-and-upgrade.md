@@ -6,9 +6,7 @@ This page gives the safe deployment flow for the non-ROS runtime package and the
 Keep `cam-service` running. Before updating, only exit the old `sensor_demo`, `cam_demo`, or other camera applications; do not stop `cam-service`.
 ```
 
-Before deployment, ensure the device runs the official system release matched to the application. Updating applications alone does not update the system; follow [System Flashing](../ops/system-flashing.md) for required system upgrades. Match headers, runtime libraries, and rebuilt applications against the [API Reference](api-reference.md), [release information](../release-and-support.md), and manifests. Remove obsolete ABI artifacts without cross-major links, and do not replace libraries alone while retaining old applications.
-
-The same runtime package supports all four startup `camera_timestamp_path=official|observer` and `imu_timestamp_mode=host|tmst` combinations, defaulting to camera `official` + IMU `host`. Inspect the actual YAML and CLI selection at deployment; explicit `observer` configuration remains effective and need not be replaced with the default. Stop and restart the application to change it, without hot switching or failure fallback. Check `--version`, manifests, terminal health, and timing sidecars/topics. See [Data Contracts](data-contracts.md) for timing semantics and independent FSYNC, and {ref}`Initial Runtime Package and Verified Scope <public-runtime-acceptance>` for supported scope.
+Before deployment, ensure the device runs the official system release matched to the application. Updating applications alone does not update the system; follow [System Flashing](../ops/system-flashing.md) for required system upgrades. Match headers, runtime libraries, and rebuilt applications against the [API Reference](api-reference.md) and manifests. Remove obsolete ABI artifacts without cross-major links, and do not replace libraries alone while retaining old applications. Verify camera `official` and IMU `host` in the deployed configuration, and check `--version`, manifests, terminal health, and timing sidecars/topics. See [Data Contracts](data-contracts.md) for timing limitations and independent FSYNC diagnostics.
 
 Complete copies must preserve the relative library chain `libNAME.so -> libNAME.so.M -> libNAME.so.M.m.p`, with only the last entry a real file. Use the non-dereferencing `tar` commands below (or `cp -a`/`rsync -a`), not flattened copies. Run the current package/install verifier on the host to check exact link targets and ELF contracts. On-device `sha256sum -c` still checks resolved alias bytes and cannot alone prove link metadata. Regenerate non-ROS packages with older provenance as v3 using the current script.
 
@@ -37,9 +35,9 @@ ssh "root@${X5_IP}" "hostname && test -d /root && pgrep -a cam-service"
 
 If `cam-service` does not exist or is abnormal, handle it per the product-support flow first; do not treat stopping the service as a routine deployment step.
 
-## 2. non-ROS Upload, Verify, Switch, and Smoke
+## 2. non-ROS Upload, Verify, Switch, and Startup Checks
 
-The following is one complete safe entry: upload to a unique temporary directory, complete manifest verification, confirm the old application exited, back up the old directory and atomically switch, then run help/smoke.
+The following is one complete safe entry: upload to a unique temporary directory, complete manifest verification, confirm the old application exited, back up the old directory and atomically switch, then check that the programs can display help.
 
 ```bash
 X5_IP=192.168.1.12  # change to the actual board address
@@ -87,9 +85,9 @@ if ! ssh "root@${X5_IP}" "cd /root/demo && ./cam_demo --help >/tmp/cam_demo.help
 fi
 ```
 
-If manifest verification, the old-application-exit check, or help/smoke fails, the temporary directory must not be used as a formal package. The pre-switch backup directory is `${REMOTE_BACKUP}`; if later runtime verification fails, first exit the new demo, then restore that backup.
+If manifest verification, the old-application-exit check, or a help command fails, the temporary directory must not be used as a formal package. The pre-switch backup directory is `${REMOTE_BACKUP}`; if later operation checks fail, first exit the new demo, then restore that backup.
 
-## 3. non-ROS Minimal Verification
+## 3. non-ROS Operation Checks
 
 ```bash
 X5_IP=192.168.1.12  # change to the actual board address
@@ -100,13 +98,13 @@ ssh "root@${X5_IP}" "cd /root/demo && ./can_demo --help >/tmp/can_demo.help"
 ssh "root@${X5_IP}" "cd /root/demo && ./sensor_demo --help >/tmp/sensor_demo.help"
 ```
 
-When verifying the camera, start only one camera entry.
+When checking the camera, start only one camera entry.
 
-Terminal A: SSH into the X5 and run `sensor_demo`:
+Terminal A: SSH into the X5 and enable RTSP with `--rtsp`. RTSP is off by default:
 
 ```bash
 X5_IP=192.168.1.12  # change to the actual board address
-ssh "root@${X5_IP}" "cd /root/demo && ./sensor_demo"
+ssh "root@${X5_IP}" "cd /root/demo && ./sensor_demo --rtsp"
 ```
 
 Terminal B: on the host run `ffprobe` to pull one RTSP stream:
@@ -120,11 +118,11 @@ ffprobe -v error -rtsp_transport tcp \
   "rtsp://${X5_IP}:554/PRR"
 ```
 
-Expect to see codec, `width=1280`, `height=1088`, and the target frame rate. After verification, exit the demo normally with `Ctrl+C` in terminal A.
+With the default configuration, expect codec, `width=1280`, `height=1088`, and the target frame rate; for custom configurations, compare against the actual output dimensions. After checking, exit the demo normally with `Ctrl+C` in terminal A.
 
 ## 4. non-ROS Rollback
 
-If minimal verification fails after switching, first exit the new demo, then restore the most recent backup:
+If operation checks fail after switching, first exit the new demo, then restore the most recent backup:
 
 ```bash
 X5_IP=192.168.1.12  # change to the actual board address
@@ -136,7 +134,7 @@ ssh "root@${X5_IP}" "\
   mv \"\$latest_bak\" /root/demo"
 ```
 
-After rollback, re-run `./sensor_demo --help`, `./imu_reader_demo --help`, and one RTSP pull verification.
+After rollback, re-run `./sensor_demo --help`, `./imu_reader_demo --help`, and one RTSP pull check.
 
 ## 5. ROS2 install Pre-Check
 
@@ -162,9 +160,9 @@ ssh "root@${X5_IP}" "test -f /opt/ros/humble/setup.bash && pgrep -a cam-service"
 
 Keep `cam-service` running; before deployment only exit the old `robobaton_sensors_node` or other camera applications.
 
-## 6. ROS2 Upload, Verify, Switch, and Smoke
+## 6. ROS2 Upload, Verify, Switch, and Startup Checks
 
-ROS2 uses the same order as non-ROS: unique temporary directory, full archive checksum, runtime manifest after unpacking, check old application, back up old directory, atomic switch, help/smoke, and restore the most recent backup on failure.
+ROS2 uses the same order as non-ROS: unique temporary directory, full archive checksum, runtime manifest after unpacking, check old application, back up old directory, atomic switch, environment and version command checks, and restore the most recent backup on failure.
 
 ```bash
 X5_IP=192.168.1.12  # change to the actual board address
@@ -237,9 +235,9 @@ fi
 rm -f "${ARCHIVE}" "${ARCHIVE}.sha256"
 ```
 
-The archive checksum covers the transferred content of the full install tree; the runtime `abi_manifest.sha256` covers the runtime/ABI subset declared in the package. Both must pass. The pre-switch old-package backup is `${REMOTE_BACKUP}`; if the ROS2 topic smoke or later runtime verification fails, first exit the new node, then restore that backup.
+The archive checksum covers the transferred content of the full install tree; the runtime `abi_manifest.sha256` covers the runtime/ABI subset declared in the package. Both must pass. The pre-switch old-package backup is `${REMOTE_BACKUP}`; if a ROS2 topic command or later operation checks fail, first exit the new node, then restore that backup.
 
-## 7. ROS2 Minimal Verification
+## 7. ROS2 Operation Checks
 
 Terminal A: SSH into the X5 and run the ROS2 node:
 
@@ -261,11 +259,11 @@ ros2 topic echo /robobaton/cam0/camera_info --once
 ros2 run robobaton_4p_ros2_demo robobaton_imu_rate_monitor
 ```
 
-After verification, exit the node normally with `Ctrl+C` in terminal A.
+After checking, exit the node normally with `Ctrl+C` in terminal A.
 
 ## 9. ROS2 Rollback
 
-If minimal verification fails after switching, first exit the new ROS2 node, then restore the most recent backup:
+If operation checks fail after switching, first exit the new ROS2 node, then restore the most recent backup:
 
 ```bash
 X5_IP=192.168.1.12  # change to the actual board address

@@ -32,9 +32,7 @@ On first boot, the device initializes and enables the hotspot below. Later boots
 
 Without existing Wi-Fi settings, the system uses the factory hotspot above. Normal reboots preserve AP/STA, the selected AP band/channel, and disabled choices. Reflashing system restores image defaults, including 5 GHz channel `36`, even when userdata is retained; old `/userdata/wifi` settings are not restored. Failed factory-hotspot startup never produces an open hotspot. Use `wifi_setup` for routine changes; do not format userdata or delete recordings.
 
-Wi-Fi and USB NCM/RNDIS/ECM networking can coexist; their default subnets are `192.168.5.0/24` and `192.168.7.0/24`. Wi-Fi AP advertises its own address as gateway/DNS; USB advertises neither. AP does not automatically provide NAT or Internet sharing. Custom subnets must avoid overlap between these interfaces and the client's existing networks. Both DHCP leases are `12` hours: successful automatic renewal permits continued use, without a forced disconnect at that time. If renewal fails until expiry, the client must stop using the leased address.
-
-These functions require the supplied image and remain subject to the actual device's connection status; compatibility with every phone or computer is not guaranteed.
+Wi-Fi and USB networking can coexist; their default subnets are `192.168.5.0/24` and `192.168.7.0/24`. Wi-Fi AP advertises its own address as gateway/DNS; USB advertises neither. AP does not automatically provide NAT or Internet sharing. Custom subnets must avoid overlap between these interfaces and the client's existing networks. Both currently use a `12`-hour lease: successful automatic renewal permits continued use, without a forced disconnect at that time. If renewal fails until expiry, the client must stop using the leased address.
 
 ## 1. Prerequisites
 
@@ -101,7 +99,7 @@ Press Enter to accept the default value in brackets. Except for isolated debug e
 
 AP and STA both use country code `CN`. 5 GHz supports only the listed 20 MHz, non-DFS channels, not DFS or 40/80 MHz. Channels `36–48` are indoor-only where required by applicable regulations. Use channels permitted by the device and local regulations. An unavailable channel or failed AP startup reports an error, without automatically changing channel or falling back to another band; reconfigure manually through an independent wired/console connection.
 
-Saved `AP_CHANNEL` identifies the AP band/channel: `1–13` means 2.4 GHz, and the listed 5 GHz channels mean 5 GHz. Saved 2.4 GHz configurations retain their original channel after normal reboot rather than automatically switching to 5 GHz.
+Saved configuration uses `AP_CHANNEL` for AP band/channel: `1–13` means 2.4 GHz, and the listed 5 GHz channels mean 5 GHz. Normal reboot restores the saved channel without automatically switching bands.
 
 On successful startup the terminal shows something like:
 
@@ -160,6 +158,8 @@ After successful configuration, mode and credentials are saved to `/etc/4p/wifi/
 `wifi_setup --boot` follows the saved boot-restore choice. Disabled restore leaves the interface unchanged; enabled restore with missing configuration reports an error without creating an open default hotspot. Repeating it after successful restore in the same boot does not reset the connection, but successful restore does not establish ongoing connection health. This tool provides no background reconnection or separate DHCP renewal service.
 
 The first boot uses the factory hotspot with restore enabled; later boots retain saved choices instead of resetting them. To stop Wi-Fi now and disable restore on future boots, run `wifi_setup`, select “Disable WiFi,” and answer `y` to the boot-autostart question. Running only `--stop` / `--disable` does not disable restore on the next boot.
+
+Wi-Fi configuration is accessible only to root, but passwords are still stored in plaintext on the device. Do not upload, share, or commit `/etc/4p/wifi/current.conf`, `/run/4p-wifi/hostapd.conf`, `/run/4p-wifi/wpa_supplicant.conf`, or the factory password template.
 
 Manually verify the saved configuration:
 
@@ -272,7 +272,7 @@ cat /run/4p-wifi/boot.log
 wifi_setup --status
 ```
 
-No `boot.log` is normal when restore is disabled. First use `wifi_setup --status` to confirm the saved mode and boot-restore choice. If enabled restore still fails, retain this boot's log and contact Product Support rather than changing startup order. When using static Ethernet addressing and Wi-Fi, the supplied system avoids carrier-down Ethernet IPv4 routes, but does not detect upstream network failures or handle IPv6. If a cable is connected but its upstream is unavailable, check the actual routes rather than assume automatic switching.
+No `boot.log` is normal when restore is disabled. Check that the saved configuration, boot-restore choice, and current connection agree; use `wifi_setup` to select boot restore again. A disconnected static Ethernet port should not obstruct Wi-Fi through its IPv4 routes. This behavior does not change Ethernet addresses, gateway, or metric and does not handle upstream failures or IPv6 routing problems.
 
 ### Stop Wi-Fi
 

@@ -2,7 +2,7 @@
 
 This page covers current public C ABI/API headers. Version getters require no hardware initialization; runtime health can report terminal diagnostics including obtained failed-stop diagnostics. Examples show integration lifecycle only; the application owns data consumption and runtime waiting.
 
-See {ref}`Capability and Verification Boundaries <capability-verification-boundary>` for supported scope, throughput, and continuous-recording limits. Successful compilation or package verification does not establish data completeness under every operating condition.
+See [Data Contracts](data-contracts.md) for image layout, exposure observations, and clock domains, and [non-ROS Usage](../usage/non-ros-demo.md) or [ROS2 Usage](../usage/ros2-demo.md) for application configuration.
 
 ## Release Version Query
 
@@ -38,9 +38,9 @@ Core structures:
 | `sc132_frame_set_t` | The four frames of one group, `group_id`, `group_timestamp_ns`, and the actually observed `max_skew_ns`. |
 | `sc132_frame_set_config_t` | frame-set callback, camera count, size, timeout, and group-admission skew upper bound. |
 
-Public camera `timestamp_ns` and `group_timestamp_ns` use `CLOCK_REALTIME` Unix nanoseconds and follow clock corrections, including backward steps. Set `SC132_TIMESTAMP_PATH=official|observer` before startup; unset defaults to `official`. Invalid values fail startup, and changes require stopping and restarting, without hot switching or failure fallback. `official` estimates trigger time from same-frame timing metadata with an unknown physical-error bound: `SC132_GROUP_TIMING_VALID` is `0` and `SC132_GROUP_UNCERTAINTY_NS` is `UINT32_MAX`, not invalid imagery. `observer` provides bounded mapping, requiring a matching X5 system, realtime scheduling permission, and read-only `/dev/mem` access; a capture-observation window exceeding `500µs` or a failed match stops acquisition. Timestamps are trigger estimates by default; the opt-in {ref}`Exposure-Midpoint Test Switch <test-exposure-midpoint>` adds half exposure, not a certified physical midpoint. See [Time Data Contracts](data-contracts.md).
+Camera `timestamp_ns` and `group_timestamp_ns` are `CLOCK_REALTIME` Unix nanoseconds and follow wall-clock corrections, including backward steps. V2 supports only the `official` timestamp path, representing estimated LPWM trigger time, not frame arrival, callback time, or exposure midpoint. See [Data Contracts](data-contracts.md).
 
-For per-group camera RAW-to-realtime conversion, observer limits the clock-bridge observation window to `200µs` and fails if three attempts still exceed it. Official uses the actually measured bridge without exiting solely because that window is wider, replacing trigger time with current time, or certifying finite accuracy. Actual clock-read failures, invalid clock values, and arithmetic errors still fail. IMU output bridges and TMST's `200µs` limit are unchanged.
+Invalid capture-time metadata or failed timestamp processing stops capture without substituting current time for the trigger estimate.
 
 ABI 3.0 appends `exposure` (`sc132_exposure_info_t`) to `sc132_frame_info_t`. `sc132_frame_get_info()` accepts the current `sizeof(info)` or the old prefix size ending before `exposure`, writes only the declared size, and returns `struct_size` unchanged. New consumers require matching headers/SOs.
 
@@ -113,7 +113,7 @@ typedef void (*sc132_frame_set_callback_t)(
 | `sequence` | Per-camera software acquisition counter, reset at startup. The first delivered value need not be zero, gaps are possible, and values can differ between cameras. |
 | `frame_id` | Normalized frame ID, identical within an output group. Not a saved-file frame index. |
 | `raw_frame_id` | Original frame ID from the SDK output-image metadata; raw here does not mean RAW10 pixels. |
-| `timestamp_ns` | This camera's LPWM trigger edge mapped to realtime Unix time in ns by default, allowing backward clock steps. Test mode adds half this frame's exposure duration; not arrival, callback, or IRQ time. |
+| `timestamp_ns` | By default, this camera's LPWM trigger-time estimate mapped to realtime Unix time in ns, allowing backward clock steps. Not frame arrival, callback, or IRQ time. |
 | `y_data` | Read-only CPU virtual address of the Y luma plane. |
 | `uv_data` | Read-only CPU virtual address of the UV chroma plane; NV12 interleaves U/V, unlike NV21's V/U. |
 | `y_phys` / `uv_phys` | Physical/DMA address of each plane for compatible hardware interfaces, not a dereferenceable CPU pointer. |
@@ -146,7 +146,7 @@ Use separate addresses for Y and UV. Do not assume contiguous planes, UV startin
 | `source_timestamp` | Opaque SDK source time, not defined as RAW/realtime and not usable for Unix-time alignment. |
 | `observed_raw_ns` | Query completion in `CLOCK_MONOTONIC_RAW`, in ns; not integration start or end. |
 
-Reading the same retained frame again does not replace the observation with a later frame's value; this still does not certify applied exposure. Trigger-to-integration-start delay is uncalibrated: test-mode trigger time plus half exposure is only an estimated midpoint, not a certified one. Do not add half exposure again to an already adjusted `timestamp_ns`. See [Exposure Observations](data-contracts.md#per-frame-exposure-observations).
+Re-reading a retained frame returns the same observation. It neither proves that the sensor applied that exposure to this frame nor identifies the physical exposure midpoint. See [Exposure Observations](data-contracts.md#per-frame-exposure-observations).
 
 #### Frame-Group and Entry Fields
 
@@ -155,7 +155,7 @@ Reading the same retained frame again does not replace the observation with a la
 | `struct_size` | Frame-group structure size supplied by the library. |
 | `camera_count` | Number of valid entries in a normal frame group: `4` for all cameras, `1` for single-camera diagnostics. |
 | `group_id` | Output-group counter within the current acquisition session, currently starting at zero; not a hardware trigger count or single-frame ID. |
-| `group_timestamp_ns` | Minimum delivered per-camera realtime timestamp in this group, in ns: trigger time by default, estimated exposure midpoint in test mode. Not a substitute for all per-camera stamps. |
+| `group_timestamp_ns` | Minimum delivered per-camera realtime timestamp in this group, in ns. Not a substitute for the individual timestamps. |
 | `max_skew_ns` | Actual trigger-capture span in this group, maximum minus minimum in ns; not a configuration threshold or exposure-sync error. |
 | `items` | At most four entries; only the first `camera_count` entries are valid, packed by enabled camera. |
 | `reserved` | Some slots are defined as group-time audit metadata; see below. |
@@ -166,14 +166,14 @@ The output's actual skew differs from the configured admission limit: `sc132_fra
 
 | `reserved[]` slot | Public macro | Meaning |
 |---|---|---|
-| 0 | `SC132_GROUP_RAW_LO` | Low 32 bits of the earliest selected trigger RAW estimate: bounded observer mapping or official IRQ-derived estimate. |
+| 0 | `SC132_GROUP_RAW_LO` | Low 32 bits of the earliest RAW trigger estimate in the group. |
 | 1 | `SC132_GROUP_RAW_HI` | High 32 bits of the same RAW time. |
-| 2 | `SC132_GROUP_UNCERTAINTY_NS` | Observer group-mapping uncertainty in ns, including skew; official is `UINT32_MAX` (unknown), not a physical-accuracy claim. |
+| 2 | `SC132_GROUP_UNCERTAINTY_NS` | `UINT32_MAX` (unknown). |
 | 3 | `SC132_GROUP_GENERATION` | Acquisition generation distinguishing sessions; never mix across generations. |
-| 4 | `SC132_GROUP_TIMING_VALID` | Observer uses `SC132_GROUP_TIMING_MAGIC` for bounded mapping metadata; official is `0` and must not be treated as bounded-valid. |
+| 4 | `SC132_GROUP_TIMING_VALID` | `0`: no finite error bound; does not invalidate the image. |
 | 5..7 | — | Reserved, without a public business meaning. |
 
-For bounded use first require `SC132_GROUP_TIMING_MAGIC`; official values are diagnostic estimates only, with unknown uncertainty. The selected RAW estimate can be reconstructed below; it is not Unix time and zero official validity must never be promoted to a timing certificate:
+Reconstruct the RAW trigger estimate as follows. It is not Unix time and does not establish physical synchronization:
 
 ```c
 uint64_t group_raw_ns =
@@ -192,7 +192,7 @@ Synchronous callback reads need no extra retain, and the library's borrowed refe
 | Public output | Structure and field mapping |
 |---|---|
 | SC132 C API | The frame-group/per-frame structures above, retaining separate Y/UV addresses, plane sizes, stride/vstride, and exposure observations. |
-| ROS2 `image_raw` | `sensor_msgs/msg/Image`: `header.stamp` is the delivered per-camera time (trigger by default, estimated exposure midpoint in test mode), `width/height` are effective dimensions, `encoding="nv12"`, `is_bigendian=false`, `step=stride`; `data` copies the full Y buffer followed by the full UV buffer. |
+| ROS2 `image_raw` | `sensor_msgs/msg/Image`: `header.stamp` is the delivered per-camera time, `width/height` are effective dimensions, `encoding="nv12"`, `is_bigendian=false`, `step=stride`; `data` copies the full Y buffer followed by the full UV buffer. |
 | ROS2 `image_raw` layout limitation | No separate vstride/plane-size fields; do not infer the UV start or truncate data using compact-layout assumptions. See [ROS2 Data Contracts](data-contracts.md#ros2-topics). |
 | ROS2 exposure | Separate `/robobaton/camN/exposure` JSON, not embedded in standard Image. |
 | ROS2 `compressed` | `sensor_msgs/msg/CompressedImage`, currently JPEG, not an NV12 memory layout. |
@@ -274,9 +274,9 @@ non-ROS header: `include/icm42670_driver.h`; ROS2: `include/robobaton_4p_ros2_de
 
 Statuses are `OK=0`, `INVALID_ARGUMENT=-1`, `INVALID_STATE=-2`, `IO_ERROR=-3`, `INTERNAL_ERROR=-4` with the `ICM42670_STATUS_` prefix.
 
-`icm42670_config_t` contains u32 `struct_size, sample_rate_hz, fifo_watermark_samples, buffer_capacity, sample_drop_policy, timestamp_mode, fsync_diagnostics, reserved[1]`. Use `ICM42670_CONFIG_INIT`: default `800Hz`, watermark `1`, buffer `4096`, `ALLOW_COUNTED`, `ICM42670_TIMESTAMP_MODE_HOST=0`; `ICM42670_TIMESTAMP_MODE_TMST=1` selects TMST. ODR accepts only `25/50/100/200/400/800/1600`; watermark must be `1`, buffer a power of two in `256..8192`, and reserved `0`. Invalid mode values are rejected. Set the mode when creating the handle; stop, recreate the handle, and restart acquisition to change it, without automatic fallback to the other mode. `ALLOW_COUNTED`/`STRICT` govern invalid six-axis payloads, not timestamp precision. The same runtime library supports both modes.
+`icm42670_config_t` contains u32 `struct_size, sample_rate_hz, fifo_watermark_samples, buffer_capacity, sample_drop_policy, timestamp_mode, fsync_diagnostics, reserved[1]`. Use `ICM42670_CONFIG_INIT`: default `800Hz`, watermark `1`, buffer `4096`, `ALLOW_COUNTED`, and `ICM42670_TIMESTAMP_MODE_HOST=0` (the only supported V2 value). ODR accepts `25/50/100/200/400/800/1600`; watermark must be 1, buffer a power of two from 256 through 8192, and reserved zero. `ALLOW_COUNTED` and `STRICT` only govern handling of invalid six-axis payloads.
 
-`icm42670_sample_t` contains u32 `struct_size/session_generation`, u64 `sample_monotonic_ns/sample_sequence`, u32 `burst_flags/fifo_tmst`, u64 `evidence_id/burst_complete_raw_ns/observation_monotonic_ns/estimated_period_ns`, u32 `timestamp_source/packet_flags`, double `temperature_c/accel_mps2[3]/gyro_rps[3]`, 16-byte `raw` (int16 temperature, accel[3], gyro[3], reserved), then u64 `sample_raw_ns` and u32 `timestamp_uncertainty_ns/timestamp_mode`; ABI6 appends u32 `fifo_header/fsync_flags`, u64 `fsync_sequence/fsync_raw_ns`, and u32 `fsync_uncertainty_ns/fsync_delta_us`, for a sample size of `192 bytes`. `fifo_tmst` holds raw u16 FIFO TMST for ordinary packets or delta in microseconds for FSYNC tags, zero-extended into u32. Both modes retain the original MONOTONIC host estimate and independent RAW burst completion; never directly subtract clock domains. Host leaves `sample_raw_ns=0` and `timestamp_uncertainty_ns=UINT32_MAX`; TMST provides mapped RAW sample time and computational uncertainty, with a `200µs` mapping-admission limit that is not physical precision. The public library does not convert to Unix time; output applications bridge the selected native clock separately and retain the matching bridge bases. See [IMU Data Contracts](data-contracts.md#imu) for fields, flags, and output schema v3; final-health fields follow below. FSYNC provides no trigger-to-camera-frame association.
+`icm42670_sample_t` is 192 bytes: u32 `struct_size/session_generation`, u64 `sample_monotonic_ns/sample_sequence`, u32 `burst_flags/fifo_tmst`, u64 `evidence_id/burst_complete_raw_ns/observation_monotonic_ns/estimated_period_ns`, u32 `timestamp_source/packet_flags`, double `temperature_c/accel_mps2[3]/gyro_rps[3]`, 16-byte `raw` (int16 temperature, accel[3], gyro[3], reserved), u64 `sample_raw_ns`, u32 `timestamp_uncertainty_ns/timestamp_mode`, u32 `fifo_header/fsync_flags`, u64 `fsync_sequence/fsync_raw_ns`, and u32 `fsync_uncertainty_ns/fsync_delta_us`. `fifo_tmst` preserves the raw FIFO counter or FSYNC-tag delta in microseconds; it is not a sample timestamp. `sample_raw_ns=0` and uncertainty is `UINT32_MAX`. Do not subtract the independent RAW burst observation from a MONOTONIC sample timestamp. See [IMU Data Contracts](data-contracts.md#imu).
 
 The config is 32 bytes; `fsync_diagnostics=1` enables independent diagnostics by default, accepting only `0/1`, with `reserved[1]` zero. See the [FSYNC data contract](data-contracts.md#independent-fsync-diagnostics) for fields and flags.
 
@@ -410,4 +410,4 @@ int open_rtsp(prrtsp_stream_t **stream) {
 
 `libsc132.so`, `libicm42670.so`, `libprrtsp.so`, the public headers, and the demo programs must come from the same public delivery package. Do not replace the current `.so` alone into unmigrated programs; the ROS2 install path uses the public headers, runtime libraries, and manifest carried by `RoboBaton_4P_ROS2_demo` itself, and must not be mixed with the non-ROS `/root/demo` runtime package.
 
-The current library set is `libicm42670.so.6.0.0` / `ICM42670_X5_6.0`, `libsc132.so.3.0.0` / `LIBSC132_3.0`, and `libprrtsp.so.2.0.1` / `LIBPRRTSP_2.0`. Remove old ICM42670 `.2`/`.3`/`.4`/`.5` and SC132 `.2` libraries and rebuild every consumer, without cross-major aliases; ROS2 does not carry PRRTSP. Application packages do not replace a required official system update.
+The current library set is `libicm42670.so.6.0.0` / `ICM42670_X5_6.0`, `libsc132.so.3.0.0` / `LIBSC132_3.0`, and `libprrtsp.so.2.0.1` / `LIBPRRTSP_2.0`. Remove old ICM42670 `.2`/`.3`/`.4` and SC132 `.2` libraries and rebuild every consumer, without cross-major aliases; ROS2 does not carry PRRTSP. Application packages do not replace a required official system update.

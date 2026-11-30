@@ -8,13 +8,13 @@
 >
 > 下面的命令都以 Mid-360 为示例；如果你换成其他 PTP slave，通常只需要替换从设备 IP、网段地址和抓包目标。
 
-## 1. 结论
+## 1. 适用条件
 
 Mid-360 官方支持 PTP、gPTP、GPS 三种同步方式；这里采用官方 PTP 流程。X5 作为唯一 master，Mid-360 作为 slave，链路需要支持硬件时间戳。
 
-请使用适配 X5 的配套系统，并确认以下接口与工具可用：
+本例使用以下系统与接口；配置前按第 6 节检查实际设备：
 
-| 项目 | 配置要求 |
+| 项目 | 示例配置 |
 |---|---|
 | 系统 | 适配本板硬件、提供 LinuxPTP 和硬件时间戳支持的配套系统 |
 | 网口 | `eth0` |
@@ -136,7 +136,7 @@ PHC2SYS_ARGS="-c eth0 -s CLOCK_REALTIME -w -S 1.0"
 - `-w`：等待 `ptp4l` 就绪，并从其 `currentUtcOffset` 自动维护系统 UTC 与 PHC PTP/TAI 的偏移和方向；不能使用 `-O 0` 把两个时间尺度混为一谈。
 - `-S 1.0`：偏差超过 1 秒时允许 step，目标是 PHC，不是系统时钟。
 
-硬件 timestamp 模式下，PHC 应为系统 UTC 加当前 TAI−UTC（当前 `37 s`），与 `pmc` 的 `currentUtcOffset` 一致。`utc_offset` 不是永久常数，闰秒政策变化时须同步更新。`phc_ctl eth0 cmp` 在此工具版本输出的是 REALTIME−PHC，正确情况下约为 `-37000000000 ns`；不要把负号误解为 PHC 落后。master 与报文通过不能证明 UTC 已校准：先校准系统时间，再启动此链路。相机时间戳独立按启动选择的 `observer` 或 `official`（默认）估计触发时间，并不代表实际曝光时刻或已知物理误差上界；IMU 保存与 ROS2 独立将 `host` MONOTONIC 或 `tmst` RAW 采样时间转换为 realtime。PTP 不执行这些转换，也不建立 IMU 物理采样或曝光同步；见[时间同步](system-time-sync.md)。
+硬件时间戳模式下，PHC 应为系统 UTC 加当前 TAI−UTC（当前 `37 s`），与 `pmc` 的 `currentUtcOffset` 一致。闰秒政策变化时须更新 `utc_offset`。`phc_ctl eth0 cmp` 在此工具版本输出 REALTIME−PHC，正确值约为 `-37000000000 ns`；负号不表示 PHC 落后。先校准系统 UTC，再启动 PTP。PTP 不建立相机/IMU 的物理采样或曝光同步。见[时间同步](system-time-sync.md)。
 
 ### 5.4 PTP 网段地址
 

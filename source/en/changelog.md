@@ -1,10 +1,5 @@
 # Changelog
 
-## V2.0.1 · Documentation Revision
-
-- Removed internal implementation details while retaining usage steps, compatibility requirements, and public interfaces.
-- Kept API table headers containing code identifiers on one line, with horizontal scrolling within tables on narrow screens.
-
 ## V2.0.0 · Initial Release
 
 The first public release of RoboBaton 4P V2 provides:

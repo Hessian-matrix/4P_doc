@@ -26,9 +26,9 @@
 4. 执行 NTP/PTP 配置前，应先退出 demo、ROS2 节点和其他时间戳敏感任务；保持 `cam-service` 运行。
 5. PPS 接线前确认 5pin 线序、电平和共地，断电操作。
 6. 系统时间同步不等于采样同步。相机、IMU、PPS、PTP 和 ROS `header.stamp` 属于不同层次，字段语义见[数据合同](../development/data-contracts.md)。
-7. `camera_timestamp_path=observer|official` 与 `imu_timestamp_mode=host|tmst` 独立选择，默认相机 `official` + IMU `host`；同一程序支持四种组合，切换须停止并重启，无热切换或失败回退。`official` 优先采集可用性，不按 observer 的严格时序窗口停止，但不保证有限物理精度；有界 timing validity `0`、uncertainty `UINT32_MAX` 不表示图像无效或已物理同步。显式 `observer` 保留 `500µs` 捕获检查与 `200µs` 时间转换准入，超过限制会停止。实际设备、传输、元数据或时钟错误仍可能导致失败。配置与具体字段见 [non-ROS 使用](../usage/non-ros-demo.md)、[ROS2 使用](../usage/ros2-demo.md) 与[数据合同](../development/data-contracts.md)。
-8. 两种 IMU 模式均保留 MONOTONIC 时间字段 `sample_monotonic_ns` 与 `observation_monotonic_ns`；`burst_complete_raw_ns` 属于独立 RAW 时间域，不能跨域直接作差。host 的 RAW sample 为零、不确定度未知；tmst 另提供 RAW `sample_raw_ns` 采样时间估计，其 `200µs` 计算边界不是物理精度。保存与 ROS2 将 host MONOTONIC 或 tmst RAW 时间转换为 realtime，分别保留 `bridge_monotonic_ns`/`bridge_raw_ns` 和桥括号半宽。bag record time 独立读取 realtime，保留墙钟回拨，不合成递增时间；采集前先校时。独立 FSYNC 诊断不提供样本对齐保证。所有模式均须使用与硬件和运行包匹配的配套系统。
-9. 这些采集时间语义不证明 RTC 断电保持、绝对 UTC 或物理同步。开机自动 NTP 仍依赖可达时间源，开始录制前须检查；其他限制见{ref}`能力与验证边界 <capability-verification-boundary>`。
+7. 相机 `official` 时间戳估计触发时间，不是实际曝光时刻；不提供物理精度保证。`SC132_GROUP_TIMING_VALID=0` 和不确定度 `UINT32_MAX` 表示物理误差未知，不表示图像无效。
+8. IMU `host` 为 MONOTONIC 样本时间，`burst_complete_raw_ns` 属于独立时钟域，不能直接相减。保存和 ROS2 输出包含原生时间、转换后的 REALTIME 时间及转换不确定度；bag record time 独立记录当前 realtime，可能受墙钟回拨影响。采集前先校时；详见[数据合同](../development/data-contracts.md)。
+9. 时间戳字段不能替代系统授时状态检查。每次开机后，先按 [NTP 同步](ntp-sync.md) 确认时间源与同步状态，再开始需要 UTC 的录制。
 
 ## 三种同步方式
 

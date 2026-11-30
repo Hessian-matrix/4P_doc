@@ -50,7 +50,7 @@ PPS_DEV=/dev/ppsN
 ppstest "$PPS_DEV"
 ```
 
-下面引用 [LinuxPPS 官方文档](https://docs.kernel.org/driver-api/pps.html) 的输出格式示例，仅用于判读字段，不是本产品的实测记录；时间和序号以实际输出为准：
+下面引用 [LinuxPPS 官方文档](https://docs.kernel.org/driver-api/pps.html) 的输出格式示例，用于判读字段；时间和序号以实际输出为准：
 
 ```text
 source 0 - assert 1186592699.388832443, sequence: 364 - clear  0.000000000, sequence: 0

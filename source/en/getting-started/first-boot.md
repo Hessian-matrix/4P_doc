@@ -7,10 +7,10 @@ This page helps first-time RoboBaton 4P users complete pre-power-on checks, view
 Power, camera cables, UART, and thermal boundaries are governed by [Hardware Connection and Safety](hardware-and-safety.md); see the {ref}`Interface Wiring Diagram <wiring-diagram>` for interface locations, pin order, and mating connections. Before powering on, confirm:
 
 - Camera FPC/coaxial cables are connected with power off; camera/FPC/coaxial cables do not support hot-plug and must be disconnected from power before plug/unplug.
-- The confirmed XT30 input range is `9~27V DC`: check physical polarity first. USB-C is a data interface, not an assumed power input. Full-load current, the USB-C power role, and fan thresholds still await confirmation; use only a power supply and system confirmed compatible by product support.
+- The XT30 input range is `9~27V DC`: check physical polarity first. USB-C is a data interface, not a power input. Use only a power supply and system confirmed compatible by product support.
 - The fan is connected at the factory. Keep heatsink, fan, and airflow clear; check readiness from actual system status.
 - UART1 uses GH1.25 4-pin and UART7 GH1.25 5-pin connectors, retaining `3.3V` logic. DEBUG_UART uses SH1.0 3-pin, `1.8V`, `921600` baud. Check pin order against the diagram and physical labeling; leave generic USB-UART VCC disconnected and wire with power off after checking common ground.
-- UART power-pin ratings and hot-plug conditions await confirmation. Wire with power off by default; do not power peripherals or back-feed power.
+- Wire UART with power off. Do not hot-plug, power peripherals, or back-feed power.
 
 ## 2. Connect and Power On
 
@@ -24,9 +24,9 @@ The system preinstalls `/root/demo`, `/root/ros2_demo/install`, and `/opt/ros/hu
 
 The system image defaults to the `RoboBaton-4P` WPA2 hotspot on 5 GHz channel `36` (20 MHz, non-DFS) when no Wi-Fi state exists. Connect a 5 GHz-capable computer or phone using the hotspot password supplied with the device, obtain an address automatically, then open `http://192.168.5.1/` for preview and recording. AP supports manual selection of 2.4 GHz or 5 GHz, one band at a time, without automatic fallback; if the client or regulations do not permit the current band, reconfigure through wired Ethernet or the debug console. Normal reboots preserve existing AP/STA, band/channel, or manual disable choices, while reflashing system restores the image's 5 GHz default. See {ref}`Factory Hotspot and Quick Connection <wifi-factory-hotspot>` for the full channel list, regulatory limits, the `12`-hour DHCP lease, configuration, and recovery. Switching Wi-Fi mode disconnects the same Wi-Fi SSH session, so do not rely on it to complete the change.
 
-For a direct USB computer connection, the system image defaults to a USB3 CDC NCM NIC at factory board address `192.168.7.2/24`; set the computer to obtain an address automatically. The computer must support CDC NCM; Windows compatibility is not certified. RNDIS/ECM remain manually selectable, without automatic fallback. A manually saved boot choice survives normal reboots and tool updates. USB addressing is independent of wired Ethernet. It is not a default USB camera or storage drive. To change the address, see [Change the Device IP Address](#change-the-device-ip-address) below; for Host/Device and function switching, see [USB Interface Functions and Switching Limits](../usage/usb-gadget-switch.md). Do not switch over the only USB management path.
+For a direct USB computer connection, the system image defaults to a USB3 CDC NCM NIC at factory board address `192.168.7.2/24`; set the computer to obtain an address automatically. The computer must support CDC NCM. You can select ECM manually; there is no automatic fallback. A manually saved boot choice survives normal reboots and tool updates. USB addressing is independent of wired Ethernet. It is not a default USB camera or storage drive. To change the address, see [Change the Device IP Address](#change-the-device-ip-address) below; for Host/Device and function switching, see [USB Interface Functions and Switching Limits](../usage/usb-gadget-switch.md). Do not switch over the only USB management path.
 
-The factory wired Ethernet address is `192.168.1.12/24`; the account and password are both `root`. Configure its address in `/etc/network/interfaces`. If settings have been changed, use the actual address and credentials.
+The V2 factory wired Ethernet address is `192.168.1.12/24`, with account/password `root` / `root`. Wired Ethernet configuration uses `/etc/network/interfaces`. Use the actual configuration after changing it.
 
 | Item | Factory default |
 |---|---|
@@ -69,7 +69,7 @@ After establishing connectivity, open the board HTTP address for that connection
 2. On the board's factory hotspot, open `http://192.168.5.1/`. Over the LAN, use the board's current LAN address; its factory Ethernet address is `http://192.168.1.12/`. Use the actual address/port if changed. No dedicated app or SSH login is required.
 3. Wait for four-camera and IMU updates. Narrow screens stack panels vertically for scrolling; landscape provides a wider preview. If autoplay is blocked, tap “Click to play” on the image.
 
-Mobile preview is for viewing the interface, not recording on the phone or proving synchronization/performance. Smooth playback depends on wireless networking, device performance, and browser WebRTC/H.264 decoding support; smooth four-stream playback is not guaranteed on every phone or browser. Recording still runs on the board, and closing the page does not stop it. Use only a trusted LAN; do not expose the unauthenticated page to the Internet.
+Mobile preview is for viewing the interface, not recording on the phone or measuring synchronization accuracy or acquisition performance. Smooth playback depends on wireless networking, device performance, and browser WebRTC/H.264 decoding support; smooth four-stream playback is not guaranteed on every phone or browser. Recording still runs on the board, and closing the page does not stop it. Use only a trusted LAN; do not expose the unauthenticated page to the Internet.
 
 ```{figure} ../_static/4P_overview_en.png
 :alt: RoboBaton 4P browser device overview showing CAM1 through CAM4, attitude, raw six-axis telemetry, and recording controls
@@ -79,7 +79,7 @@ Mobile preview is for viewing the interface, not recording on the phone or provi
 Power-on Web interface example (English UI): four cameras, attitude, raw six-axis telemetry, and recording share one homepage; use the top-right `CH` / `EN` toggle to switch language. Images, values, and recording state reflect the current device.
 ```
 
-1. **View sensor data**: confirm that CAM1–CAM4 images keep updating, and inspect attitude, acceleration, angular rate, and temperature. Attitude is a browser six-axis fusion preview, not proof of absolute heading or hardware synchronization.
+1. **View sensor data**: confirm that CAM1–CAM4 images keep updating, and inspect attitude, acceleration, angular rate, and temperature. Attitude is a browser six-axis fusion preview, not an absolute-heading or hardware-synchronization measurement.
 2. **Choose recording options**: in Recording and Saving, select `ROS bag` or `MP4 · Four-channel H.264`, then Runtime / eMMC or TF Card. TF must be mounted; a missing card does not fall back to eMMC. Web recording uses fixed directories, without custom paths.
 3. **Start recording**: click Start Recording, wait for device confirmation, and observe actual state, device-timed duration, and written size. If state is not ready or an error appears, inspect the message instead of clicking repeatedly.
 4. **Stop and check the result**: click Stop Recording, wait for draining and finalization, then expand Recording Details and Usage to inspect the output path and final result. Only `published_complete`, `data_complete=true`, and `cleanup_complete=true` indicate a completely published session; acknowledgment of a stop request does not mean the files are finished. Paths are on the board, not in the browser's download folder.
@@ -94,7 +94,7 @@ The page has no authentication: anyone who can reach the device can view sensors
 
 Identify the interface first: USB networking and wired Ethernet have independent addresses and use different configuration methods. Run USB configuration commands in a **root terminal on the board**, not directly in a computer terminal.
 
-#### USB Networking (NCM / RNDIS / ECM)
+#### USB Networking (NCM / ECM)
 
 Use `switch_usb_gadget ip` to configure USB NIC addressing. SSH into the board using a currently reachable address, then open interactive configuration:
 
@@ -108,7 +108,7 @@ Press Enter at the address and DHCP prompts to accept the displayed defaults: sa
 switch_usb_gadget ip --address 192.168.8.2/24
 ```
 
-Saving alone does not interrupt the current USB link or acquisition. Settings are written to `/etc/4p-usb-network.json`, survive reboot, and are used the next time NCM/RNDIS/ECM starts. This **does not modify `/etc/network/interfaces`**. Avoid subnet conflicts with board Ethernet, Wi-Fi, and existing computer routes.
+Saving alone does not interrupt the current USB link or acquisition. Settings are written to `/etc/4p-usb-network.json`, survive reboot, and are used the next time NCM or ECM starts. This **does not modify `/etc/network/interfaces`**. Avoid subnet conflicts with board Ethernet, Wi-Fi, and existing computer routes.
 
 Immediate application disconnects USB. Stop acquisition normally first and use independent Ethernet or debug UART; do not choose `apply` over the only USB SSH path. For full `--apply`, DHCP range, factory-address reset, status, and computer lease-renewal/reconnection instructions, see {ref}`Change the USB NIC IPv4 Address <usb-network-address>`.
 
@@ -164,7 +164,7 @@ After the first SSH login you can change the password:
 passwd
 ```
 
-`passwd` is interactive: enter the new password as prompted and keep it secure. The factory password is for initial access; change it before connecting the device to a non-isolated network.
+`passwd` is an interactive command; enter the new password as prompted.
 
 If the user has changed the IP and needs to enter the system through the debug port to check the address, only DEBUG_UART can be used: `1.8V` logic, debug terminal baud rate `921600`, board TX to adapter RX, board RX to adapter TX, with common ground. Do not use a `3.3V` or `5V` USB-UART on DEBUG_UART.
 

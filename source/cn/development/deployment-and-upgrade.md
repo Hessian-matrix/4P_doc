@@ -6,9 +6,7 @@
 保持 `cam-service` 运行。更新前只退出旧的 `sensor_demo`、`cam_demo` 或其他相机应用，不停止 `cam-service`。
 ```
 
-部署前确认设备运行与应用配套的官方系统版本；仅更新应用不会更新系统，所需系统升级按[系统烧录说明](../ops/system-flashing.md)进行。按[API 参考](api-reference.md)、[发布说明](../release-and-support.md)与 manifest 成套核对头文件、运行库和重建的应用；移除旧 ABI 工件，不建立跨 major 链接，也不能只换新库而保留旧应用。
-
-同一运行包支持四种启动组合 `camera_timestamp_path=official|observer` 与 `imu_timestamp_mode=host|tmst`，默认相机 `official` + IMU `host`。部署时核对实际 YAML 与 CLI 选择；显式 `observer` 配置仍有效，无需改成默认值。切换须停止并重启应用，无热切换或失败回退。核对 `--version`、manifest、最终 health 和 timing sidecar/topic；时间语义及独立 FSYNC 见[数据合同](data-contracts.md)，支持范围见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`。
+部署前确认设备运行与应用配套的官方系统版本；仅更新应用不会更新系统，所需系统升级按[系统烧录说明](../ops/system-flashing.md)进行。按[API 参考](api-reference.md)与 manifest 成套核对头文件、运行库和重建的应用；移除旧 ABI 工件，不建立跨 major 链接，也不能只换新库而保留旧应用。部署时核对实际配置为相机 `official` 与 IMU `host`，并检查 `--version`、manifest、最终 health 和 timing sidecar/topic。时钟误差边界和独立 FSYNC 见[数据合同](data-contracts.md)。
 
 完整复制必须保留动态库的相对链接：`libNAME.so -> libNAME.so.M -> libNAME.so.M.m.p`，最后一个是唯一实体。使用下文不带解引用选项的 `tar`（或 `cp -a`/`rsync -a`），不要把链接展开。主机运行当前 package/install verifier，检查精确链接目标与 ELF；板端 `sha256sum -c` 仍检查别名解析后的字节，不能单独证明链接元数据正确。non-ROS 旧 provenance 包须用当前脚本重新打包为 v3。
 
@@ -37,9 +35,9 @@ ssh "root@${X5_IP}" "hostname && test -d /root && pgrep -a cam-service"
 
 如果 `cam-service` 不存在或状态异常，先按产品支持流程处理；不要把停止服务作为常规部署步骤。
 
-## 2. non-ROS 上传、校验、切换与 smoke
+## 2. non-ROS 上传、校验、切换与启动检查
 
-下面是一条完整的安全入口：上传到唯一临时目录，完成 manifest 校验，确认旧应用退出后备份旧目录并原子切换，最后执行 help/smoke。
+下面是一条完整的安全入口：上传到唯一临时目录，完成 manifest 校验，确认旧应用退出后备份旧目录并原子切换，最后检查程序能否显示帮助。
 
 ```bash
 X5_IP=192.168.1.12  # 改成实际板卡地址
@@ -87,9 +85,9 @@ if ! ssh "root@${X5_IP}" "cd /root/demo && ./cam_demo --help >/tmp/cam_demo.help
 fi
 ```
 
-manifest 校验、旧应用退出检查或 help/smoke 失败时，不得把临时目录当作正式包使用。切换前备份目录为 `${REMOTE_BACKUP}`；后续运行验证失败时，先退出新 demo，再恢复该备份。
+manifest 校验、旧应用退出检查或帮助命令失败时，不得把临时目录当作正式包使用。切换前备份目录为 `${REMOTE_BACKUP}`；后续运行检查失败时，先退出新 demo，再恢复该备份。
 
-## 3. non-ROS 最小验证
+## 3. non-ROS 运行检查
 
 ```bash
 X5_IP=192.168.1.12  # 改成实际板卡地址
@@ -100,13 +98,13 @@ ssh "root@${X5_IP}" "cd /root/demo && ./can_demo --help >/tmp/can_demo.help"
 ssh "root@${X5_IP}" "cd /root/demo && ./sensor_demo --help >/tmp/sensor_demo.help"
 ```
 
-相机验证时只启动一个相机入口。
+检查相机时只启动一个相机入口。
 
-终端 A：SSH 到 X5 板端并运行 `sensor_demo`：
+终端 A：SSH 到 X5 板端，以 `--rtsp` 启用默认关闭的 RTSP 输出：
 
 ```bash
 X5_IP=192.168.1.12  # 改成实际板卡地址
-ssh "root@${X5_IP}" "cd /root/demo && ./sensor_demo"
+ssh "root@${X5_IP}" "cd /root/demo && ./sensor_demo --rtsp"
 ```
 
 终端 B：在开发机运行 `ffprobe` 拉一路 RTSP：
@@ -120,11 +118,11 @@ ffprobe -v error -rtsp_transport tcp \
   "rtsp://${X5_IP}:554/PRR"
 ```
 
-期望看到 codec、`width=1280`、`height=1088` 和目标帧率。完成验证后在终端 A 用 `Ctrl+C` 正常退出 demo。
+使用默认配置时应看到 codec、`width=1280`、`height=1088` 和目标帧率；自定义配置时按实际输出尺寸核对。完成检查后在终端 A 用 `Ctrl+C` 正常退出 demo。
 
 ## 4. non-ROS 回滚
 
-如果切换后最小验证失败，先退出新 demo，再恢复最近一次备份：
+如果切换后运行检查失败，先退出新 demo，再恢复最近一次备份：
 
 ```bash
 X5_IP=192.168.1.12  # 改成实际板卡地址
@@ -136,7 +134,7 @@ ssh "root@${X5_IP}" "\
   mv \"\$latest_bak\" /root/demo"
 ```
 
-回滚后重新执行 `./sensor_demo --help`、`./imu_reader_demo --help` 和一路 RTSP 拉流验证。
+回滚后重新执行 `./sensor_demo --help`、`./imu_reader_demo --help` 和一路 RTSP 拉流检查。
 
 ## 5. ROS2 install 预检
 
@@ -162,9 +160,9 @@ ssh "root@${X5_IP}" "test -f /opt/ros/humble/setup.bash && pgrep -a cam-service"
 
 保持 `cam-service` 运行；部署前只退出旧的 `robobaton_sensors_node` 或其他相机应用。
 
-## 6. ROS2 上传、校验、切换与 smoke
+## 6. ROS2 上传、校验、切换与启动检查
 
-ROS2 使用与 non-ROS 相同的顺序：唯一临时目录、完整 archive checksum、解包后 runtime manifest、检查旧应用、备份旧目录、原子切换、help/smoke，失败时恢复最近备份。
+ROS2 使用与 non-ROS 相同的顺序：唯一临时目录、完整 archive checksum、解包后 runtime manifest、检查旧应用、备份旧目录、原子切换、环境与版本命令检查，失败时恢复最近备份。
 
 ```bash
 X5_IP=192.168.1.12  # 改成实际板卡地址
@@ -237,9 +235,9 @@ fi
 rm -f "${ARCHIVE}" "${ARCHIVE}.sha256"
 ```
 
-archive checksum 覆盖完整 install tree 的传输内容；runtime `abi_manifest.sha256` 覆盖包内声明的 runtime/ABI 子集。两者都必须通过。切换前的旧包备份为 `${REMOTE_BACKUP}`，ROS2 topic smoke 或后续运行验证失败时，先退出新节点，再恢复该备份。
+archive checksum 覆盖完整 install tree 的传输内容；runtime `abi_manifest.sha256` 覆盖包内声明的 runtime/ABI 子集。两者都必须通过。切换前的旧包备份为 `${REMOTE_BACKUP}`，ROS2 topic 命令或后续运行检查失败时，先退出新节点，再恢复该备份。
 
-## 7. ROS2 最小验证
+## 7. ROS2 运行检查
 
 终端 A：SSH 到 X5 并运行 ROS2 节点：
 
@@ -261,11 +259,11 @@ ros2 topic echo /robobaton/cam0/camera_info --once
 ros2 run robobaton_4p_ros2_demo robobaton_imu_rate_monitor
 ```
 
-完成验证后在终端 A 用 `Ctrl+C` 正常退出节点。
+完成检查后在终端 A 用 `Ctrl+C` 正常退出节点。
 
 ## 9. ROS2 回滚
 
-如果切换后最小验证失败，先退出新 ROS2 节点，再恢复最近一次备份：
+如果切换后运行检查失败，先退出新 ROS2 节点，再恢复最近一次备份：
 
 ```bash
 X5_IP=192.168.1.12  # 改成实际板卡地址

@@ -1,8 +1,8 @@
 # 数据合同
 
-本页记录用户可以依赖的数据格式、字段和时间语义。未公开的物理方位、坐标系、外参和硬同步能力均明确列为限制，不在文档中伪造。
+本页记录用户可以依赖的数据格式、字段和时间语义。物理方位、坐标系、外参和硬同步的使用限制分别在相关章节说明。
 
-参数与字段描述当前公开合同；支持范围、吞吐和持续录制限制见{ref}`能力与验证边界 <capability-verification-boundary>`。
+接口结构与所有权见[API 参考](api-reference.md)，配置和使用步骤见[non-ROS 使用](../usage/non-ros-demo.md)与[ROS2 使用](../usage/ros2-demo.md)。
 
 ## 相机图像与 RTSP
 
@@ -28,7 +28,7 @@
 | `camera_count` | 当前帧组内的相机数量，完整四目为 `4`。 |
 | `group_id` | 帧组序号。 |
 | `group_timestamp_ns` | 帧组时间戳，单位 `ns`。 |
-| `max_skew_ns` | 当前帧组实际观测到的触发捕获时间跨度，单位 `ns`；测试曝光中点偏移不改变此值。 |
+| `max_skew_ns` | 帧组内最早和最晚的触发时间估计之差，单位 `ns`。 |
 | `items[i].camera_id` | 软件 ID `0..3`，依次对应物理 CAM1..CAM4。 |
 | `items[i].frame_id` | 归一化后的帧 ID。 |
 | `items[i].timestamp_ns` | 单路帧时间戳，单位 `ns`。 |
@@ -41,24 +41,17 @@
 |---|---|---|
 | `vin_lpwm` | 所有相机入口唯一支持的触发 | 时间戳表示触发时刻估计；缺少有效捕获信息即停止，不以到帧时间兜底。 |
 
-相机时间戳统一为 `CLOCK_REALTIME` 系统时间（Unix epoch，单位 ns）。关闭曝光中点测试时，表示所选路径的 LPWM 触发时间估计，不是到帧或曝光中心。启动配置 `camera_timestamp_path` 选择 `official`（默认）或 `observer`；直接使用库时在启动前设置 `SC132_TIMESTAMP_PATH`，未设置也默认 `official`。IMU 默认仍为 `host`。切换必须停止后重启；非法值启动失败，两路径均不向另一条回退，无运行时热切换。
+V2 相机只使用 `official` 时间戳路径，交付 `CLOCK_REALTIME` Unix 纳秒形式的 LPWM 触发时刻估计；它不是到帧时刻、回调时刻或曝光中点。捕获时间元数据无效或时间戳处理失败时停止采集，不用当前时间兜底。
 
-- `official`（默认）：根据同帧时间元数据估计 LPWM 触发时刻，再转换为 realtime；物理误差上界未知。`reserved[SC132_GROUP_TIMING_VALID]=0`，`reserved[SC132_GROUP_UNCERTAINTY_NS]=UINT32_MAX`，不能按 observer 的有界映射标记使用。元数据非法或时间计算失败时停止采集。
-- `observer`（显式诊断／精度选择）：提供有界触发时间映射，要求匹配的 X5 系统、实时调度权限和 `/dev/mem` 只读权限；权限不足时启动失败。捕获观测窗口严格限制为 `500µs`，超限、捕获缺失或匹配失败时停止采集。该窗口是计算准入限制，不是实测物理同步精度。
+`SC132_GROUP_TIMING_VALID=0` 与 `SC132_GROUP_UNCERTAINTY_NS=UINT32_MAX` 表示未知物理误差，不代表图像载荷无效，也不证明同步。默认每路先丢弃 30 帧 warmup，不向用户交付；包括关闭 warmup 后的首帧在内，每个交付帧都须有有效时间元数据。
 
-采集可用性与时间准确度应分别判断：默认 official + host 不提供物理时间误差上界；有界 timing validity 为 `0` 不表示图像载荷无效，也不能证明或否定物理同步。非法元数据、传输或设备故障仍会报错，不能据此承诺任意负载下无丢帧或持续采集。
+组时间是各路交付时间的最小值；`max_skew_ns` 表示组内触发时间估计跨度，不代表曝光或相机/IMU 对齐精度。non-ROS 诊断、RTSP 输入、保存图像和 ROS2 图像时间戳沿用交付值。时间戳随运行中的系统校时变化并允许回拨。
 
-frame-set 模式默认先丢弃每路 `30` 帧 warmup，不向应用交付这些帧。每个交付帧仍须满足所选路径的时间检查，关闭 warmup 不豁免首帧。
-
-相机 RAW→realtime 转换中，observer 的时钟桥观测窗口上限为 `200µs`，最多三次尝试后仍超限则失败；official 使用实际测得的时钟桥，不因该窗口过宽而停止，也不把触发时间替换为当前时间或宣称有限精度。真实时钟读取失败、非法时钟值或算术错误仍失败。此区别不改变 IMU 输出桥或 TMST 的 `200µs` 样本映射限制。
-
-配组使用所选触发 RAW 估计，再为整组使用同一次 RAW→realtime 转换。组时间是各路交付时间的最小值；`max_skew_ns` 表示所选触发估计的差异，不代表曝光或相机/IMU 对齐精度。non-ROS 诊断、RTSP 输入、保存图像和 ROS2 图像时间戳沿用交付值，默认是 realtime 触发估计，测试模式是估算曝光中点。系统校时可使时间戳回拨，不强制递增；IMU 时间戳模式独立于相机路径。
-
-official 不受 observer 的 `500µs` 捕获窗口和 `200µs` 转换窗口限制；`max_skew_ns`、配组、帧超时和保存限制仍然有效，所选估计的时间差仍可能导致丢组或停止。
+`max_skew_ns`、配组、帧超时和保存准入仍生效；时间估计差异、错误或负载均可能导致丢组或停止。
 
 ### 逐帧曝光观测
 
-每个交付帧的 `sc132_frame_info_t.exposure` 保留一份最新 ISP 曝光观测；保留帧引用后再次读取不会被后续帧覆盖。`status=1`（ESTIMATED）仅是该帧附带的曝光估计，不保证传感器实际生效帧；源帧号相等也不能证明曝光参数与该帧同步生效。没有误差上界，自动曝光收敛或光照突变时相邻值可能明显变化。观测失败或时长非法时 `status=0`（UNAVAILABLE），其余字段全零，不沿用旧值；默认图像照常交付，开启曝光中点测试时则停止采集。
+`sc132_frame_info_t.exposure` 保存随帧固定的最新 ISP 曝光观测。`status=1`（ESTIMATED）是估计，不证明传感器在该帧实际应用了此曝光，也没有误差上界。自动曝光收敛或光照突变时，相邻值可能明显变化。观测不可用时，`status=0`（UNAVAILABLE），其余字段全零，不沿用旧值；默认配置下图像继续交付。
 
 | 字段 | 语义 |
 |---|---|
@@ -67,7 +60,7 @@ official 不受 observer 的 `500µs` 捕获窗口和 `200µs` 转换窗口限�
 | `source_frame_id` / `source_timestamp` | SDK 当前帧标识；timestamp 为 opaque 源值，不当作 RAW 或 realtime。可与 `raw_frame_id` 对照，但不等于已证明参数生效帧。 |
 | `observed_raw_ns` | 查询完成时 `CLOCK_MONOTONIC_RAW`，不是曝光起点或终点。 |
 
-默认公开 `timestamp_ns` 是触发时刻估计；测试开关可改为“触发时间＋半曝光时长”，但不宣称真实曝光中点，因为触发到积分起点尚未校准。bag `/cameraN/frame_metadata` 和 tee `camN/frames.jsonl` 中的 `exposure` 保留这些字段。MP4 `exposure.jsonl` 记录输入帧的相机、原始/归一化帧号、组号、组/逐路交付时间及曝光；它可能包含未编码保存的输入帧，应按相机及 `group_timestamp_ns // 1000 * 1000` 对照该路 timestamp CSV，不直接把源帧号当文件帧索引。ROS2 `/robobaton/camN/exposure`（`std_msgs/msg/String`，Reliable KeepLast(8)）发布 `robobaton_exposure_v1` JSON，含 `camera_id/sequence/frame_id/raw_frame_id/timestamp_ns/exposure`；按相机与 `timestamp_ns` 对照 Image `header.stamp`。系统回拨可能重复 stamp，需保留序列与采集边界，不能承诺仅靠 stamp 全局唯一。整数 JSON 必须无损解析。
+bag `/cameraN/frame_metadata` 和 tee `camN/frames.jsonl` 保留 `exposure`。MP4 `exposure.jsonl` 记录相机、原始/归一化帧号、组号、组/逐路交付时间和曝光，也可能包含未编码保存的输入帧；按相机及 `group_timestamp_ns // 1000 * 1000` 对照该路 timestamp CSV，不把源帧号当文件帧索引。ROS2 `/robobaton/camN/exposure`（`std_msgs/msg/String`，Reliable KeepLast(8)）发布 `robobaton_exposure_v1` JSON，含 `camera_id/sequence/frame_id/raw_frame_id/timestamp_ns/exposure`；按相机与 `timestamp_ns` 对照 Image `header.stamp`。校时回拨可能产生相同时间戳，须保留序列与采集边界。JSON 整数须无损解析。
 
 MP4 sidecar 的顶层键为 `camera_id/raw_frame_id/frame_id/group_id/group_timestamp_ns/camera_timestamp_ns/exposure`；逐路交付时间字段名是 `camera_timestamp_ns`，不同于 ROS2 JSON 的 `timestamp_ns`。读取时先判断 `exposure.status`，再取 `duration_ns`；`source_timestamp` 不用于对齐 Unix 时间。
 
@@ -78,30 +71,12 @@ non-ROS `sensor_demo` 的 `camera.auto_exposure` 为布尔值、默认 `true`；
 
 库每次 `sc132_start_frame_set()` 启动读取一次 `SC132_AUTO_EXPOSURE=1|0` 和十进制 `SC132_EXPOSURE_TIME_US`，未设置时默认为 `1` / `2000`。`sensor_demo` 始终将 YAML 显式值或默认值写入环境，覆盖继承环境；省略 YAML 键也不会保留环境控制。配置仅在启动时生效，改变后须停止并重启应用。YAML 示例见 {ref}`non-ROS 配置 <non-ros-yaml>`。
 
-手动曝光启动时，每路先丢弃 `3` 帧过渡帧，即使普通 warmup 关闭也如此。这不证明后续每帧参数的实际生效身份，逐帧 `exposure` 仍遵守上文估计值合同。bag `/robobaton/session_config` 的 `auto_exposure` / `exposure_time_us` 记录请求值，不是实测曝光。该功能与 `camera.test_exposure_midpoint` 独立，不修改时间戳公式、C ABI 或 SONAME，不宣称真实曝光中点。
-
-(test-exposure-midpoint)=
-### 曝光中点时间戳测试开关
-
-`libsc132.so` 提供 `SC132_TEST_EXPOSURE_MIDPOINT` 曝光中点测试开关。默认关闭；启动前设为 `1` 开启，设为 `0` 或取消变量恢复原逻辑，无 C ABI、SONAME 或软件版本变更。
-
-```bash
-SC132_TEST_EXPOSURE_MIDPOINT=1 ./cam_demo
-SC132_TEST_EXPOSURE_MIDPOINT=0 ./cam_demo
-```
-
-每次 `sc132_start_frame_set()` 启动时读取一次，运行中不切换。未设置、空值、`0/false/FALSE/off/OFF/no/NO` 均关闭，其他非空值开启。改变环境后须停止并重新启动进程/采集；ROS2 需把该变量传入节点或 launch 进程。
-
-non-ROS 联合入口 `sensor_demo` 也可在 `config/sensor_config.yaml` 中设置 `camera.test_exposure_midpoint: true|false`，随包及自动生成的配置默认 `false`。显式 YAML 值覆盖环境变量；省略该键才保留环境变量控制。修改配置后重启应用生效；`cam_demo` 不读取该 YAML，ROS2 仍使用环境变量。见 {ref}`non-ROS YAML 配置 <non-ros-yaml>`。
-
-开启时逐路 `timestamp_ns = realtime 触发时间 + floor(exposure.duration_ns / 2)`，使用该帧冻结的最新 ISP 观测，忽略触发到积分起点的延迟，不用主机当前时间、到帧时间或 opaque 源时间。frame info 与 frame-set item 一致；组时间取调整后各路时间的最小值。non-ROS 保存/RTSP、ROS2 Image/CameraInfo 和 exposure 消息沿用这些值，消费端不得再加一次半曝光。曝光不可用、时长为零或加法溢出时停止采集，不静默退回触发时间。
-
-配组放行和 `max_skew_ns` 仍使用原触发 RAW，reserved RAW/generation/uncertainty 也不偏移；因此测试模式的组时间与 RAW 审计时间有意表示不同事件。此模式只是未补偿延迟的曝光中点估计，不保证实际生效曝光、误差上界或硬件同步精度。
+手动模式每路丢弃 `3` 帧过渡帧，即使普通 warmup 已关闭。bag `/robobaton/session_config` 的 `auto_exposure` / `exposure_time_us` 记录请求值，不是实测曝光。手动设置不改变时间戳语义、C ABI 或 SONAME。
 
 
 ## IMU
 
-使用 IMU 前，请确保设备运行与当前应用配套的官方系统版本，并按[系统烧录说明](../ops/system-flashing.md)更新系统。仅重建或部署应用不会更新系统，也不能替代所需的系统升级。应用、公开头文件与运行库须成套使用；启动失败时按[故障排查与升级](../ops/fix-and-upgrade.rst)处理，不要混用不同交付版本。`host` 和 `tmst` 均由同一运行库支持，无需分别构建。
+使用 IMU 前，请确保设备运行与当前应用配套的官方系统版本，并按[系统烧录说明](../ops/system-flashing.md)更新系统。仅重建或部署应用不会更新系统，也不能替代所需的系统升级。应用、公开头文件与运行库须成套使用；启动失败时按[故障排查与升级](../ops/fix-and-upgrade.rst)处理，不要混用不同交付版本。
 
 | 项目 | 合同 |
 |---|---|
@@ -110,12 +85,12 @@ non-ROS 联合入口 `sensor_demo` 也可在 `config/sensor_config.yaml` 中设�
 | FIFO watermark | 固定 `1` |
 | 缓冲容量 | `buffer_capacity=4096` 默认；只接受 `256..8192` 的 2 次幂 |
 | 无效六轴载荷策略 | `allow-counted` 默认计数后继续；`strict` 遇无效载荷失败；不是时间精度策略 |
-| 时间戳模式 | 启动配置 `timestamp_mode`：`ICM42670_TIMESTAMP_MODE_HOST=0`（默认）或 `ICM42670_TIMESTAMP_MODE_TMST=1`；应用 `imu_timestamp_mode` 接受 `host` 或 `tmst` |
+| 时间戳 | 应用固定为 `host`，C 配置为 `ICM42670_TIMESTAMP_MODE_HOST=0` |
 
 | 字段 | 单位与语义 |
 |---|---|
 | `session_generation` / `sample_sequence` | 会话身份及 FIFO 包序号；按序号核对顺序，跨会话不得混用 |
-| `sample_monotonic_ns` | `CLOCK_MONOTONIC` 主机时间估计，两模式均原样保留；非 Unix 时间、非物理采样沿实测 |
+| `sample_monotonic_ns` | `CLOCK_MONOTONIC` 主机时间估计；非 Unix 时间、非物理采样沿实测 |
 | `observation_monotonic_ns` | 同一 MONOTONIC 域的主机观测；可与 sample 作差，但不等于实际采样延迟 |
 | `estimated_period_ns` | 主机估计周期，不是芯片实测时间戳 |
 | `evidence_id` / `burst_flags` | 会话内 burst 身份；位 `1` 为普通成功 burst，位 `2` 为 STOP 尾部 |
@@ -123,12 +98,10 @@ non-ROS 联合入口 `sensor_demo` 也可在 `config/sensor_config.yaml` 中设�
 | `timestamp_source` | `1=IRQ`、`2=SERVICE`；SERVICE 表示无 IRQ 时的服务观测估计，不伪装为硬件采样沿 |
 | `packet_flags` | 低三位分别为 accel/gyro/temperature valid（`1/2/4`） |
 | `temperature_c` / `accel_mps2[3]` / `gyro_rps[3]` | 摄氏度、`m/s^2`、`rad/s`；`raw` 保存原始六轴/温度值 |
-| `timestamp_mode` | C sample 中数值 `0=HOST`、`1=TMST`；输出 JSON/CSV 使用 `host`/`tmst` |
-| `fifo_tmst` | 普通包为原始 FIFO TMST 低 16 位，FSYNC 标记包为 delta（µs）；零扩展为 u32，不是解绕值或 Unix 时间 |
-| `sample_raw_ns` | host 为 `0`；tmst 为解绕后的 FIFO TMST 映射到 `CLOCK_MONOTONIC_RAW` 的样本时间 |
-| `timestamp_uncertainty_ns` | host 为 `UINT32_MAX`（未知）；tmst 为计算映射 admission 上界，单位 ns，不是物理采样精度证书 |
-
-host 模式保留 MONOTONIC 主机时间估计，不提供物理误差上界。tmst 模式提供由设备采样计数映射得到的 RAW 样本时间及计算不确定度；时间信息缺失、矛盾、过期、歧义或超预算时失败，不回退到 host 或按名义 ODR 补造时间。`200µs` 样本映射准入上限是计算边界，不是实测物理精度；独立 FSYNC 诊断不提供触发—样本关联。
+| `timestamp_mode` | C sample 中为 `0`，JSON/CSV 为 `host` |
+| `fifo_tmst` | 普通包为 FIFO 原始低 16 位，FSYNC 标记包为 delta（µs）；零扩展为 u32，不是 Unix 时间 |
+| `sample_raw_ns` | `0` |
+| `timestamp_uncertainty_ns` | `UINT32_MAX`（未知物理误差） |
 
 ### FSYNC 独立诊断
 
@@ -136,34 +109,34 @@ host 模式保留 MONOTONIC 主机时间估计，不提供物理误差上界。t
 
 sample 提供六个诊断字段：`fifo_header`、`fsync_flags`、`fsync_sequence`、`fsync_raw_ns`、`fsync_uncertainty_ns`、`fsync_delta_us`。`fifo_header` 保留原始包头；应用应按 `fsync_flags` 判断诊断状态，位值为 `1=ENABLED`、`2=TAGGED`、`4=TIME_VALID`、`8=UNRESOLVED`。FSYNC 标记样本的 `fifo_tmst` 和 `fsync_delta_us` 表示微秒差值，不是绝对采样时间；普通样本的事件序号为零，标记事件的 `fsync_sequence` 在会话内递增。没有有效边沿时间时，`fsync_raw_ns=0`、`fsync_uncertainty_ns=UINT32_MAX`，不得解释为零误差。
 
-`fsync_raw_ns` 是独立 RAW 域边沿诊断，未用于改写 host 主时间戳或自动匹配相机帧。host 模式的诊断映射失败会保留未解析标记并继续正常采集；tmst 模式仍要求有效映射并在失败时停止。bag/ROS2 的 `robobaton_imu_timing_v3` 与 MP4 `imu.csv` 保留六字段，不新增独立 FSYNC 文件。诊断值不保证无帧延迟长尾或物理同步 ≤1 ms。
+`fsync_raw_ns` 是独立 RAW 域边沿诊断，不改写 IMU 时间戳，也不自动关联相机帧。`UNRESOLVED` 表示该事件没有可用的边沿时间，不影响普通采集继续进行。bag／ROS2 timing topic 与 MP4 `imu.csv` 保留六字段，无独立 FSYNC 文件。此诊断不保证逐帧延迟上界、波形修正或 ≤1 ms 物理同步。
 
 ### Web 姿态预览输入
 
-`GET /api/v1/info` 保留软件 `version` 和应用会话身份；当前 Web 服务报告 `web_implementation: "rust"`、`webrtc_stack: "str0m"` 和 `webrtc_version: "0.24.1"`。WebRTC 版本由 `webrtc_version` 读取，不再提供旧 Go/Pion 的 `pion_version` 字段；这些实现信息不改变软件版本或 SO ABI。
+`GET /api/v1/info` 返回软件版本 `version` 和当前应用会话标识 `application_session_id`。
 
-`sensor_demo` 的 IMU SSE 使用 **`schema_version: 2`**，不保留旧 `sample_timestamp_ns` / `host_timestamp_ns` 别名。SSE `session_id` 与 `/api/v1/info.application_session_id` 标识同一应用会话，`source_generation` 标识 producer 会话，`sample_sequence` 为原生样本序号；没有名为 `sequence` 的 SSE 字段。所有 u64 字段用十进制字符串传输，避免 JavaScript 精度损失。
+`sensor_demo` 的 IMU SSE 使用 **`schema_version: 2`**，不提供 `sample_timestamp_ns` / `host_timestamp_ns` 别名。SSE `session_id` 与 `/api/v1/info.application_session_id` 标识同一应用会话，`source_generation` 标识 producer 会话，`sample_sequence` 为原生样本序号；没有名为 `sequence` 的 SSE 字段。所有 u64 字段用十进制字符串传输，避免 JavaScript 精度损失。
 
-时间字段显式区分 `sample_realtime_ns`、`sample_monotonic_ns`、`sample_raw_ns`、`observation_monotonic_ns`、`burst_complete_raw_ns` 和 `estimated_period_ns`。`timestamp_mode` 为 `host` 或 `tmst`；host 的 `timestamp_uncertainty_ns` 为 JSON `null`（没有误差上界），tmst 为计算映射准入上界。保留 `source_generation`、`evidence_id`、`burst_flags`、`packet_flags`、`timestamp_source`、`fifo_tmst` 及 `bridge_monotonic_ns`、`bridge_raw_ns`、`bridge_realtime_ns`、`bridge_uncertainty_ns`。不能跨 RAW/MONOTONIC 直接作差；不要为未提供的诊断字段补造零值。
+SSE 保留 `sample_realtime_ns`、`sample_monotonic_ns`、`sample_raw_ns`、`observation_monotonic_ns`、`burst_complete_raw_ns`、`estimated_period_ns`、`source_generation`、`evidence_id`、`burst_flags`、`packet_flags`、`timestamp_source`、`fifo_tmst` 和桥字段。`timestamp_mode` 为 `host`，`timestamp_uncertainty_ns` 为 JSON `null`，不能跨 RAW/MONOTONIC 直接作差。
 
-`attitude_accel_mps2`（`m/s²`）和 `attitude_gyro_rps`（`rad/s`）仍为三个元素数组，只供浏览器姿态预览；原始 `accel_mps2` / `gyro_rps`、数值/趋势、原生采样与保存不变。姿态积分和连续性使用所选原生时钟：host 的 MONOTONIC sample 或 tmst 的 RAW sample，不使用 realtime，避免墙钟调整污染积分。
+三元数组 `attitude_accel_mps2` 和 `attitude_gyro_rps` 只供姿态预览，不改变原始六轴数据、采样率或保存内容。
 
 姿态预览数组经过低通滤波，不代表单次原始样本；默认 800→50Hz 配置下低频群延迟约 64ms。时间戳表示当前输入样本，不补偿滤波延迟。无效输入的姿态数组元素为 JSON `null`；时间不递增、序号重置或大于 100ms 原生样本缺口后，预览重新开始，不合成缺失样本。预览不提供零偏校准、绝对航向或振动整流误差消除保证。
 
-公共库与独立 `icm42670_reader`、`imu_reader_demo` 均不转 Unix 时间。两模式都保留原生 MONOTONIC，tmst 另提供 RAW sample 与不确定度。`IMU_TIMING_SUMMARY` 分开报告 `timestamp_hz`（即使 tmst 模式仍为主机赋予的 MONOTONIC 跨度）与 `acquisition_hz`（普通非 STOP burst 的独立 RAW 端点及端点末包序号）；后者须 `acquisition_valid=yes` 且至少两个普通 burst。任一频率均不能单独证明物理采样精度或完整性。
+库与独立 reader 不转换 Unix 时间。`IMU_TIMING_SUMMARY` 区分 MONOTONIC 时间戳速率 `timestamp_hz` 和独立采集速率 `acquisition_hz`；后者需 `acquisition_valid=yes` 且至少两个普通 burst。频率不能单独证明精度或完整性。
 
 ### 输出侧 realtime 桥接与时间元数据
 
-`sensor_demo` 保存和 ROS2 输出适配层按模式选原生 sample：host 使用 `sample_monotonic_ns`，桥接 MONOTONIC→REALTIME；tmst 使用 `sample_raw_ns`，桥接 RAW→REALTIME。每个新 `(session_generation,evidence_id,timestamp_mode)` 观测一次桥，同 burst 复用；原生 MONOTONIC 主机字段和 RAW burst 观测均不改写。桥最多尝试三次，所选原生时钟的前后括号宽度超过 `200000ns` 时拒绝，全部失败则输出失败。`bridge_uncertainty_ns` 为括号半宽向上取整，独立于 tmst 样本映射 admission，不是物理采样精度或相机/IMU 同步误差上界。后续 burst 照实保留墙钟回拨，不强制递增。
+保存与 ROS2 将 `sample_monotonic_ns` 转换为 realtime，原生字段不改写；时钟转换失败会导致输出失败。`bridge_uncertainty_ns` 为时钟观测窗口半宽向上取整，不是物理误差上界。输出如实保留墙钟回拨。
 
 bag `/imu/data` 与 ROS2 IMU/Temperature 的 `Header.stamp` 使用显式转换的 realtime。bag `/robobaton/imu/timing`（`std_msgs/String`）及 ROS2 同名 topic（`std_msgs/msg/String`，Reliable KeepLast(256)）逐样本保存 `robobaton_imu_timing_v3` JSON：
 
-- 时钟声明：host 的 `sample_clock` 与 `bridge_clock` 为 `CLOCK_MONOTONIC`，tmst 为 `CLOCK_MONOTONIC_RAW`；`output_clock=CLOCK_REALTIME`，`burst_complete_clock=CLOCK_MONOTONIC_RAW`；
+- 时钟声明：`sample_clock` 和 `bridge_clock` 为 `CLOCK_MONOTONIC`，`output_clock=CLOCK_REALTIME`，`burst_complete_clock=CLOCK_MONOTONIC_RAW`；
 - 身份：`generation`、`sample_sequence`、`evidence_id`、`burst_flags`；
-- 时间与来源：`sample_monotonic_ns`、`sample_realtime_ns`、`burst_complete_raw_ns`、`observation_monotonic_ns`、`estimated_period_ns`、`timestamp_source`、`packet_flags`，以及 `timestamp_mode`（`host`/`tmst`）、`fifo_tmst`、`sample_raw_ns`、`timestamp_uncertainty_ns`；
-- 桥观测：`bridge_monotonic_ns`（仅 host；tmst 为零）、`bridge_raw_ns`（仅 tmst；host 为零）、`bridge_realtime_ns`、`bridge_uncertainty_ns`。不得把 RAW 桥基点标为 MONOTONIC，也不得跨时钟作差。
+- 时间与来源：`sample_monotonic_ns`、`sample_realtime_ns`、`burst_complete_raw_ns`、`observation_monotonic_ns`、`estimated_period_ns`、`timestamp_source`、`packet_flags`、`timestamp_mode`、`fifo_tmst`、`sample_raw_ns`、`timestamp_uncertainty_ns`；
+- 桥观测：`bridge_monotonic_ns`、`bridge_raw_ns`（零）、`bridge_realtime_ns`、`bridge_uncertainty_ns`。
 
-MP4 `imu.csv` 的 `sample_realtime_ns` 是输出 realtime；保留原生时间、身份、burst、来源、桥基点/半宽、温度和 raw 六轴列（generation 列名为 `session_generation`）。新增 selector 列为 `timestamp_mode,fifo_tmst,sample_raw_ns,timestamp_uncertainty_ns,bridge_clock,bridge_raw_ns`。host 的 RAW sample 为零、样本不确定度未知；tmst 独立保留原始 MONOTONIC 估计。FSYNC 诊断复用既有 timing topic/IMU CSV 与 sample callback，无独立 sidecar、触发—样本关联或 `200µs` 物理精度保证。曝光观测与曝光中点测试开关可用于两种相机路径，official 不确定度仍未知。共同 Unix epoch 不代表物理同步。
+MP4 `imu.csv` 同样保留 realtime、原生时间、身份（`session_generation`）、burst、来源、桥观测、温度与原始六轴。FSYNC 诊断不提供触发到相机帧的关联。共同 Unix epoch 不代表物理同步。
 
 JSON 时间戳和序号必须无损读取为整数；epoch 纳秒超过 IEEE-754 安全整数范围，普通 JavaScript `JSON.parse` 会舍入，应使用无损整数解析器。
 
@@ -181,7 +154,7 @@ JSON 时间戳和序号必须无损读取为整数；epoch 纳秒超过 IEEE-754
 
 | 输出 | 合同 |
 |---|---|
-| ROS bag | `sensor_demo --record-bag <absolute .bag>` 保存四路 JPEG 图像、相机参数和 IMU 数据；不完整压力/异常运行使用显式 `.partial.bag` recovery 文件。 |
+| ROS bag | `sensor_demo --record-bag <absolute .bag>` 保存四路 JPEG 图像、相机参数和 IMU 数据；未完成或异常退出的录制使用显式 `.partial.bag` recovery 文件。 |
 | MP4 session | 四路 H.264 MP4、四路 timestamp CSV、扩展 `imu.csv`、输入 `exposure.jsonl`、`camera_params.yaml`、`session_status.json`、`publication_receipt.json`；无 FSYNC 文件。 |
 | MP4 路径冲突 | 配置的 final 目录或同名 `.partial` 已存在时，实际输出自动切到同级 `<name>-YYYYMMDDTHHMMSSZ[-NNNN]`；以 `SENSOR_MP4_RESULT path=` 为准。 |
 | `.partial` | 保留 recovery namespace；`.partial` MP4 session 可提取排查，但不声明为 complete。 |
@@ -190,13 +163,13 @@ MP4只支持H.264与完整四路mask0x0f，不与bag/frame-skip同时启用。ca
 
 bag 消息的 payload 与记录时刻分开：图像及首帧 CameraInfo 的 `header.stamp` 保留相机 realtime 捕获时间；IMU payload 保留 realtime sample stamp。bag record time 是写入时的 `CLOCK_REALTIME`，不是采样时刻；系统回拨时保留真实回拨，不强制非递减。session config 的 `camera_timestamp_domain`、`imu_timestamp_domain`、`record_timestamp_domain` 均为 `"realtime"`。
 
-bag `/robobaton/session_config` 另记录启动 `camera_timestamp_path` 与 `imu_timestamp_mode`。同一二进制支持相机 `official|observer` 与 IMU `host|tmst` 的四种组合，默认 `official + host`；启动前选择，停止并重启后才能切换。选择方式见 [non-ROS 使用](../usage/non-ros-demo.md) 与 [ROS2 使用](../usage/ros2-demo.md)。
+bag `/robobaton/session_config` 另记录 `camera_timestamp_path: official` 与 `imu_timestamp_mode: host`。
 
 MP4 CSV 索引属于 realtime 系统时间轴，但其精度与逐路原始值的区别如上；容器播放时间仍是相对/名义时间，不是 Unix epoch。编码/容器不能接受的时间回拨会报错并保留不完整产物，不伪造递增时间；持续录制前应先完成系统校时。
 
-保存完整性按 recorder 分别判断；bag complete 不单独证明 IMU 无无效载荷。动态 MP4 使用 `imu_health_scope=callback_window`，完整性仅覆盖录制的回调窗口，不要求停止共享采集，也不认证窗口外数据。启动自动会话使用 `imu_health_scope=producer_session`，须在应用正常退出后结合最终 health、实际接收与写入计数、连续序号和错误状态判断。停止范围内完整交付不代表所有物理样本完整，曝光覆盖率另查；完整判定与恢复说明见[数据保存](../usage/save-data-guide.md)。
+保存完整性按 recorder 分别判断；bag complete 不单独证明采集端没有无效 payload。动态 MP4 的 `imu_health_scope=callback_window` 仅覆盖本次录制回调窗口，不认证窗口外完整性；启动自动会话的 `imu_health_scope=producer_session` 须在应用正常退出后结合最终 health 判断。应核对有效健康结果、连续序号、接收与保存数量及错误计数，不能只看文件是否可读。停止范围内完整不代表所有物理样本完整，曝光覆盖率另查；见[数据保存](../usage/save-data-guide.md)。
 
-bag 过载只对完整四路组统一保留或丢弃，已由写入线程领取的组不再丢弃。默认最小间隔 `10` 使用连续 `source_group_order`，而不是 `group_id`；没有满足间隔要求的组可丢弃时，停止并排空为可读 partial，非零退出。任何丢组均为 `data_complete=false`。主动隔组保存要求显式最小间隔 `2`，详见[保存队列说明](../usage/save-data-guide.md)。
+bag 过载只对完整四路组统一保留/丢弃。默认最小间隔 `10` 使用连续 `source_group_order` 而不是 `group_id`；没有满足丢组规则的候选时停止并排空为可读 partial，非零退出。任何丢组均为 `data_complete=false`，丢组策略不能恢复被丢弃的源数据。主动隔组保存要求显式最小间隔 `2`，详见[保存队列说明](../usage/save-data-guide.md)。
 
 `rosbag_info.py --freq` 统计 record time，`--header-freq` 单列已保存消息的 `Header.stamp`；都不能单独证明采集无丢失。采集、接收、保存与回读计数必须分别核对；保存序列连续仍可能遗漏源数据头尾。
 
@@ -226,7 +199,7 @@ ROS2 QoS：
 
 ROS2 raw `Image.step` 表示行 stride；`data.size()` 包含 Y/UV buffer 的对齐空间，可能大于紧凑 `width * height * 3 / 2`。订阅端不得按紧凑 NV12 假设直接索引 UV 平面。
 
-ROS2 Header 不是发布时刻。相机使用所选 realtime 触发估计（或显式曝光中点估计）；IMU/Temperature 使用所选的逐 burst MONOTONIC→REALTIME 或 RAW→REALTIME 桥。timing JSON 保留原生 MONOTONIC、独立 RAW、模式、身份及正确标注的桥观测。照实保留墙钟回拨，不转换为仿真 `/clock`；共同 epoch 不提供物理同步。
+ROS2 Header 不是发布时刻。相机使用 realtime 触发时间估计；IMU/Temperature 使用由原生 MONOTONIC 时间转换的 realtime。timing JSON 保留原生 MONOTONIC、独立 RAW、模式、身份及桥观测。时钟回拨如实保留，不转换为仿真 `/clock`；共同 epoch 不代表物理同步。
 
 ROS2不发布RTSP、TF外参、标定或触发—样本关联。一般可视化优先compressed，普通RGB/BGR工具未必直接支持NV12。
 

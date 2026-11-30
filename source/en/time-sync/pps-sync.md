@@ -50,7 +50,7 @@ PPS_DEV=/dev/ppsN
 ppstest "$PPS_DEV"
 ```
 
-The following output-format example is quoted from the [official LinuxPPS documentation](https://docs.kernel.org/driver-api/pps.html) for field interpretation, not a measurement from this product. Actual timestamps and sequences will differ:
+The following output-format example is quoted from the [official LinuxPPS documentation](https://docs.kernel.org/driver-api/pps.html) for field interpretation. Actual timestamps and sequences will differ:
 
 ```text
 source 0 - assert 1186592699.388832443, sequence: 364 - clear  0.000000000, sequence: 0

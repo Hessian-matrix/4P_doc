@@ -1,7 +1,7 @@
 # Hardware Connection and Safety
 
 ```{warning}
-Connect camera harnesses and UART with power off. UART1/UART7 use `3.3V` logic; DEBUG_UART uses `1.8V`. Never apply 5V TTL or RS-232 levels or back-feed power. Pin numbers and signal order are shown below; check physical interface labeling, peer voltage, and common ground before wiring. UART power-pin load ratings and hot-plug conditions still await confirmation; do not assume UART hot-plug support.
+Connect camera harnesses and UART with power off. UART1/UART7 use `3.3V` logic; DEBUG_UART uses `1.8V`. Never apply 5V TTL or RS-232 levels or back-feed power. Pin numbers and signal order are shown below; check physical interface labeling, peer voltage, and common ground before wiring. Do not hot-plug UART or use its power pins to supply peripherals.
 ```
 
 (wiring-diagram)=
@@ -42,16 +42,16 @@ Camera physical interfaces map to software as follows:
 | CAM3 | cam2 / camera ID 2 | `556` | `/robobaton/cam2` |
 | CAM4 | cam3 / camera ID 3 | `557` | `/robobaton/cam3` |
 
-RTSP uses `/PRR`, H.264 by default with optional H.265. Native NV12 output is `1280x1088`, with full-frame scaling to `640x480`/`720x480`/`1280x720`; rotation `90/270` swaps width and height. Camera A/B horizontal FOV is `126.6°`/`96.8°`, and vertical FOV is `148.4°`/`115.6°`; see [Product Introduction](Product_Introduction.md) for the remaining camera specifications.
+RTSP uses `/PRR`, H.264 by default with optional H.265. Native NV12 output is `1280x1088`, with full-frame scaling to `640x480`/`720x480`/`1280x720`; rotation `90/270` swaps width and height. Camera A/B horizontal FOV remains `148.4°`/`115.6°`; see [Product Introduction](Product_Introduction.md) for the remaining camera specifications.
 
 ## Power, Hot-Plug, and Thermal
 
 | Item | Public conclusion |
 |---|---|
-| Main-board power | Confirmed XT30 input range: `9~27V DC`; follow physical polarity markings. Full-load current, reverse-feed protection, and the USB-C power role still await confirmation. Use only a power supply confirmed compatible by product support; do not treat the USB-C data interface as a power input. |
+| Main-board power | XT30 input range: `9~27V DC`; follow physical polarity markings. Use only a power supply confirmed compatible by product support. Do not treat the USB-C data interface as a power input, and prevent back-feeding. |
 | Camera FPC / coaxial cable | Connect with power off; hot-plug is not supported. |
-| UART | UART1/UART7 use `3.3V`; see the diagram and table below for pin numbers and signal order. Power-pin load ratings and hot-plug conditions await confirmation. Wire with power off by default; no hot-plug promise. |
-| Thermal | The fan is connected at the factory. Keep heatsink and airflow clear; verify V2 thermal control and full-load cooling on the actual system. |
+| UART | UART1/UART7 use `3.3V`; see the diagram and table below for pin numbers and signal order. Wire with power off. Do not hot-plug or use power pins to supply peripherals. |
+| Thermal | The fan is connected at the factory. Use the supplied fan and keep heatsink and airflow clear. |
 
 ## UART
 

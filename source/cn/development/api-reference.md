@@ -2,7 +2,7 @@
 
 本页覆盖当前公开头文件的C ABI/API。版本getter无需硬件初始化；运行健康getter在采集终态可查询，包括已取得的失败stop诊断。示例仅展示集成生命周期，应用负责业务消费与运行等待。
 
-公开接口的支持范围、吞吐和持续录制限制见{ref}`能力与验证边界 <capability-verification-boundary>`；编译或包校验通过不代表所有运行条件下的数据完整性。
+图像布局、曝光观测和时钟域见[数据合同](data-contracts.md)；应用配置见[non-ROS 使用](../usage/non-ros-demo.md)与[ROS2 使用](../usage/ros2-demo.md)。
 
 ## 发布版本查询
 
@@ -38,9 +38,9 @@ const char *rtsp_version = prrtsp_get_version();
 | `sc132_frame_set_t` | 同一组四路帧、`group_id`、`group_timestamp_ns` 和实际观测到的 `max_skew_ns`。 |
 | `sc132_frame_set_config_t` | frame-set callback、相机数量、尺寸、超时和配组放行 skew 上限。 |
 
-公开相机 `timestamp_ns` 与 `group_timestamp_ns` 使用 `CLOCK_REALTIME` Unix 纳秒，跟随系统校时并允许回拨。启动前设置 `SC132_TIMESTAMP_PATH=official|observer`，未设置时默认 `official`；非法值启动失败，切换须停止并重启，无热切换或失败回退。`official` 根据同帧时间元数据估计触发时刻，物理误差上界未知，`SC132_GROUP_TIMING_VALID` 为 `0`、`SC132_GROUP_UNCERTAINTY_NS` 为 `UINT32_MAX`，不表示图像无效。`observer` 提供有界映射，要求匹配的 X5 系统、实时调度权限及 `/dev/mem` 只读权限，捕获观测窗口超过 `500µs` 或匹配失败时停止。默认时间戳是触发估计；显式 {ref}`曝光中点测试开关 <test-exposure-midpoint>` 增加半曝光，不是已认证物理中点。详见[时间数据合同](data-contracts.md)。
+相机 `timestamp_ns` 和 `group_timestamp_ns` 是 `CLOCK_REALTIME` Unix 纳秒，随系统校时变化并允许回拨。V2 只支持 `official` 时间戳路径，表示 LPWM 触发时刻估计，不是到帧、回调或曝光中点。详见[数据合同](data-contracts.md)。
 
-相机按组 RAW→realtime 转换时，observer 的时钟桥观测窗口上限为 `200µs`，三次尝试仍超限即失败；official 使用实际测得的时钟桥，不因该窗口过宽而退出，也不以当前时刻替代触发时间或宣称有限精度。真实时钟读取、非法时钟值及算术错误仍失败。IMU 输出桥与 TMST 的 `200µs` 限制不变。
+捕获时间元数据无效或时间戳处理失败时停止采集，不以当前时刻替代触发时间估计。
 
 ABI 3.0 在 `sc132_frame_info_t` 尾部增加 `exposure`（`sc132_exposure_info_t`）。`sc132_frame_get_info()` 接受当前 `sizeof(info)` 或不含 `exposure` 的旧前缀尺寸，只写调用方声明的尺寸并原样返回 `struct_size`；新 consumer 必须与新头文件/SO 成套使用。
 
@@ -113,7 +113,7 @@ typedef void (*sc132_frame_set_callback_t)(
 | `sequence` | 每路软件采集序号，启动时清零；首个交付值不保证为零，可能有缺口，各路不必相同。 |
 | `frame_id` | 归一化后的帧号，同一输出组内一致。不是保存文件的帧索引。 |
 | `raw_frame_id` | SDK 输出图像元数据中的原始帧号；此处 raw 不表示 RAW10 像素。 |
-| `timestamp_ns` | 默认是该路 LPWM 触发沿映射后的 realtime Unix 时间，单位 ns，允许校时回拨；测试模式增加该帧半曝光时长，不是到帧、callback 或 IRQ 时间。 |
+| `timestamp_ns` | 默认是该路 LPWM 触发时间估计，映射至 realtime Unix 时间（ns），允许校时回拨；不是到帧、callback 或 IRQ 时间。 |
 | `y_data` | Y 亮度平面的只读 CPU 虚拟地址。 |
 | `uv_data` | UV 色度平面的只读 CPU 虚拟地址；NV12 为交错 U/V，不是 NV21 的 V/U。 |
 | `y_phys` / `uv_phys` | 对应平面的物理/DMA 地址，供兼容的硬件接口使用，不能当 CPU 指针解引用。 |
@@ -146,7 +146,7 @@ Y、UV 必须分别使用各自地址；不能假设两平面连续、UV 从 `y_
 | `source_timestamp` | SDK 的 opaque 源时间值，不定义为 RAW/realtime，不能用于 Unix 时间对齐。 |
 | `observed_raw_ns` | 查询完成时的 `CLOCK_MONOTONIC_RAW`，单位 ns；不是积分开始或结束时刻。 |
 
-保留同一帧后再次读取，观测不会被后续帧覆盖；这仍不证明该帧实际生效曝光。触发到积分起点尚未校准，测试模式的“触发时间＋半曝光时长”只是估算中点，不能认定为真实曝光中点，也不要对已调整的 `timestamp_ns` 重复加半曝光。详见[曝光观测合同](data-contracts.md#逐帧曝光观测)。
+保留同一帧后再次读取，曝光观测不会被后续帧覆盖；该值不证明此帧实际生效曝光，也不能据此推算物理曝光中心。详见[曝光观测合同](data-contracts.md#逐帧曝光观测)。
 
 #### 帧组和条目字段
 
@@ -155,7 +155,7 @@ Y、UV 必须分别使用各自地址；不能假设两平面连续、UV 从 `y_
 | `struct_size` | 库输出的帧组结构大小。 |
 | `camera_count` | 正常帧组中的有效条目数量，四目为 `4`，单摄诊断为 `1`。 |
 | `group_id` | 当前采集会话的输出组序号，当前实现从零开始；不是硬件触发计数或单帧帧号。 |
-| `group_timestamp_ns` | 本组各路交付 realtime 时间的最小值，单位 ns；默认是触发时间，测试模式是估算曝光中点，不能代替所有逐路时间。 |
+| `group_timestamp_ns` | 本组各路交付 realtime 时间的最小值，单位 ns；不能代替逐路时间。 |
 | `max_skew_ns` | 本组实际触发捕获时间跨度，即最大值减最小值，单位 ns；不是配置阈值或曝光同步误差。 |
 | `items` | 最多四项，仅前 `camera_count` 项有效，按启用相机紧凑排列。 |
 | `reserved` | 部分槽位已定义为组时间审计元数据，见下表。 |
@@ -166,14 +166,14 @@ Y、UV 必须分别使用各自地址；不能假设两平面连续、UV 从 `y_
 
 | `reserved[]` 槽位 | 公开宏 | 含义 |
 |---|---|---|
-| 0 | `SC132_GROUP_RAW_LO` | 本组最早所选触发 RAW 估计的低 32 位：有界 observer 映射或 official IRQ 派生估计。 |
+| 0 | `SC132_GROUP_RAW_LO` | 本组最早的 RAW 触发估计低 32 位。 |
 | 1 | `SC132_GROUP_RAW_HI` | 同一 RAW 时间的高 32 位。 |
-| 2 | `SC132_GROUP_UNCERTAINTY_NS` | observer 为含 skew 的组映射不确定度，单位 ns；official 为 `UINT32_MAX`（未知），均不宣称物理精度。 |
+| 2 | `SC132_GROUP_UNCERTAINTY_NS` | `UINT32_MAX`（未知）。 |
 | 3 | `SC132_GROUP_GENERATION` | 采集 generation，区分会话，禁止跨 generation 混配。 |
-| 4 | `SC132_GROUP_TIMING_VALID` | observer 用 `SC132_GROUP_TIMING_MAGIC` 标记有界映射元数据；official 为 `0`，不得当作有界有效。 |
+| 4 | `SC132_GROUP_TIMING_VALID` | `0`：没有有限误差上界，不表示图像无效。 |
 | 5..7 | — | 保留，无公开业务含义。 |
 
-有界使用须先检查 `SC132_GROUP_TIMING_MAGIC`；official 值仅是诊断估计，不确定度未知。所选 RAW 估计按下式恢复，它不是 Unix 时间，绝不能把 official 的零 validity 提升为时间证书：
+RAW 触发估计按下式恢复；它不是 Unix 时间，也不证明物理同步：
 
 ```c
 uint64_t group_raw_ns =
@@ -192,7 +192,7 @@ callback 内同步读取无需额外 retain，也不能释放库持有的借用�
 | 公开出口 | 结构与字段映射 |
 |---|---|
 | SC132 C 接口 | 上述帧组/单帧结构，保留独立 Y/UV 地址、plane size、stride/vstride 和曝光观测。 |
-| ROS2 `image_raw` | `sensor_msgs/msg/Image`：`header.stamp` 为逐路交付时间（默认触发时间，测试模式为估算曝光中点），`width/height` 为有效尺寸，`encoding="nv12"`，`is_bigendian=false`，`step=stride`；`data` 是完整 Y buffer 后接完整 UV buffer 的副本。 |
+| ROS2 `image_raw` | `sensor_msgs/msg/Image`：`header.stamp` 为逐路交付时间，`width/height` 为有效尺寸，`encoding="nv12"`，`is_bigendian=false`，`step=stride`；`data` 是完整 Y buffer 后接完整 UV buffer 的副本。 |
 | ROS2 `image_raw` 布局限制 | 消息没有独立的 vstride/plane-size 字段；不能按紧凑布局推导 UV 起点或截断数据。详见[ROS2 数据合同](data-contracts.md#ros2-topics)。 |
 | ROS2 曝光 | 独立的 `/robobaton/camN/exposure` JSON，不嵌入标准 Image。 |
 | ROS2 `compressed` | `sensor_msgs/msg/CompressedImage`，当前为 JPEG，不是 NV12 内存布局。 |
@@ -274,9 +274,9 @@ non-ROS 头文件：`include/icm42670_driver.h`；ROS2：`include/robobaton_4p_r
 
 状态为 `OK=0`、`INVALID_ARGUMENT=-1`、`INVALID_STATE=-2`、`IO_ERROR=-3`、`INTERNAL_ERROR=-4`（宏前缀 `ICM42670_STATUS_`）。
 
-`icm42670_config_t` 全为 u32：`struct_size, sample_rate_hz, fifo_watermark_samples, buffer_capacity, sample_drop_policy, timestamp_mode, fsync_diagnostics, reserved[1]`。使用 `ICM42670_CONFIG_INIT`：默认 `800Hz`、watermark `1`、buffer `4096`、`ALLOW_COUNTED`、`ICM42670_TIMESTAMP_MODE_HOST=0`；`ICM42670_TIMESTAMP_MODE_TMST=1` 选择 TMST。ODR 仅 `25/50/100/200/400/800/1600`；watermark 必须为 `1`，buffer 为 `256..8192` 的 2 次幂，reserved 为 `0`。非法 mode 拒绝；创建 handle 时设置，切换需停止、重建 handle 并重启采集，不自动回退到另一模式。`ALLOW_COUNTED`/`STRICT` 仅控制无效六轴载荷，不控制时间精度。同一运行库支持两种模式。
+`icm42670_config_t` 全为 u32：`struct_size, sample_rate_hz, fifo_watermark_samples, buffer_capacity, sample_drop_policy, timestamp_mode, fsync_diagnostics, reserved[1]`。使用 `ICM42670_CONFIG_INIT`：默认 `800Hz`、watermark `1`、buffer `4096`、`ALLOW_COUNTED`、`ICM42670_TIMESTAMP_MODE_HOST=0`（V2 唯一支持值）。ODR 接受 `25/50/100/200/400/800/1600`；watermark 必须为 1，buffer 是 256..8192 的 2 次幂，reserved 为 0。`ALLOW_COUNTED` 和 `STRICT` 只控制无效六轴载荷的处理。
 
-`icm42670_sample_t` 包含 u32 `struct_size/session_generation`，u64 `sample_monotonic_ns/sample_sequence`，u32 `burst_flags/fifo_tmst`，u64 `evidence_id/burst_complete_raw_ns/observation_monotonic_ns/estimated_period_ns`，u32 `timestamp_source/packet_flags`，double `temperature_c/accel_mps2[3]/gyro_rps[3]`，16-byte `raw`（int16 温度、accel[3]、gyro[3]、reserved），随后为 u64 `sample_raw_ns` 与 u32 `timestamp_uncertainty_ns/timestamp_mode`；ABI6 尾部新增 u32 `fifo_header/fsync_flags`、u64 `fsync_sequence/fsync_raw_ns`、u32 `fsync_uncertainty_ns/fsync_delta_us`，sample 共 `192 bytes`。`fifo_tmst` 在普通包中是原始 u16 FIFO TMST，在 FSYNC 标记包中是 delta（µs），均零扩展为 u32。两模式均保留原始 MONOTONIC 主机估计和独立 RAW burst 完成值，禁止跨时钟直接作差。host 的 `sample_raw_ns=0`，`timestamp_uncertainty_ns=UINT32_MAX`；TMST 提供映射后的 RAW 样本时间及计算不确定度，`200µs` 映射准入上限不代表物理精度。公开库不转换为 Unix 时间；输出应用另行桥接所选原生时钟并保留对应桥基点。字段、flags 和输出 schema v3 见[IMU 数据合同](data-contracts.md#imu)，最终健康字段见下文；FSYNC 不提供触发—相机帧关联。
+`icm42670_sample_t` 共 192 字节，含 u32 `struct_size/session_generation`，u64 `sample_monotonic_ns/sample_sequence`，u32 `burst_flags/fifo_tmst`，u64 `evidence_id/burst_complete_raw_ns/observation_monotonic_ns/estimated_period_ns`，u32 `timestamp_source/packet_flags`，double `temperature_c/accel_mps2[3]/gyro_rps[3]`，16 字节 `raw`（int16 温度、accel[3]、gyro[3]、reserved），u64 `sample_raw_ns`，u32 `timestamp_uncertainty_ns/timestamp_mode`，u32 `fifo_header/fsync_flags`，u64 `fsync_sequence/fsync_raw_ns`，u32 `fsync_uncertainty_ns/fsync_delta_us`。`fifo_tmst` 仍保留 FIFO 原始计数或 FSYNC 标签的微秒差值；它不是样本时间戳。`sample_raw_ns=0`，不确定度为 `UINT32_MAX`。不要将独立 RAW burst 观测与 MONOTONIC 样本时间直接相减。见 [IMU 数据合同](data-contracts.md#imu)。
 
 config 为 32 bytes，`fsync_diagnostics=1` 默认启用独立诊断；只能取 `0/1`，`reserved[1]` 须零。六字段与 flags 的语义见[FSYNC 数据合同](data-contracts.md#fsync-独立诊断)。
 
@@ -410,4 +410,4 @@ int open_rtsp(prrtsp_stream_t **stream) {
 
 `libsc132.so`、`libicm42670.so`、`libprrtsp.so`、公开头文件和 demo 程序必须来自同一公开交付包。不要把当前 `.so` 单独替换到未迁移程序；ROS2 install 路径使用 `RoboBaton_4P_ROS2_demo` 自身携带的公开头文件、运行库和 manifest，不要与 non-ROS `/root/demo` 运行包混用。
 
-当前库集合为 `libicm42670.so.6.0.0` / `ICM42670_X5_6.0`、`libsc132.so.3.0.0` / `LIBSC132_3.0`、`libprrtsp.so.2.0.1` / `LIBPRRTSP_2.0`。移除 ICM42670 旧 `.2`/`.3`/`.4`/`.5` 和 SC132 旧 `.2` 库，成套重建全部 consumer，不保留跨 major 别名；ROS2 不携带 PRRTSP。应用包不替代所需的官方系统更新。
+当前库集合为 `libicm42670.so.6.0.0` / `ICM42670_X5_6.0`、`libsc132.so.3.0.0` / `LIBSC132_3.0`、`libprrtsp.so.2.0.1` / `LIBPRRTSP_2.0`。移除 ICM42670 旧 `.2`/`.3`/`.4` 和 SC132 旧 `.2` 库，成套重建全部 consumer，不保留跨 major 别名；ROS2 不携带 PRRTSP。应用包不替代所需的官方系统更新。

@@ -21,7 +21,7 @@ For release boundaries, versions, and compatibility, see [Product Version and Co
 English browser workspace: four cameras, attitude, six-axis telemetry, and recording controls share one homepage. Images, values, and recording state are interface examples; use the current device state.
 ```
 
-The supplied system starts the combined application automatically at boot. See {ref}`First Power-On <first-boot-web>` and [non-ROS Demo Usage](../usage/non-ros-demo.md) for operation. Use the top-right `CH` / `EN` toggle to switch language. Attitude is a browser six-axis fusion preview, not proof of absolute heading or hardware synchronization.
+The supplied system starts the combined application automatically at boot. See {ref}`First Power-On <first-boot-web>` and [non-ROS Demo Usage](../usage/non-ros-demo.md) for operation. Use the top-right `CH` / `EN` toggle to switch language. Attitude is a browser six-axis fusion preview, not an absolute-heading or hardware-synchronization measurement.
 
 **Phone and tablet preview**: connect the mobile device to the same LAN with network access to the board, then open the device page in its browser to preview four cameras, attitude, and six-axis data. No dedicated app is required. Narrow screens stack the panels vertically; see {ref}`First Power-On <first-boot-web>` for connection steps and browser limits.
 
@@ -55,7 +55,7 @@ The supplied Ethernet cable is for testing and temporary connections, not reliab
 | IMU | TDK ICM-42670-P; native `25/50/100/200/400/800/1600Hz`, default `800Hz`; unsupported rates are explicitly rejected |
 | USB | USB-C 3.0 |
 | Ethernet | Gigabit Ethernet, GH1.25 8P connector |
-| CAN | SH1.0 2P connector, CAN FD supported |
+| CAN | SH1.0 2P connector |
 | TF card slot | Supports up to 512 GB |
 | Other interfaces | User UART × 2, PPS input × 1, DEBUG UART × 1 |
 | Dimensions | 55 × 40 × 23 mm |
@@ -66,7 +66,7 @@ The supplied Ethernet cable is for testing and temporary connections, not reliab
 
 `CAM1`–`CAM4` map to software `cam0`–`cam3` in order; camera A / B FOV specifications are listed above. See [Hardware Connection and Safety](hardware-and-safety.md#camera-interface).
 
-Cameras support only full four-camera operation or single-sensor diagnostics, not 2/3 cameras; rotation `180` requires `30fps`. Supported parameters do not guarantee sustained target rates, lossless delivery of all data, or long recording under arbitrary loads. See {ref}`Capability and Verification Boundaries <capability-verification-boundary>` for limits.
+Cameras support only full four-camera operation or single-sensor diagnostics, not 2/3 cameras; rotation `180` requires `30fps`.
 
 ## Dimensions and mounting holes
 

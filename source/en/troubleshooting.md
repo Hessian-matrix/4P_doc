@@ -5,7 +5,7 @@
 | Item | Content |
 |---|---|
 | Symptom | `sensor_demo` is running, but the page is unreachable, a camera waits for a keyframe/freezes, or six-axis data is stale. |
-| Check | Verify the complete matched runtime package. Check effective `web.enabled`, `rtsp.enabled`, H.264 configuration, `web=degraded` logs, and source errors. Allow both HTTP TCP 80 (or the explicit port) and media UDP/TCP 8189. Inspect services occupying ports without stopping other services. |
+| Check | Confirm matching `bin/sensor_web` and SOs in the runtime. Check effective `web.enabled`, `rtsp.enabled`, H.264 configuration, `web=degraded` logs, and source errors. Allow both HTTP TCP 80 (or the explicit port) and media UDP/TCP 8189. Inspect services occupying ports without stopping other services. |
 | Normal result | Only Web is enabled by default; decoded frames keep increasing for all cameras and fresh IMU values arrive. Disabled RTSP has no listener; Web does not depend on RTSP. |
 | Common causes | Mixed artifacts, 80/8189 conflicts, routing/firewall issues, unsupported Web H.265, unsupported actual H.264 profile/level, source startup failure, or no fresh telemetry for 500ms. |
 | Recovery / info to collect | Verify and deploy the whole package. Use an explicit alternate port for conflicts, without taking over services. Collect versions, effective configuration, source/Web logs, browser version, per-camera decoded/lost/decoder stats, and network details. `decoder: unknown` means diagnostics are unavailable, not proven software decoding or hardware failure. Anonymous HTTP is for trusted LANs; do not expose it publicly for diagnosis. |
@@ -188,30 +188,26 @@ For full image integration, interactive configuration, and log paths see [Wi-Fi 
 | Common causes | Insufficient client software-decode/render throughput; four-channel H.265 may still exceed client capability. |
 | Recovery / info to collect | Switch to a player with H.265 hardware decode, or drop from `30fps` to `25fps` and reduce the number of channels; collect client model, player, codec, and frame rate. |
 
-## Camera Has No Bounded LPWM Map
+## Invalid Same-Frame Camera Timestamp
 
-`missing bounded LPWM clock mapping; fail closed` means the selected `camera_timestamp_path=observer` could not obtain a valid trigger time. Retain the complete error line, actual startup configuration, camera channel, and runtime/system versions; check the matched system and runtime permissions. Do not substitute arrival time for trigger time or widen admission limits to hide errors.
+`invalid official same-frame timestamp` means that frame's trigger-time estimate is unavailable. Keep the complete reason line, actual startup configuration, and camera channel. Do not substitute arrival time for trigger time. `SC132_GROUP_TIMING_VALID=0` and uncertainty `UINT32_MAX` normally indicate unknown error, not invalid imagery.
 
-Observer is an explicit diagnostic/precision option with a `500µs` capture-window limit and `200µs` output-projection admission limit; exceeding them stops capture. Default `official` does not stop for those two limits, but invalid timing information, device faults, and transport failures still fail. `invalid official same-frame timestamp` means the same-frame trigger estimate is unavailable. Retain the selected mode and complete reason line rather than automatically switching modes for recovery. Official bounded timing validity `0` and uncertainty `UINT32_MAX` mean unknown accuracy, not invalid imagery or physical synchronization. No mode guarantees sustained operation under arbitrary loads or changes the IMU timestamp contract.
-
-For rejected selector values or read-only parameter errors, use exactly top-level `camera_timestamp_path: observer|official` and `imu_timestamp_mode: host|tmst` (defaults camera official + IMU host), CLI `--camera-timestamp-path`/`--imu-timestamp-mode`, or the same top-level ROS2 parameters. Stop/restart to change; ROS2 `ros2 param set` cannot hot-switch them. Updating the application does not change an old YAML's explicit observer setting; inspect actual configuration and CLI. All four combinations are supported, without automatic startup fallback. See [non-ROS Usage](usage/non-ros-demo.md) and [ROS2 Usage](usage/ros2-demo.md).
+Startup configuration accepts only top-level `camera_timestamp_path: official` and `imu_timestamp_mode: host`. Check YAML and CLI; ROS2 reads the corresponding parameters only at startup. See [non-ROS Usage](usage/non-ros-demo.md) and [ROS2 Usage](usage/ros2-demo.md).
 
 ## IMU Has No Data or Is Abnormal
 
 | Item | Content |
 |---|---|
-| Check | First gracefully exit other IMU acquisition applications, then run `./imu_reader_demo --sample-rate-hz 800 --count 800 --print-metrics --imu-timestamp-mode host` (or select `tmst` after stopping). Check the complete matched runtime package and a compatible delivered system. Updating the application does not upgrade the system. |
-| Normal contract | MONOTONIC host estimates and RAW burst observations remain separate in both modes. Host has `sample_raw_ns=0` and uncertainty `UINT32_MAX`; tmst adds mapped RAW sample time without replacing MONOTONIC. Count is a STOP threshold and final totals may exceed it; standalone CLI does not convert to Unix time. |
-| Common causes | System/application incompatibility, another acquisition application still running, insufficient permissions, invalid configuration, or device I/O/acquisition errors. Do not mix system components, compete for device access, or bypass permission checks. Timestamp modes do not automatically fall back after failure. |
-| Retain | Full startup/exit logs, exit status, `IMU_TIMING_SUMMARY`, final `IMU_RUNTIME_HEALTH`, and actual sequences/payloads. Keep final diagnostics even when normal shutdown fails. Check reported record/ACK counts and `transport_complete`; these fields do not prove delivery of every physical sample. |
+| Check | First exit other IMU acquisition applications normally, then run `./imu_reader_demo --sample-rate-hz 800 --count 800 --print-metrics`. Check the complete matched runtime package and a compatible delivered system. Updating the application does not upgrade the system. |
+| Normal contract | MONOTONIC host estimates and RAW burst observations remain separate. `sample_raw_ns=0`, and uncertainty is `UINT32_MAX`; `--count` is the sample threshold for requesting shutdown, so the final count may be larger. The standalone CLI does not convert to Unix time. |
+| Common causes | Incompatible system/application pairing, another acquisition application still running, insufficient runtime privileges, invalid configuration, or device I/O/acquisition errors. Do not mix system components, compete for device access, or bypass permission checks. |
+| Retain | Full startup/exit logs, exit status, `IMU_TIMING_SUMMARY`, final `IMU_RUNTIME_HEALTH`, and actual sequences/payloads. Retain terminal diagnostics even after failed normal shutdown. Compare reported record/ACK counts and `transport_complete`; these do not prove delivery of every physical sample. |
 
 `timestamp_hz` describes host-assigned times; `acquisition_hz` is an independent acquisition-rate observation, usable only with `acquisition_valid=yes`. Neither proves physical precision. Do not subtract across MONOTONIC/RAW domains. Treat failed time conversion for saving or ROS2 as an output failure rather than changing timestamps to conceal errors. See [IMU Data Contracts](development/data-contracts.md#imu).
 
-Missing, contradictory, stale, ambiguous, or out-of-budget tmst timing information stops acquisition. Its `200µs` time-mapping admission limit is not a physical-accuracy guarantee and must not be widened to hide errors. Saving/ROS2 use host MONOTONIC→REALTIME or tmst RAW→REALTIME; verify `bridge_clock`, separate `bridge_monotonic_ns`/`bridge_raw_ns`, and schema `robobaton_imu_timing_v3`. The camera selection does not change these IMU contracts or provide FSYNC frame association. See {ref}`Capability and Verification Boundaries <capability-verification-boundary>` for supported scope.
-
 ## Unavailable Exposure Observations
 
-Read bag frame metadata, MP4 `exposure.jsonl`, or ROS2 `/robobaton/camN/exposure`. `status=0` zeros other fields; default images continue, while exposure-midpoint test mode stops. `status=1` is only the latest ISP estimate, not certified applied-frame exposure or true exposure midpoint. Join input/encoded frames by camera/group time, not sidecar row or source frame ID as MP4 index. Current software has no FSYNC association option, topic, or sidecar.
+Check bag frame metadata, MP4 `exposure.jsonl`, or ROS2 `/robobaton/camN/exposure`. `status=0` means unavailable and all other fields are zero; image delivery continues in the default configuration. `status=1` is the latest ISP estimate, not proof of the exposure applied to that frame or the actual exposure midpoint. Match input and encoded frames by camera and group time, not by sidecar row or source frame ID.
 
 ## UART Has No Data
 

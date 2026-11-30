@@ -32,7 +32,7 @@ command -v ntpq
 
 Both `ntpd` and `ntpq` are preinstalled. A running process is not proof of synchronization; follow [Check Synchronization Status](#check-synchronization-status) to confirm peer selection and synchronization state.
 
-Without a usable time source, the date may still show an initial value such as year `2000`; `ntpq -pn` may have no association, and `ntpq -c rv` may show `leap_alarm` / `sync_unspec` / `stratum=16`. These indicate an unsynchronized system clock, not failed sensor acquisition. Check networking, DNS, and the chosen source, or configure a trusted LAN source below. Synchronize before recording, not by manually setting time during acquisition. Automatic synchronization guarantees no fixed convergence time, UTC accuracy, or sustained lock. Check before every recording; see {ref}`Current Acceptance Scope <public-runtime-acceptance>` for scope.
+Without a usable time source, the system may still show initial year `2000`, no association in `ntpq -pn`, and `leap_alarm` / `sync_unspec` / `stratum=16` in `ntpq -c rv`. This means unsynchronized time, not failed sensor acquisition. Check networking, DNS, and the chosen source, or configure a trusted LAN source below. Synchronize before recording, not by manually setting time during acquisition.
 
 ## Check the Default Timezone
 
@@ -196,12 +196,12 @@ chmod +x /root/x5_sync_time.sh
 | Primary NTP server | `0.pool.ntp.org` |
 | Fallback NTP server | `202.118.1.81` |
 | Runtime DNS | `223.5.5.5, 223.6.6.6`, written to `/tmp/resolv.conf` by default |
-| `ntpq` peer-selection verification timeout | `90 s` |
+| `ntpq` daemon synchronization timeout | `90 s` |
 | Timezone | `Asia/Shanghai` |
 | RTC | If `hwclock` exists, write and re-verify in UTC; can disable with `--no-rtc` |
 | Service behavior | Keep `cam-service`; stop `phc2sys` and the current `ntpd`; do not stop `ptp4l` unless `--stop-ptp4l` is explicitly used |
 
-The script first runs one `ntpdate -u -b` against the primary server, then falls back to the fallback server on failure; after that it starts the `ntpd` matching the board's existing configuration and waits for `ntpq -pn` to show a selected `*` peer. `--server` and `--fallback-server` only select the one-shot `ntpdate` calibration source and do not rewrite the persistent `ntpd` configuration; the peer selected by `ntpq` is governed by the board's existing `ntpd` configuration.
+One-shot calibration uses the primary server first and tries the fallback on failure, then resumes continuous discipline using the board's existing `ntpd` configuration. Success requires both a selected `*` peer in `ntpq -pn` and a synchronized system state in `ntpq -n -c rv`. `--server` and `--fallback-server` choose only the one-shot clock source and do not rewrite the persistent `ntpd` configuration.
 
 ### Verify
 
@@ -209,10 +209,11 @@ The script first runs one `ntpdate -u -b` against the primary server, then falls
 date
 date -u
 ntpq -pn
+ntpq -n -c rv
 command -v hwclock >/dev/null 2>&1 && hwclock -r -u
 ```
 
-`date` and `date -u` should reflect the new system time; `ntpq -pn` should show a selected `*` peer. The `*` only proves that `ntpd` selected a peer, not a guarantee of sync accuracy, offset, or jitter. `hwclock` runs only when the tool exists on the system.
+`date` and `date -u` should reflect the new system time. The `*` in `ntpq -pn` only shows that a peer was selected; also verify `sync_ntp`, no `leap_alarm`, and a nonzero system peer. Synchronization status does not guarantee accuracy, offset, or jitter. Run `hwclock` only if the tool is available.
 
 ### Custom Server
 
@@ -236,10 +237,10 @@ These two server parameters select only the current one-shot calibration. For pe
 
 | Code | Meaning |
 |---:|---|
-| `0` | One-shot sync succeeded and `ntpq` peer selection was verified; or with explicit `--allow-unverified`, one-shot sync succeeded but `ntpq` was unavailable |
+| `0` | One-shot sync succeeded and both peer selection and NTP system synchronization were verified; or with explicit `--allow-unverified`, one-shot sync succeeded but `ntpq` was unavailable |
 | `1` | Dependency, service, network, NTP, or RTC operation failed |
 | `2` | One-shot sync succeeded but `ntpq` was unavailable and the persistent daemon verification did not complete; earlier system time, RTC, timezone, resolver, and service changes may already have taken effect |
-| `3` | `ntpq` is available but no selected `*` peer appeared within the timeout; earlier system time, RTC, timezone, resolver, and service changes may already have taken effect |
+| `3` | `ntpq` is available but daemon synchronization was not verified within the timeout; earlier system time, RTC, timezone, resolver, and service changes may already have taken effect |
 
 ### Troubleshooting
 

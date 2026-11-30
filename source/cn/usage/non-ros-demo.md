@@ -2,7 +2,7 @@
 
 [`RoboBaton_4p_demo`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/tree/V2_main) 是面向用户的 V2 non-ROS 公开源码仓库。联合入口 `sensor_demo` 提供四路 SC132 相机网页预览、ICM-42670-P 六轴/温度、惯性姿态预览，以及 ROS1 bag / H.264 MP4 录制；另有独立相机 RTSP、四路拼接 RTSP、IMU、UART 和 SocketCAN CAN 示例。
 
-参数支持范围不等于任意负载下的持续吞吐或零丢失保证。请分别检查最终状态与实际数据，见{ref}`能力与验证边界 <capability-verification-boundary>`。
+持续帧率取决于编码、网络和存储负载。录制结束后按[保存指南](save-data-guide.md)核对结果和实际文件。
 
 ## 1. 目录和运行包
 
@@ -57,8 +57,7 @@ non-ROS 联合入口的网页工作台（中文界面示例）。画面、数值
 
 **移动端效果预览**：手机或平板接入与板卡互通的同一局域网后，可直接用浏览器打开上述设备地址，无需安装 App 或 SSH 登录。窄屏面板纵向排列，可滚动查看四路相机、姿态与六轴数据；自动播放受限时点击“点击播放”。网络、WebRTC/H.264 解码支持和移动设备性能会影响流畅度，不保证任意手机四路同时流畅。连接步骤见{ref}`首次上电 <first-boot-web>`。网页录制仍保存到板端，不是手机本机录像。
 
-**选择预览网口**：USB、有线和 Wi-Fi 客户端分别打开对应网口的板端 IPv4 地址。连接板卡热点后，可在板端用 `ip -4 addr show wlan0` 查看地址。默认监听 `0.0.0.0`，支持服务启动后配置的地址。新版 Web 运行包只在接收 HTTP 请求的板端地址上提供该会话的 WebRTC UDP 和被动 TCP 候选，不自动跨网口切换；更换网络或地址后，用新地址重新打开页面。显式绑定单个地址时只服务该地址。需要同时放通 TCP `80` 和 UDP/TCP `8189`，仅用于可信隔离网络。
-UDP 媒体经该板端地址所属的接口发出；HTTP 和被动 TCP 仍使用系统路由。默认最多 8 路 WebRTC 视频会话，每颗相机最多 2 路，因此三个网页不能同时各看四路。
+**选择预览网口**：使用 USB、有线或 Wi-Fi 时，打开对应网口的板端 IPv4 地址。连接板卡热点后，可在板端运行 `ip -4 addr show wlan0` 查看 Wi-Fi 地址。默认最多 8 路 WebRTC 视频会话，每颗相机最多 2 路。预览需要 TCP `80` 和 UDP/TCP `8189`，仅在可信隔离网络使用。
 
 右上角语言按钮用 `CH` / `EN` 表示切换目标：中文页面显示 `EN`，英文页面显示 `CH`；默认中文，本浏览器允许本地存储时记住选择，存储被禁用时仍可在当前页面切换。切换更新文案、动态状态和无障碍提示，不刷新页面、不打断视频或遥测，不重置录制选项、设备录制或已接受的陀螺零偏。刷新仍按下文恢复选项默认值并清除校准，但会保留可存储的语言选择。“在线文档 / Online Docs”随当前语言在新标签页打开[中文文档](https://4p-docs.readthedocs.io/zh-cn/4pv2.main/)或[英文文档](https://4p-doc-en.readthedocs.io/en/4pv2.main/)；访问在线文档需要互联网，设备页面和切换不依赖互联网。会话 ID、输出路径、API 状态码和设备原始错误保留原值。
 
@@ -102,7 +101,7 @@ TF 必须实际挂载在 `/mnt/sdcard`，缺卡或未挂载会明确失败，**�
 
 CLI/YAML 的 `save_data.save_path` 及默认 `/root/demo/save_mp4/` 不变。已有数据保留在原目录，不会自动移动或删除；固定目录仍受既有符号链接安全检查约束，不能用符号链接绕过路径限制。
 
-关闭网页或断网不会停止录制；重新打开页面并查询实际状态。命令超时不代表设备未执行，不要盲目重发。录制/存储故障结束本次会话并报告失败或 partial，源故障仍可能停止采集。保存读取原生 IMU，不使用网页降频/姿态滤波数据；动态 MP4 的健康范围 `callback_window` 只覆盖本次录制，不证明整个应用会话均无损。启动参数 `--record-bag`、`--record-mp4-dir` 和 YAML `save_data` 自动录制保留；启动自动 MP4 应正常退出应用收尾，不要通过网页提前停录，见{ref}`数据保存 <startup-mp4-web-stop>`。
+关闭网页或断网不会停止录制；请重新打开页面查询状态。命令超时后不要盲目重发。录制使用原生 IMU 数据，不使用网页降频或姿态滤波数据。通过 CLI/YAML 启动的 MP4 应{ref}`正常退出应用 <startup-mp4-web-stop>`收尾；需要在网页独立起停时，请从网页创建会话。
 
 **此页面没有身份认证。** 能访问设备的局域网用户可以开始写盘或停止会话；同源校验不是用户认证。仅用于可信隔离 LAN，不要暴露到公网或不可信网络。更新需成套重建运行包并正常重启应用；不能只替换网页或单个 ELF。
 
@@ -114,7 +113,7 @@ CLI/YAML 的 `save_data.save_path` 及默认 `/root/demo/save_mp4/` 不变。已
 - 趋势固定显示最近 **1 秒**，无时间窗下拉选项。加速度与角速度分别成图，每张图的 X/Y/Z 共用时间轴和纵坐标；纵轴上下限随当前窗口的三轴数据统一自动调整，标注数值刻度，保留原始绝对值，单位见加速度 `m/s²` / 角速度 `rad/s` 标题；横轴为距浏览器当前时刻的秒数。没有均值平滑、扣重力或扣零偏；接收间隔超过 `250ms` 时断线，不外推缺口。只改变有界预览，不改变采样、保存、姿态或连接。紧凑桌面空间不足时在遥测面板内滚动。
 - 趋势图保留完整刻度；空间不足时在遥测面板内滚动，不裁剪视频或曲线。
 - 姿态卡片使用最多 `50Hz` 的滤波六轴输入，显示 Roll/Pitch/相对 Yaw 与设备正轴；原始六轴显示、原生采样和保存数据不变。姿态不可用时显示明确状态，六轴和视频可继续；静置零偏校准与精度边界见下文。预览输入字段见[数据合同](../development/data-contracts.md#web-姿态预览输入)。
-- 硬件解码取决于浏览器、操作系统、驱动和可用解码资源；`unknown` 表示浏览器未报告解码方式，不保证所有浏览器或客户端负载均兼容。
+- 硬件解码取决于浏览器、操作系统、驱动和可用解码资源。`unknown` 表示浏览器未报告解码方式。
 - 页面无身份认证，所有可达用户可能看到视频/IMU；仅用于可信隔离 LAN。HTTP 页面、信令与遥测无传输真实性保护，SRTP 不保护 HTTP 信令；公网或不可信网络须另行配置 HTTPS、认证与访问控制。
 
 ### 姿态预览与静置零偏校准
@@ -174,8 +173,6 @@ cd /root/demo
 - 默认 HTTP 为 TCP `80`，WebRTC 媒体为 UDP/TCP `8189`；仅放通 HTTP 不能保证视频可达。RTSP 开启后使用原端口与路径。`cam_demo`、拼接 demo 和 ROS2 默认不受此切换影响。
 - `rtsp.bps/codec` 同时适用于 Web 与 RTSP；Web 视频仅支持 H.264。H.265 显示 unsupported、不静默转码，HTTP/IMU 可继续。MP4、bag 与 tee 不受网络开关控制；两种网络输出关闭后，仍采集相机与 IMU。
 - 端口冲突、Web 退出或慢客户端只使 Web 降级，不抢占服务、不把 RTSP 当隐藏兜底、不降低原有保存完整性要求。源采集故障仍执行原失败策略。网络恢复自动建立新会话，等待真实关键帧；仅停止的画面不能证明源已停止。
-- 网络拥塞可能导致受影响的预览丢帧并等待下一关键帧，持续不可达可能触发重连，不改变设备录制。
-- 关闭备用连接不影响仍在使用的媒体连接，关闭活动连接可能触发重连。每个 WebRTC 会话最多接纳 64 个不同的远端协议/地址端点，达到上限后拒绝新端点，不驱逐已接纳端点或其他会话。这不表示支持 64 个网页，也不保证无重连或长期零丢帧。
 
 退出时会输出 IMU 摘要：
 
@@ -184,7 +181,7 @@ SENSOR_IMU_RESULT samples=... invalid=... timestamp_duplicates=... timestamp_reg
 ```
 相机 realtime 与保存/ROS2 输出时间允许墙钟回拨；IMU 独立 CLI 统计使用原生 MONOTONIC，不能将两者混用。另查序号、最终健康摘要及实际载荷，不用赋时频率代替采样/完整性判断。
 
-`--imu-sample-drop-policy allow-counted` 为默认策略：六轴载荷无效时计数丢弃，继续采集；`strict` 遇无效载荷即失败。设备、数据格式或时间诊断不一致以及硬件错误在两种策略下均停止。host 无物理误差上界；tmst 的 `200µs` 时间映射准入上限不是物理精度保证。`--imu-start-order camera-first|imu-first` 只控制启动顺序，默认 `camera-first`，不改变时间戳合同。
+`--imu-sample-drop-policy allow-counted` 为默认策略：六轴载荷无效时计数丢弃，继续采集；`strict` 遇无效载荷即失败。设备、数据格式或时间诊断不一致以及硬件错误在两种策略下均停止。`--imu-start-order camera-first|imu-first` 只控制启动顺序，默认 `camera-first`。
 
 (non-ros-yaml)=
 ## 3. YAML 配置
@@ -204,7 +201,6 @@ camera:
   rotate: 0
   auto_exposure: true
   exposure_time_us: 2000
-  test_exposure_midpoint: false
 rtsp:
   enabled: false
   bps: 4000
@@ -231,20 +227,19 @@ save_data:
 
 边界：
 
-- 顶层 `camera_timestamp_path` 接受 `official`（默认）或 `observer`；顶层 `imu_timestamp_mode` 接受 `host`（默认）或 `tmst`，不能放在 `camera`/`imu` 下。CLI `--camera-timestamp-path`、`--imu-timestamp-mode` 覆盖 YAML。切换必须停止后重启，无热切换或失败回退；非法值在硬件启动前拒绝。
+- 发布仅支持相机 `official` 与 IMU `host`。若配置这两个键，使用顶层 `camera_timestamp_path: official` 和 `imu_timestamp_mode: host`；对应 CLI 也只接受这两个固定值。
 
 - `camera.width` / `camera.height` 支持 `1280x1088`（默认）、`640x480`、`720x480`、`1280x720`，两种轴向写法均合法，其余值在启动相机前拒绝。
 - 完整四目路径固定为四路；单颗 sensor 诊断使用 `cam_demo --camera-id`。
 - non-ROS公开帧率集合为25/30/40/50/60fps；默认`30`，其他值在启动相机前拒绝。
 - `camera.auto_exposure` 是布尔值，默认 `true`：忽略曝光时长，使用自动曝光。设为 `false` 后使用 `camera.exposure_time_us`（默认 `2000`），各路增益固定 `1x`，适合需要固定曝光设置的采集。
 - `camera.exposure_time_us` 必须是 `1..4294967295` 的整数微秒值；零、负数、小数、溢出和尾随文本均拒绝。实际可用范围取决于配套系统，相机配置失败即启动失败，不静默回退自动曝光。仅启动时生效，修改后须停止并重启。
-- `camera.test_exposure_midpoint` 默认 `false`；改为 `true` 并重启 `sensor_demo`，图像时间戳使用“触发时间＋半曝光时长”的估算曝光中点。显式 YAML 值优先于 `SC132_TEST_EXPOSURE_MIDPOINT`；配置省略此字段时沿用环境变量（未设置则关闭）。不影响 IMU 时间戳或 bag record time。ROS1 bag 对齐读取图像 `header.stamp`，不要再加半曝光。曝光不可用时停止采集，不宣称已校准的真实曝光中点，详见 {ref}`数据合同 <test-exposure-midpoint>`。
 - `rtsp.codec` 支持 `h264` 和 `h265`。
 - `web.enabled`、`rtsp.enabled` 独立，CLI `--web/--no-web`、`--rtsp/--no-rtsp` 优先。Web 限额为每 camera 最多 2、全局最多 8 视频会话与最多 2 SSE 订阅；`imu_push_hz` 为 `1..50`，低 ODR 不补点；配置在重启应用后生效，不提供网页硬件控制。
 - IMU 原生采样率支持 `25/50/100/200/400/800/1600Hz`，默认 `800Hz`；其他值明确拒绝，不会重采样。
 - `save_data.format` 默认是 `mp4`，同时支持 `rosbag`；保存路径必须是绝对路径。
 
-`save_data.save: false` 表示启动时不自动录制，不会禁用网页录制。改为 `true` 时按 YAML 指定的格式与绝对路径开始会话；网页可请求停止，但{ref}`启动自动 MP4 的提前停录限制 <startup-mp4-web-stop>`仍适用。YAML 的自动录制设置与网页固定存储选择是两套入口，网页选择不会写回 YAML。
+`save_data.save: false` 表示启动时不自动录制，不会禁用网页录制。改为 `true` 时按 YAML 指定的格式与绝对路径开始会话；启动自动 MP4 须{ref}`正常退出应用 <startup-mp4-web-stop>`。YAML 的自动录制设置与网页固定存储选择是两套入口，网页选择不会写回 YAML。
 
 ### 手动曝光示例
 
@@ -256,31 +251,13 @@ camera:
   exposure_time_us: 2000
 ```
 
-相机采集支持启动环境变量 `SC132_AUTO_EXPOSURE=1|0` 和十进制 `SC132_EXPOSURE_TIME_US`；`sensor_demo` 的 YAML 显式值或默认值始终覆盖继承环境。手动曝光与 `camera.test_exposure_midpoint` 独立，不改变时间戳模式，也不证明实际生效帧或真实曝光中点。详见 {ref}`手动曝光合同 <manual-exposure>`。
+相机采集支持环境变量 `SC132_AUTO_EXPOSURE=1|0` 和十进制 `SC132_EXPOSURE_TIME_US`；`sensor_demo` 的 YAML 显式值或默认值始终覆盖继承环境。曝光请求值不证明逐帧实际生效曝光，也不用于推算物理曝光中心。详见 {ref}`手动曝光合同 <manual-exposure>`。
 
-### 四种时间戳组合
+### 默认时间戳与系统依赖
 
-四种组合使用同一应用，只改变相机与 IMU 的时间戳选择。每次只运行一条，正常退出后再选择另一条：
+相机默认使用 `official` 触发时间估计，IMU 默认使用 `host` 主机时间估计。两者不提供物理同步保证；字段、时钟域和诊断选项见[数据合同](../development/data-contracts.md)。
 
-```bash
-./sensor_demo --camera-timestamp-path observer --imu-timestamp-mode host
-./sensor_demo --camera-timestamp-path observer --imu-timestamp-mode tmst
-./sensor_demo --camera-timestamp-path official --imu-timestamp-mode host
-./sensor_demo --camera-timestamp-path official --imu-timestamp-mode tmst
-```
-
-使用 YAML 时，从下表选择一行，在 `config/sensor_config.yaml` 设置两个顶层键，再运行不带 selector 覆盖的 `./sensor_demo`：
-
-| 组合 | `camera_timestamp_path` | `imu_timestamp_mode` |
-|---|---|---|
-| 默认：Official + host | `official` | `host` |
-| Official + sensor TMST | `official` | `tmst` |
-| Observer + host（显式诊断／精度） | `observer` | `host` |
-| Observer + sensor TMST（显式诊断／精度） | `observer` | `tmst` |
-
-直接使用相机库时，可在启动前通过 `SC132_TIMESTAMP_PATH=official|observer` 选择，未设置时默认 `official`。official 提供同帧触发时间估计；有界 timing validity 为 `0`、uncertainty 为 `UINT32_MAX` 表示精度未知，不表示图像无效或已物理同步。显式 observer 是诊断／精度选项，要求满足 `500µs` 捕获窗口与 `200µs` 输出投影准入上限，超出时停止；这些限制不用于终止 official 采集。host 保留 MONOTONIC 主机时间估计，物理误差未知；tmst 另提供 RAW 样本时间映射，保留原始 MONOTONIC，其 `200µs` 映射准入上限也不是物理精度保证。时间信息无效、设备或传输故障仍会失败，不自动回退，不承诺任意负载无退出。所有组合均提供独立 FSYNC 诊断，但不提供自动相机帧关联。字段与时钟域见[数据合同](../development/data-contracts.md)。
-
-**每种组合的系统前提：**使用与本运行包兼容的配套交付系统；升级应用不会升级系统。启动前核对运行包与配置，启动后确认 IMU 数据持续更新；报告系统不兼容时保留完整错误，按[兼容性说明](../getting-started/product-and-compatibility.md)核对。支持的组合不等于任意负载或时长已验证，见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`。
+**系统依赖：**使用与本运行包兼容的配套交付系统；升级应用不会升级系统。启动前检查运行包版本与配置，启动后确认 IMU 数据持续更新；如启动报告系统不兼容，保留完整错误并按[兼容性说明](../getting-started/product-and-compatibility.md)核对系统与应用。
 
 (non-ros-save)=
 
@@ -336,7 +313,7 @@ pgrep -a cam-service
 --bps <kbps>
 --url <path>
 --trigger-mode vin_lpwm
---camera-timestamp-path <observer|official>
+--camera-timestamp-path official
 --diagnostics
 --max-skew-ns <ns>
 --frame-timeout-ms <ms>
@@ -420,7 +397,6 @@ retain_release_balance=... copy_duration_avg_ms=... send_duration_avg_ms=...
 cd /root/demo
 ./imu_reader_demo
 ./imu_reader_demo --sample-rate-hz 1600 --count 10000
-./imu_reader_demo --imu-timestamp-mode tmst --print-metrics
 ```
 
 默认按 `10Hz` 打印抽样记录；程序仍消费全部 IMU 样本。需要看指标时使用：
@@ -434,16 +410,16 @@ cd /root/demo
 关键字段：
 
 - `sample_monotonic_ns`：MONOTONIC 主机时间估计，独立 CLI 不转 Unix 时间；`sample_seq` 为序号。`TIME_BASE domain=monotonic` 明确本地时钟域。
-- `timestamp_mode`、`fifo_tmst`、`sample_raw_ns`、`timestamp_uncertainty_ns`：模式和原始 FIFO low16；host 的 RAW sample 为零、不确定度 `UINT32_MAX`，tmst 增加映射 RAW sample 与计算不确定度，不覆盖 MONOTONIC。独立输出两模式均不转 Unix 时间。
+- `timestamp_mode` 为 `host`；`fifo_tmst` 保留 FIFO 原始字段。`sample_raw_ns` 为零，`timestamp_uncertainty_ns` 为 `UINT32_MAX`（未知）。
 - `accel_mps2`：加速度，单位 `m/s^2`。
 - `gyro_rps`：角速度，单位 `rad/s`。
 - `--print-metrics` 输出 generation、evidence、source、packet/burst flags、MONOTONIC 观测、独立 RAW burst 完成值、估计周期与 MONOTONIC 差值；RAW 与 MONOTONIC 不可直接作差。
 
-V2 `accel_mps2` 按 `[X, Y, Z]` 输出；PCB 安装方向和符号尚待实板六面/旋转验证，当前不声明相对于主板或相机的正负轴及坐标变换。
+V2 `accel_mps2` 按 `[X, Y, Z]` 输出；不提供相对主板或相机的坐标变换。
 
 公共库、独立 demo 与当前仓内默认 YAML 均为 `800Hz`；CLI 可显式覆盖 YAML。不要把硬件支持档位、默认值与现场修改后的实际配置混为同一值。
 
-IMU 缓冲容量默认 `4096`，接受 `256..8192` 的 2 次幂；watermark 固定 `1`。两种时间戳模式均支持上述七档原生采样率与独立 FSYNC 诊断。使用与应用兼容的配套交付系统，不要混装其他来源的系统组件。
+IMU 缓冲容量默认 `4096`，接受 `256..8192` 的 2 次幂；watermark 固定 `1`。支持上述七档原生采样率及独立 FSYNC 诊断。使用与应用兼容的配套交付系统，不要混装其他来源的系统组件。
 
 
 启动因权限或系统配置失败时，保留完整错误，核对配套系统与运行权限，不自行更改中断或系统调度设置。时间戳不保证物理精度或零丢样。
@@ -467,12 +443,12 @@ cd /root/demo
 ./serial_port_demo --port /dev/ttyS7 --mode echo --baud 115200
 ```
 
-等待串口接收时，收到 `SIGINT` 或 `SIGTERM` 会正常退出并恢复串口设置；其他信号不延长接收超时，I/O 错误会报告失败。
+等待串口接收时，收到 `SIGINT` 或 `SIGTERM` 会正常退出并恢复串口设置；I/O 错误会报告失败。
 
 ## 9. 验证建议
 
 
-- 网页：确认四路实际画面持续更新、六轴有效、姿态状态可用；展开运行诊断检查接收与解码信息。显示 `unknown` 不代表软件或硬件解码已经通过。
+- 网页：确认四路画面更新、六轴数据有效且姿态可用；展开运行诊断查看接收和解码信息。`unknown` 表示浏览器未报告解码方式。
 - RTSP：仅在显式开启 RTSP 或运行 `cam_demo` 时用 `ffprobe`/播放器检查四路 codec、分辨率和帧率；默认网页模式不要求 RTSP 端口存在。
 - 录制：按设备最终结果、完整性/清理字段与实际文件检查，不用开始/停止按钮确认或已写入量代替完整性判据，详见[数据保存](save-data-guide.md)。
 - IMU：正常停止应用后检查最终健康计数、样本序号和实际载荷；跨系统校时的 realtime 回拨不能单独判为硬件时序错误。
@@ -508,7 +484,7 @@ cd /root/demo
 
 ## 11. CAN Demo
 
-`can_demo` 通过 Linux SocketCAN 使用已配置的 CAN 接口。默认使用经典 CAN（载荷 `0..8` 字节）；`--fd` 显式开启 CAN FD 发送（最长 `64` 字节）或经典/FD 混合接收。两种格式均支持 11-bit 标准和 29-bit 扩展 ID；经典 CAN 可接收远程帧，FD 没有远程帧。不支持错误帧订阅或自动回包。程序不修改 bitrate 或接口状态，也不依赖相机/IMU 运行库或 `cam-service`。
+`can_demo` 通过 Linux SocketCAN 使用 TCAN4550 注册的接口。本节介绍经典 CAN（载荷 `0..8` 字节），支持 11-bit 标准和 29-bit 扩展 ID。程序不修改接口状态或总线速率，也不依赖 `cam-service`。
 
 ### 前置条件与接口配置
 
@@ -526,18 +502,7 @@ ip link set dev can0 up
 ip -details -statistics link show can0
 ```
 
-使用 CAN FD 时，两端均须支持 FD，并匹配仲裁段和数据段速率、ISO/non-ISO 模式；下面 `500000` / `2000000` 只是示例。确认接口没有其他业务使用后，手动将其配置为 FD，再运行带 `--fd` 的 demo：
-
-```bash
-ip link set dev can0 down
-ip link set dev can0 type can bitrate 500000 dbitrate 2000000 fd on
-ip link set dev can0 up
-ip -details -statistics link show can0
-```
-
-FD 接口的 MTU 应为 `72`；`--fd` 遇到经典接口 MTU `16` 会失败，不自动重配置。`--brs` 决定发送帧是否在数据段切换速率，对端需能接收对应帧。经典 CAN 默认模式也可以在 FD 接口上发送/接收经典帧，但不会接收 FD 帧。
-
-若命令不支持 CAN 参数，需安装支持 CAN 的 iproute2；若接口未注册或处于 BUS-OFF，先检查配套系统、接线、终端、对端和 bitrate，不停止或重配 `cam-service`。程序遇到接口不存在、非 CAN 设备或未 UP 会明确失败。
+若命令不支持 CAN 参数，需安装支持 CAN 的 iproute2；若驱动探测失败、接口未注册或处于 BUS-OFF，先检查 BSP、接线、终端、对端和 bitrate，不停止或重配 `cam-service`。程序遇到接口不存在、非 CAN 设备或未 UP 会明确失败。
 
 ### 收发示例
 
@@ -559,38 +524,23 @@ cd /root/demo
 ./can_demo --interface can0 --mode tx --id 123 --data ''
 ```
 
-CAN FD 示例（先完成 FD 接口配置，外部节点先准备好接收）：
-
-```bash
-# 混合接收经典数据/远程帧与 FD 数据帧；不是只接收 FD 的过滤器
-./can_demo --interface can0 --mode rx --fd --count 10 --timeout-ms 5000
-# 12 字节 FD，不切换数据段速率
-./can_demo --interface can0 --mode tx --fd --id 123 --data 000102030405060708090A0B
-# 16 字节扩展 ID FD，开启 BRS
-./can_demo --interface can0 --mode tx --fd --brs --extended --id 1ABCDE --data 000102030405060708090A0B0C0D0E0F
-```
-
 | 参数 | 语义 |
 |---|---|
 | `--interface <name>` | 默认 `can0`；仅操作已注册且 UP 的 CAN 设备 |
 | `--mode <rx\|tx>` | 默认 `rx`；不会默认发帧 |
 | `--id <hex>` | TX ID，默认 `123`；可带 `0x`，标准范围 `0..7FF`，扩展范围 `0..1FFFFFFF` |
 | `--extended` | 显式选择 TX 29-bit ID；数值大小不会自动切换格式 |
-| `--fd` | TX 使用 FD 帧；RX 接收经典与 FD 混合帧；要求接口启用 FD、MTU `72` |
-| `--brs` | TX 数据段速率切换，必须同时使用 `--mode tx --fd`；不是 RX 过滤器 |
-| `--data <hexbytes>` | TX 默认 `0102030405060708`；经典 `0..8` 字节；FD 接受 `0..8,12,16,20,24,32,48,64` 字节，其他长度拒绝且不隐式补零；偶数个 hex 字符，无分隔符，空字符串表示零载荷 |
+| `--data <hexbytes>` | TX 默认 `0102030405060708`；经典 CAN 接受 `0..8` 字节。用无分隔符的偶数个十六进制字符，空字符串表示零载荷 |
 | `--count <n>` | RX 默认 `0`（持续）；TX 默认 `1`；显式 `0` 持续运行至 Ctrl-C |
 | `--interval-ms <n>` | TX 帧间等待，默认 `1000`，范围 `1..3600000` ms；不是实时发送周期保证 |
 | `--timeout-ms <n>` | RX 每次等待的空闲超时，默认 `0`（无限），范围 `0..3600000` ms；不是整个会话超时 |
 | `--help` / `--version` | 单独使用，不打开 CAN 硬件 |
 
-发送专用参数要求 `--mode tx`；`--fd` 可用于收发，`--brs` 还要求 `--fd`。非法参数退出 `2`，接口/I/O/接收超时失败退出 `1`，计数完成或 SIGINT/SIGTERM 正常中断退出 `0`。经典输出不变，形如 `rx 123#0102030405060708`，扩展 ID 固定 8 位，远程帧如 `rx 123#R8`。FD 输出为 `ID##<flags><data>`，flags 是一个十六进制数字，bit 0 为 BRS、bit 1 为 ESI；例如 `rx 123##1000102030405060708090A0B` 表示 BRS 置位的 12 字节 FD 帧。ESI 由发送控制器报告，demo 不提供设置 ESI 的参数；`--extended` 只改变 ID 格式，不开启 FD。
+发送专用参数要求 `--mode tx`。非法参数退出 `2`，接口、I/O 或接收超时错误退出 `1`，达到指定帧数或正常中断退出 `0`。经典接收输出形如 `rx 123#0102030405060708`，扩展 ID 为 8 位，远程帧形如 `rx 123#R8`。
 
 ### 验证与限制
 
-`tx_queued=N` 只表示系统接受了 N 帧，不表示对端收到或每帧已在总线上完成。本机 SocketCAN 回环不能证明外部接线、收发器或 ACK 正常。请在第二个物理节点核对 ID、格式、载荷和计数，再反向发帧确认本板接收，同时检查 `ip -details -statistics link show can0` 的错误、丢帧和 BUS-OFF 状态。
-
-CAN FD 应使用兼容且包含所需修复的配套交付系统；不兼容系统可能损坏长 FD 载荷。须在第二个物理节点逐字节核对长载荷、FD/BRS 标志及双向计数，不能仅凭收齐帧数、无总线错误或短帧正常认定可靠。应用支持 FD 不保证任意组合负载下的吞吐、延迟或错误恢复，见{ref}`能力与验证边界 <capability-verification-boundary>`。
+`tx_queued=N` 表示内核接受了 N 帧，不表示对端收到。本机 SocketCAN 回环不能用来检查外部接线。请在另一节点核对接收的 ID、格式和载荷；若收发失败，用 `ip -details -statistics link show can0` 检查错误计数和 BUS-OFF 状态。
 
 单独编译使用 `scripts/build_can_demo.sh`，完整打包使用 `scripts/package_runtime.sh`，详见[公开 Demo 源码编译](../development/open-source-build.md)。
 

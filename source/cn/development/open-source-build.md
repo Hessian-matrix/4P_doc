@@ -41,13 +41,13 @@ ICM42670、SC132 和 PRRTSP 运行库使用仓库提供的预编译版本。如�
 
 non-ROS `runtime-provenance.json` 使用 v3，校验运行包文件和符号链接。旧 provenance 的运行包须用当前脚本重新生成；软件版本与 SONAME/ABI 不因此改变。SHA-256 manifest 校验不能单独代替符号链接检查，应同时运行下文 package verifier。
 
-当前成套库为 ICM42670 `libicm42670.so.6.0.0`、SONAME `libicm42670.so.6`、九个导出均为 `ICM42670_X5_6.0`；SC132 `libsc132.so.3.0.0`、SONAME `libsc132.so.3`、`LIBSC132_3.0`；PRRTSP `libprrtsp.so.2.0.1`、SONAME `libprrtsp.so.2`、`LIBPRRTSP_2.0`。同步公开头文件与库，移除 ICM42670 旧 `.2/.3/.4/.5` 及 SC132 旧 `.2` 库，成套重建所有 consumer，不建立跨 major 链接。同一运行包支持相机 `official|observer` 与 IMU `host|tmst` 的四种启动组合，无需分别编译，默认 `official + host`；见 [non-ROS 使用](../usage/non-ros-demo.md) 与 [ROS2 使用](../usage/ros2-demo.md)。设备必须运行与应用配套的官方系统；应用构建和包校验不会更新系统，所需升级见[系统烧录说明](../ops/system-flashing.md)。软件 `2.0.0`、硬件 V2.2、文档修订与 SO ABI 独立；支持范围及限制见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`，编译成功不代表任意负载或时长均可持续运行。
+配套库为 ICM42670 `libicm42670.so.6.0.0`（SONAME `.so.6`、`ICM42670_X5_6.0`）、SC132 `libsc132.so.3.0.0`（`.so.3`、`LIBSC132_3.0`）、PRRTSP `libprrtsp.so.2.0.1`（`.so.2`、`LIBPRRTSP_2.0`）。同步头文件与库后成套重建 consumer，移除旧 major，不建立跨 major 链接。发布仅使用相机 `official` 与 IMU `host`；见[数据合同](data-contracts.md)。板端须使用与应用配套的官方系统版本；公开 demo 构建、打包或校验不会更新系统，系统更新按[烧录说明](../ops/system-flashing.md)进行。软件 `2.0.0`、硬件 V2.2、文档及 SO ABI 版本独立。
 
-当前匹配的 Buildroot 镜像提供 `/usr/bin/python3`、C++/SDK 运行库及 `/opt/ros/humble`；应用包提供各自程序、配置、匹配运行库和工具。ROS2 install 还携带指定的传递依赖与 NumPy 所需 BLAS/LAPACK/Fortran 库，但不替代系统解释器或系统依赖。镜像组成与依赖范围见[当前镜像组成](../ops/system-flashing.md)。
+当前匹配的 Buildroot 镜像负责提供 `/usr/bin/python3`、C++/SDK 运行库及 `/opt/ros/humble`；应用包负责各自程序、配置、匹配运行库和工具。ROS2 install 还携带指定的传递依赖与 NumPy 所需 BLAS/LAPACK/Fortran 库；它不替代系统解释器或系统更新。系统与应用依赖的职责划分见[当前镜像组成](../ops/system-flashing.md)。
 
 ## 2. 准备交叉编译环境
 
-验证主机为 **Ubuntu 22.04 x86_64**，目标为 **X5 AArch64**。工具包固定使用包内 Arm GNU 11.3.Rel1 编译器；无需安装主机系统 AArch64 交叉编译器。
+主机环境为 **Ubuntu 22.04 x86_64**，目标为 **X5 AArch64**。工具包固定使用包内 Arm GNU 11.3.Rel1 编译器；无需安装主机系统 AArch64 交叉编译器。
 
 ```bash
 sudo apt-get update
@@ -66,7 +66,7 @@ source /opt/ros/humble/setup.bash
 
 ### 获取与校验 X5 交叉编译包
 
-下载 [x5_4cam_cross_toolchain_20261009.tar.gz](https://www.hessian-matrix.com/wp-content/uploads/2026/automaticupdates/x5_4cam_cross_toolchain_20261009.tar.gz)：`2,058,709,673 bytes`（约 `1.92 GiB`），SHA-256 为 `f708547c8936dddc0ce32e0d4a6dfbb605ff7bfc9d711b036ffd0ed982e6b035`。该版本补齐目标 ROS Humble（含 image_transport/pluginlib）、交叉环境脚本、sysroot 链接入口和可搬迁 CMake 导出；仅保证本页两个 consumer 仓库的构建范围。
+下载 [x5_4cam_cross_toolchain_20261009.tar.gz](https://www.hessian-matrix.com/wp-content/uploads/2026/automaticupdates/x5_4cam_cross_toolchain_20261009.tar.gz)：`2,058,709,673 bytes`（约 `1.92 GiB`），SHA-256 为 `f708547c8936dddc0ce32e0d4a6dfbb605ff7bfc9d711b036ffd0ed982e6b035`。包内包含目标 ROS Humble（含 image_transport/pluginlib）、交叉环境脚本、sysroot 链接入口和可搬迁 CMake 导出；支持的构建范围为本页两个 consumer 仓库。
 
 下载后按下列步骤校验并构建：
 
@@ -187,11 +187,11 @@ TOOLCHAIN_FILE="$TOOLCHAIN_FILE" scripts/package_runtime.sh
 python3 scripts/verify_runtime_package.py demo --portable
 ```
 
-公开预编译 ABI6 包的支持范围见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`。`--portable` 仍检查源码版本、输入文件、运行文件、符号链接、ELF 和 ABI，但不要求原构建机的编译器或 toolchain 文件；这不是可复现构建认证。在构建机上可省略该选项核验本地原始工具链。需要从独立公开源码生成来源记录时，使用 `--write-provenance --standalone-source`。
+`--portable` 检查来源提交／输入、载荷、符号链接、ELF 和 ABI，但不要求原构建机的编译器／toolchain 文件；该检查不是可复现构建认证。构建机可省略该选项核验本地原始工具链。`--write-provenance --standalone-source` 可生成不依赖父仓提交记录的公开来源；默认组合工作区打包记录父仓 gitlink。
 
 自定义 `--build-dir` 必须位于源码仓库内，例如 `build_public_cross`。源码或运行包发生变化后需重新打包；来源验证会拒绝与打包快照不一致的文件。
 
-部署到 X5 时不要直接删除 `/root/demo`，也不要把外层 `demo/` 目录复制成 `/root/demo/demo/`。请统一使用 [部署、升级与回滚](deployment-and-upgrade.md) 中的安全入口：唯一临时目录、完整 `manifest.sha256` 校验、旧应用退出检查、旧目录备份、原子切换、help/smoke 验证和失败回滚。
+部署到 X5 时不要直接删除 `/root/demo`，也不要把外层 `demo/` 目录复制成 `/root/demo/demo/`。请统一使用[部署、升级与回滚](deployment-and-upgrade.md)中的安全入口：唯一临时目录、完整 `manifest.sha256` 校验、旧应用退出检查、旧目录备份、原子切换、帮助命令与运行检查和失败回滚。
 
 ## 5. 编译 ROS2 demo
 
@@ -228,7 +228,7 @@ install 包位于 `1.ros2_build/install`，默认使用 merged install 布局，
 python3 script/verify_install.py 1.ros2_build/install
 ```
 
-该 verifier 检查 ROS2 install runtime 文件、可执行文件、NV12 compressed image_transport 插件、相关动态库、RUNPATH、runtime 环境脚本、relocatable Bash setup 和 `abi_manifest.sha256`。它不替代板端 topic、NV12 布局或 IMU 频率检查。
+该 verifier 检查 ROS2 install runtime 文件、可执行文件、NV12 compressed image_transport 插件、相关动态库、RUNPATH、runtime 环境脚本、relocatable Bash setup 和 `abi_manifest.sha256`。板端启动、topic 和消息格式的使用说明见[ROS2 Demo 使用](../usage/ros2-demo.md)与[数据合同](data-contracts.md)。
 
 常用覆盖项：
 

@@ -32,7 +32,7 @@ command -v ntpq
 
 `ntpd` 与 `ntpq` 均已预装。进程存在不等于已同步，还需按[检查同步状态](#检查同步状态)确认时间源选择和同步状态。
 
-未取得授时时，系统日期可能仍显示初始值，例如年份 `2000`；`ntpq -pn` 可能没有 association，`ntpq -c rv` 可能显示 `leap_alarm` / `sync_unspec` / `stratum=16`。这些表示系统时钟尚未同步，不代表传感器采集失败。先检查网络、DNS 与所选时间源，或按下节配置可信局域网源，完成同步后再录制；不要在采集中直接校时。自动授时不保证固定收敛时间、UTC 精度或持续锁定，每次录制前仍须检查，适用范围见{ref}`当前验收范围 <public-runtime-acceptance>`。
+未取得授时时，系统可能仍显示初始年份 `2000`、`ntpq -pn` 无 association、`ntpq -c rv` 显示 `leap_alarm` / `sync_unspec` / `stratum=16`；这是未同步，不是传感器采集失败。先检查网络、DNS 与所选时间源，或按下节配置可信局域网源，完成同步后再录制；不要在采集中直接校时。
 
 ## 默认时区检查
 
@@ -196,12 +196,12 @@ chmod +x /root/x5_sync_time.sh
 | 主 NTP server | `0.pool.ntp.org` |
 | 备用 NTP server | `202.118.1.81` |
 | 运行时 DNS | `223.5.5.5, 223.6.6.6`，默认写到 `/tmp/resolv.conf` |
-| `ntpq` 选星验证超时 | `90 s` |
+| `ntpq` 持续同步验证超时 | `90 s` |
 | 时区 | `Asia/Shanghai` |
 | RTC | 若存在 `hwclock`，写入并按 UTC 复核；可用 `--no-rtc` 关闭 |
 | 服务行为 | 保持 `cam-service`；停止 `phc2sys` 和当前 `ntpd`；除非显式使用 `--stop-ptp4l`，否则不停止 `ptp4l` |
 
-脚本先用主 server 执行一次 `ntpdate -u -b`，失败后尝试备用 server；之后启动板端现有配置对应的 `ntpd`，等待 `ntpq -pn` 出现已选中的 `*` peer。`--server` 和 `--fallback-server` 只选择本次 `ntpdate` 的一次性校时源，不会改写 `ntpd` 的持续运行配置；`ntpq` 选中的 peer 以板端现有 `ntpd` 配置为准。
+一次性校时优先使用主 server，失败时尝试备用 server；之后按板端已有 `ntpd` 配置恢复持续授时。成功判据同时包括 `ntpq -pn` 选中 `*` peer，以及 `ntpq -n -c rv` 确认系统处于 NTP 同步状态。`--server` 和 `--fallback-server` 只选择本次一次性校时源，不改写 `ntpd` 的持续配置。
 
 ### 验证
 
@@ -209,10 +209,11 @@ chmod +x /root/x5_sync_time.sh
 date
 date -u
 ntpq -pn
+ntpq -n -c rv
 command -v hwclock >/dev/null 2>&1 && hwclock -r -u
 ```
 
-`date` 和 `date -u` 应反映新的系统时间；`ntpq -pn` 应出现被选中的 `*` peer。`*` 只证明 `ntpd` 选中了一个 peer，不是同步精度、offset 或 jitter 的保证。`hwclock` 只在系统存在该工具时执行。
+`date` 和 `date -u` 应反映新的系统时间。`ntpq -pn` 的 `*` 只证明已选中 peer；同时确认系统状态为 `sync_ntp`、没有 `leap_alarm`，且系统 peer 非零。同步状态不是精度、offset 或 jitter 的保证。`hwclock` 只在系统存在该工具时执行。
 
 ### 自定义 server
 
@@ -236,10 +237,10 @@ NTP_FALLBACK_SERVER=202.118.1.81  # 改成实际备用 NTP server
 
 | 码值 | 含义 |
 |---:|---|
-| `0` | 单次同步成功并验证到 `ntpq` 选星；或显式使用 `--allow-unverified` 时，单次同步成功但 `ntpq` 不可用 |
+| `0` | 单次同步成功，并验证到已选中的 peer 和 NTP 系统同步状态；或显式使用 `--allow-unverified` 时，单次同步成功但 `ntpq` 不可用 |
 | `1` | 依赖、服务、网络、NTP 或 RTC 操作失败 |
 | `2` | 单次同步已成功，但 `ntpq` 不可用，持续守护验证未完成；此前的系统时间、RTC、时区、resolver 和服务变更可能已经生效 |
-| `3` | `ntpq` 可用，但在超时内没有出现已选中的 `*` peer；此前的系统时间、RTC、时区、resolver 和服务变更可能已经生效 |
+| `3` | `ntpq` 可用，但超时内未确认守护进程已同步；此前的系统时间、RTC、时区、resolver 和服务变更可能已经生效 |
 
 ### 排障
 

@@ -60,7 +60,7 @@ cat /proc/filesystems
 | exFAT | 便于与电脑交换大文件；须确认配套系统支持，不能仅凭电脑可读认定板端支持。 |
 | FAT32（`vfat`） | 单文件最大 `4GiB−1` 字节，不适合可能超过此限制的 bag 或单路 MP4。不能假设 recorder 会自动分卷。 |
 
-卡容量、速度等级和型号兼容范围须按实际板型与配套系统确认；支持某种文件系统不等于卡已识别，更不保证持续写入性能。准备新卡应先在电脑备份数据，确认选中的是 TF 卡，再使用合适工具分区和格式化，不能套用系统盘设备名。
+卡容量、速度等级和型号兼容范围应匹配实际板型、BSP 与采集负载；使用前须分别检查设备识别、挂载和写入状态。准备新卡应先在电脑备份数据，确认选中的是 TF 卡，再使用合适工具分区和格式化，不能套用系统盘设备名。
 
 ## 4. 手动挂载
 
@@ -96,7 +96,7 @@ cat /proc/filesystems
 
 必须确认输出的 SOURCE 对应选定 TF 分区、文件系统符合预期且 OPTIONS 包含 `rw`，才能写数据。此挂载点仅用于数据，`noexec` 不用于运行卡上的程序。挂载点原有文件会被挂载遮住，所以只使用专用空目录。
 
-如仅需查看已有文件，可将示例的 `rw,nosuid,nodev,noexec` 改为只读选项：ext4 使用 `ro,noload,nosuid,nodev,noexec`，exFAT/FAT32 使用 `ro,nosuid,nodev,noexec`。ext4 的单独 `ro` 仍可能回放日志而写卡；`noload` 跳过日志恢复，未干净卸载的卡可能呈现不一致数据，不适合直接作为正常使用验收。重要或损坏数据应先制作备份，再在未挂载状态下处理。
+如仅需查看已有文件，可将示例的 `rw,nosuid,nodev,noexec` 改为只读选项：ext4 使用 `ro,noload,nosuid,nodev,noexec`，exFAT/FAT32 使用 `ro,nosuid,nodev,noexec`。ext4 的单独 `ro` 仍可能回放日志而写卡；`noload` 跳过日志恢复，未干净卸载的卡可能呈现不一致数据，不应在此状态下直接开始正常写入。重要或损坏数据应先制作备份，再在未挂载状态下处理。
 
 手动挂载不会自动跨重启恢复；每次开机或换卡后重新检查。不要直接复制通用 `/etc/fstab` 条目：配套系统的挂载时序、卡缺失处理、UUID 唯一性和应用启动前置条件都需要单独确认。
 
@@ -154,11 +154,11 @@ ROS1 bag 可将最后的 `--record-mp4-dir ...` 替换为 `--record-bag "$TF_MOU
 | 现象 | 排查方法 |
 |---|---|
 | 卡已插入，但没有 SD 块设备 | 检查插卡方向和是否到位；用读卡器检查原卡，或换已知正常卡。重新插卡后查 `dmesg`、`/sys/class/mmc_host/` 和 `device/type`。不要用格式化解决未枚举问题。 |
-| 有 MMC host，但没有 SD 设备 | 仅有控制器不能证明 TF 已识别。记录 `dmesg`、`lsblk` 和设备类型检查结果，联系产品支持；不要自行修改硬件配置、设备绑定或强制重扫，也不要格式化。 |
+| 有 MMC host，但没有 SD 设备 | 仅有 host 不能证明 TF 已识别。可读取 `/sys/kernel/debug/mmcN/ios`（若系统提供）并记录 `dmesg` 和设备识别结果，交由产品支持排查；`0 Hz` 或 `power mode: off` 不能单独确定原因。不要随意修改硬件配置、切 GPIO、解绑驱动或重扫，也不要格式化。 |
 | 已有 SD 设备，但没有 `p1` | 卡可能没有分区表，或分区表未解析；先用 `lsblk`/`blkid` 只读检查，备份后再处理。 |
 | `unknown filesystem type` / `wrong fs type` | 核对实际分区、`blkid` 与配套系统支持的文件系统；也可能是文件系统损坏。不要反复强挂、在线修复或立即格式化。 |
 | `Read-only file system` / I/O error | 检查挂载选项、`lsblk` 的 RO 与 `dmesg` 错误。先停止保存并备份；不要强制 remount 来掩盖介质错误。 |
 | 文件到约 4GiB 失败 | 检查是否为 FAT32；备份后考虑配套系统支持的 ext4/exFAT。 |
 | 重启后目录仍在，但卡未挂载 | 手动挂载不持久；按第 2～4 节重查。目录存在或 `df` 有剩余空间不证明 TF backing，须核对精确挂载点及设备号。 |
 
-命令选项与 ext4 只读日志行为参考 [Linux mount(8)](https://man7.org/linux/man-pages/man8/mount.8.html)。TF 卡支持卸载后取卡与重新插入，但不能在录制或写入期间拔卡。每次插卡后都须重新确认设备、挂载和可写状态；不保证所有卡型号、容量、自动挂载或长时间录制，具体限制见{ref}`能力与验证边界 <capability-verification-boundary>`。
+命令选项与 ext4 只读日志行为参考 [Linux mount(8)](https://man7.org/linux/man-pages/man8/mount.8.html)。

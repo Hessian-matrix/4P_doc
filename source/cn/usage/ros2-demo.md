@@ -2,8 +2,6 @@
 
 本页说明 V2 ROS2 的启动、配置和数据检查方式。使用前请在目标板检查 topic、compressed 图像、IMU 原生速率和所需帧率。
 
-参数支持不代表所有模式、负载和时长下均可持续运行，也不保证 DDS 全部送达。见{ref}`能力与验证边界 <capability-verification-boundary>`。
-
 ```{important}
 ROS2 与 non-ROS RTSP 是两条独立使用路径。ROS2 demo 不提供 RTSP；non-ROS `/root/demo` 运行包和 ROS2 `/root/ros2_demo` install 包不要混用目录、头文件或 `.so`。
 ```
@@ -52,7 +50,7 @@ CAM1..CAM4 依次对应软件 cam0..cam3 与 `/robobaton/cam0..3`；见[硬件�
 | `/robobaton/cam0..3/exposure` | `std_msgs/msg/String` | `robobaton_exposure_v1` 逐帧 ISP 观测 JSON | Reliable，keep last 8 |
 | `/robobaton/imu/timing` | `std_msgs/msg/String` | 每样本 `robobaton_imu_timing_v3` 原生时钟/输出桥 JSON | Reliable，keep last256 |
 
-曝光消息中的 `timestamp_ns` 与该路 Image stamp 一致，默认是触发沿时间；`exposure.status=1` 是估计而非实际生效曝光证明，`0` 为不可用。源帧号/opaque 源时间和 RAW 查询完成时间仅用于追溯。显式 {ref}`曝光中点测试开关 <test-exposure-midpoint>` 需在节点/launch 启动前设置 `SC132_TEST_EXPOSURE_MIDPOINT=1`，Image/CameraInfo/exposure 使用触发时间加半曝光的估算值；设 `0` 或取消变量后重启恢复。该模式不补偿触发延迟、不提供真实曝光中点，曝光不可用时停止采集；请使用支持该开关的完整匹配运行包。详见[逐帧曝光观测](../development/data-contracts.md#逐帧曝光观测)。
+曝光消息中的 `timestamp_ns` 与该路 Image stamp 一致，默认表示触发时间估计。`exposure.status=1` 是估计，不证明该帧实际生效曝光；`0` 表示不可用。源帧号、源时间和 RAW 查询完成时间仅用于追溯。详见[逐帧曝光观测](../development/data-contracts.md#逐帧曝光观测)。
 
 ## 安全部署
 
@@ -124,18 +122,9 @@ robobaton_sensors_node:
     imu_timestamp_mode: host
 ```
 
-`camera_timestamp_path` 接受 `official`（默认）或 `observer`；`imu_timestamp_mode` 接受 `host`（默认）或 `tmst`。可修改 launch 使用的已安装 `config/robobaton_sensors.yaml` 中这两个独立键，或直接运行节点并覆盖参数。四种组合使用同一节点，每次只运行一个：
+V2 仅支持 `camera_timestamp_path: official` 和 `imu_timestamp_mode: host`。两个顶层参数均为启动只读；即使禁用相应传感器，其他值也在硬件启动前拒绝。相机使用触发时间估计，IMU 使用 MONOTONIC 主机时间估计，两者均无已知物理误差上界。见[数据合同](../development/data-contracts.md)。
 
-```bash
-ros2 run robobaton_4p_ros2_demo robobaton_sensors_node --ros-args -p camera_timestamp_path:=observer -p imu_timestamp_mode:=host
-ros2 run robobaton_4p_ros2_demo robobaton_sensors_node --ros-args -p camera_timestamp_path:=observer -p imu_timestamp_mode:=tmst
-ros2 run robobaton_4p_ros2_demo robobaton_sensors_node --ros-args -p camera_timestamp_path:=official -p imu_timestamp_mode:=host
-ros2 run robobaton_4p_ros2_demo robobaton_sensors_node --ros-args -p camera_timestamp_path:=official -p imu_timestamp_mode:=tmst
-```
-
-两参数只在启动时读取，切换须停止并重启节点，不能用 `ros2 param set` 热切换。即使禁用该传感器，非法值也会在硬件启动前拒绝。official 提供同帧触发时间估计；有界 timing validity `0`、uncertainty `UINT32_MAX` 表示精度未知，不表示图像无效或已物理同步。observer 是显式诊断／精度选项，保留 `500µs` 捕获窗口、`200µs` 输出投影准入上限及超限停止，这些限制不用于终止 official 采集。host 保留 MONOTONIC 主机时间估计，无物理误差上界；tmst 另提供 RAW 样本时间映射并保留原始 MONOTONIC，其 `200µs` 映射准入上限也不是物理精度保证。时间信息无效、设备或传输故障仍会失败，无自动回退，不承诺任意负载无退出。所有组合提供独立 FSYNC 诊断，不提供自动相机帧关联。
-
-每种组合均需使用与应用兼容的配套交付系统；升级应用不会升级系统。启动前核对包与配置，启动后确认图像及 IMU 数据持续更新；兼容性错误按[兼容性说明](../getting-started/product-and-compatibility.md)处理。支持的组合不等于全部负载、时长或跨机 DDS 均已验证，见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`及[数据合同](../development/data-contracts.md)。
+使用与本 install 包兼容的配套交付系统；升级应用不会升级系统。启动后检查 IMU 数据与最终健康摘要；如报告系统不兼容，保留完整错误并按[兼容性说明](../getting-started/product-and-compatibility.md)核对系统和应用。各时间戳字段见[数据合同](../development/data-contracts.md)。
 
 ## 快速检查
 
@@ -184,9 +173,7 @@ FastDDS SHM 和环境变量检查：
 /root/ros2_demo/install/robobaton_ros2_env.bash --check
 ```
 
-默认 profile 为每个 participant 预留 `256 MiB`；节点、monitor 和每个独立订阅进程各占一份。三个 participant 至少需要 `768 MiB` 加 DDS 元数据和端口资源；启动前检查 `/dev/shm` 与可用 RAM，并为其他进程保留余量。其他进程也须加载相同 SHM profile；该预算不保证任意 participant 数或负载可用。
-
-出现 SHM 初始化错误时，先运行上面的 `--check` 并保留完整错误。增大容量或清理遗留文件不一定解决问题，不要在仍有 ROS2 进程使用 SHM 时清理。
+FastDDS SHM profile 为每个 participant 预留 `256 MiB`。节点、monitor 和独立订阅进程各占一份；三个 participant 至少需要 `768 MiB`，另需 DDS 元数据及端口资源。启动前检查 `/dev/shm` 和可用 RAM；订阅进程也须加载同一 SHM profile。
 
 只有在已停止 launch、`ros2 daemon stop` 且确认没有 `robobaton_sensors_node`、`ros2 launch`、`ros2 run` 进程时，才允许清理遗留 FastDDS SHM 文件：
 
@@ -202,8 +189,8 @@ FastDDS SHM 和环境变量检查：
 |---|---:|---|
 | `enable_camera` | `true` | 是否启动相机 publisher。 |
 | `enable_imu` | `true` | 是否启动 IMU publisher。 |
-| `camera_timestamp_path` | `official` | 顶层启动只读：`official` 或 `observer`；停止/重启后切换。 |
-| `imu_timestamp_mode` | `host` | 顶层启动只读：`host` 或 `tmst`；两模式使用相同采集数据。 |
+| `camera_timestamp_path` | `official` | 唯一支持值，顶层只读启动参数。 |
+| `imu_timestamp_mode` | `host` | 唯一支持值，顶层只读启动参数。 |
 | `camera.camera_mask` | `15` | bit0..bit3 依次对应 CAM1..CAM4 / 软件 cam0..cam3；只支持单颗或完整四路，不支持 2/3 路。 |
 | `camera.fps` | `30` | 支持`25/30/40/50/60fps`；其他值在启动相机前拒绝。 |
 | `camera.rotate_degrees` | `0` | 支持 `0/90/180/270`；`180` 只允许 `30fps`，`25/40/50/60fps`拒绝；`0/180` 输出 `1280x1088`，`90/270` 输出 `1088x1280`。 |
@@ -226,7 +213,7 @@ FastDDS SHM 和环境变量检查：
 
 默认 monitor 稳定窗口应接近配置的 `800Hz`，相机和 IMU 速率独立。旧 `imu.read_mode` 与旧 FSYNC 关联参数不再支持；当前独立诊断参数为 `imu.fsync_diagnostics`。
 
-节点需要配套系统提供所需的设备访问和实时调度权限；权限不足时启动失败，不自动修改系统设置或绕过检查。请保留完整错误并核对系统与运行权限。topic 存在或发送计数增加不能证明 DDS 已送达，仍需检查订阅端数据与最终健康摘要。
+启动因权限或系统配置失败时，保留完整错误并核对配套系统与运行权限，不绕过检查或自行修改系统调度设置。正常退出后检查最终 `IMU_RUNTIME_HEALTH`；topic 存在或发送计数不证明 DDS 到达。
 
 `diagnostics.rate_metrics_enabled` 默认关闭：最终 `IMU_RUNTIME_HEALTH` 显示 `imu_published_samples=unavailable imu_publish_count_valid=no`，不把未采集的发布计数当作零。开启时该字段为成功提交发布的 IMU 消息数，`imu_publish_count_valid=yes`；它不是 DDS 接收确认。`published_samples` 是独立的采集端健康计数，不能替代发布端或订阅端计数。
 
@@ -239,7 +226,7 @@ raw `Image` 使用 NV12，允许对齐填充。`Image.step` 给出行跨度；`d
 compressed topic 是标准 `CompressedImage` JPEG payload，保留原始消息的 `header`。只有存在 `/image_raw/compressed` 订阅者时才发布，可用于不支持 raw NV12 的通用可视化工具。
 
 
-`header.stamp` 不是发布时刻。相机使用所选 realtime 触发估计或显式曝光中点估计。IMU/Temperature 使用输出适配层每 burst 桥值：host 为 MONOTONIC→REALTIME，tmst 为 RAW→REALTIME。`/robobaton/imu/timing` 使用 `robobaton_imu_timing_v3`，tmst 下仍保留原始 MONOTONIC 主机估计、独立 RAW burst、模式/FIFO TMST/RAW sample/不确定度、身份及正确标注的桥基点/半宽。桥边界与 tmst `200µs` 计算 admission 均不是物理精度。照实保留墙钟回拨，不强制递增、不转换仿真 `/clock`；字段和无损整数解析见[数据合同](../development/data-contracts.md#imu)。
+`header.stamp` 不是发布时刻。相机使用 realtime 触发估计；IMU 和 Temperature 逐 burst 桥接 MONOTONIC→REALTIME。`/robobaton/imu/timing` 的 `robobaton_imu_timing_v3` 保留原生时钟与桥观测。照实保留墙钟回拨，不转换为仿真 `/clock`。见[数据合同](../development/data-contracts.md#imu)。
 
 `CameraInfo` 只带当前帧宽高，畸变模型和标定矩阵为空。IMU orientation 不可用，消息设置 `orientation_covariance[0] = -1.0`；gyro/accel 协方差当前不伪造。`robobaton_imu_link` 只标识 IMU 消息来源；它不建立到相机、base、optical frame 或其他坐标系的变换，也不声明 TF 或外参。
 

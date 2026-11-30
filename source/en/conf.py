@@ -52,13 +52,11 @@ html_theme_options = {
 # Generate stable anchors for Markdown headings so in-page and cross-page links stay valid.
 myst_heading_anchors = 3
 
-# GitHub repositories may return 403; Read the Docs manages cross-language deployment URLs.
-linkcheck_ignore = [
-    r"https://github\.com/Hessian-matrix/RoboBaton_4p_demo/?$",
-    r"https://github\.com/Hessian-matrix/RoboBaton_4P_ROS2_demo/?$",
-    r"https://github\.com/Hessian-matrix/4P_doc/?$",
-    # The switcher and hreflang links point at the opposite language's deployment domain; those
-    # URLs depend on Read the Docs deployment state, not on content correctness.
-    r"https://4p-docs\.readthedocs\.io/.*",
-    r"https://4p-doc-en\.readthedocs\.io/.*",
-]
+# Provider rejection and timeouts must remain explicit, not ignored or accepted as authorized.
+# https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-the-linkcheck-builder
+linkcheck_ignore = []
+linkcheck_allow_unauthorized = False
+linkcheck_timeout = 15
+linkcheck_retries = 1
+linkcheck_workers = 5
+linkcheck_rate_limit_timeout = 15

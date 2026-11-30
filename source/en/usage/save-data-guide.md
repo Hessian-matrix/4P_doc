@@ -58,9 +58,9 @@ Controls are disabled when status is missing/stale, a command is pending or unce
 
 ### 1.4 Stop, Wait for Finalization, and Check Results
 
-1. Click **Stop Recording** once. The device must drain queues, close files, and finalize MP4 when selected. **Do not cut power, remove TF, or delete output files during finalization.**
+1. For a session started from Web, click **Stop Recording** once. For CLI/YAML startup MP4, shut down the application normally; see {ref}`Startup MP4 <startup-mp4-web-stop>`. Wait for saving and MP4 finalization to complete. **Do not cut power, remove TF, or delete output files during finalization.**
 2. Wait for the stopping/finalization message to finish, then expand **Recording details and guidance**.
-3. Check **Final outcome** is `published_complete` and **Completeness / cleanup** shows both **Data complete: Yes · Cleanup complete: Yes** (`data_complete=true`, `cleanup_complete=true` in the API). Then cross-check actual payloads using the format-specific acceptance instructions below.
+3. Check that **Final outcome** is `published_complete` and **Completeness / cleanup** shows **Data complete: Yes · Cleanup complete: Yes** (`data_complete=true`, `cleanup_complete=true` in the API). Then check the recorded files as described below.
 4. Note the **Session ID** and **Output path (on device)** for this session. The device allocates paths; use the final displayed value rather than guessing a session name. Complete MP4 output is a directory; bag output is one `.bag` file.
 
 An accepted stop request, a stopped timer, playable MP4, or readable bag alone does not prove completeness. `partial`, `failed`, `aborted`, `.partial`, or incomplete cleanup is not complete data. Keep outputs and errors for recovery/diagnosis; incomplete cleanup blocks a new session.
@@ -92,7 +92,7 @@ Real idle state with details expanded. Interpret `0 B`, empty format/outcome, th
 | Format / storage | Device-reported format and storage for the current/last session; format is `rosbag` or `mp4`, or may be `—` before a session | Not the selectors preparing the next recording; changing selectors does not move existing files. Runtime directory / eMMC in the initial idle state does not mean output has been created |
 | Output path (on device) | Device-assigned bag file or MP4 session directory; The device has not assigned a path yet means none is available | Not a computer path or download link. Note the final value after stopping. Abnormal outputs are for recovery/diagnosis; an existing path does not prove completeness. Do not delete during recording or finalization |
 | Completeness / cleanup | Data complete reports recording completeness; Cleanup complete means this recording has finished finalization | Cleanup complete: Yes does not mean files were deleted or data is complete. Initial idle No / Yes means there is no complete recording result yet; do not declare failure from this field during recording either. Both must be Yes at completion; incomplete cleanup blocks new sessions |
-| Health scope | `callback_window` means checks cover only this dynamic recording window, not a health-pass indicator | Does not establish losslessness outside the window, across the whole application, or physical synchronization. The Web/API currently always displays this value; for startup-auto MP4, check sidecar `imu_health_scope` and final outcomes under {ref}`Startup-Auto MP4 Limits <startup-mp4-web-stop>` |
+| Health scope | `callback_window` refers to a Web-created MP4 session and covers data within its recording window | For MP4 started with the application, check the sidecar's `imu_health_scope` and final outcome instead of inferring application-wide capture health from this field |
 
 #### The Four Guidance Notes
 
@@ -131,15 +131,15 @@ Expanding or collapsing advanced options/details does not stop recording, reset 
 Sections 2–5 and 7 below are **advanced deployment checks, custom parameters/paths, and CLI/YAML startup recording**, not prerequisites for everyday Web recording. They apply to complete packages whose `sensor_demo --help` includes both `--record-bag <absolute-path>` and `--record-mp4-dir <absolute-directory>`. Do not start a duplicate `sensor_demo` while the boot-started instance is active. Before manual operation, stop this package's instance normally using {ref}`Stop, Restart, and Boot Autostart <non-ros-autostart>`, keeping `cam-service` running.
 
 (startup-mp4-web-stop)=
-```{warning} Early Web Stop of Startup-Auto MP4
-MP4 started through CLI `--record-mp4-dir` or YAML `save_data.save: true` requires normal application shutdown before checking final IMU health. Even when the page offers Stop Recording, shut down the application normally to finalize this session. Do not stop it early through Web or treat successful remux alone as complete publication.
+```{warning} Startup MP4 Requires Normal Application Shutdown
+For MP4 started with CLI `--record-mp4-dir` or YAML `save_data.save: true`, check final IMU status after normal application shutdown. Even if the page shows a Stop Recording button, finalize the session by shutting down the application normally, not by stopping it early from the page.
 
-Create dynamic MP4 from Web for independently started/stopped sessions. For startup-auto MP4 with a custom path, stop the application normally per {ref}`Start/Stop Instructions <non-ros-autostart>`, then check sidecar `imu_health_scope=producer_session`, final outcome, and actual payloads. The Web/API's fixed `health_scope=callback_window` label does not identify this case's actual scope. Normal shutdown does not guarantee completeness; other errors still produce failed/partial results.
+Create MP4 from Web when you need independent start and stop. For startup MP4 with a custom path, {ref}`stop the application normally <non-ros-autostart>`, then check `imu_health_scope=producer_session` in the sidecar, the final outcome, and actual payloads. Normal shutdown alone does not guarantee completeness; do not treat failed or partial results as complete.
 ```
 
 Web-created dynamic MP4 uses `imu_health_scope=callback_window`, covering only that recording window, not losslessness outside it or throughout the application's lifetime. For startup MP4, check the final result with `imu_health_scope=producer_session` after application exit. Starting and stopping may take time; rely on device-confirmed state and the final outcome. Supported frame rates are a parameter range, not a zero-loss guarantee; see section 9 for load boundaries.
 
-When storage backlog prevents the drop policy from being met, bag recording stops and retains partial data. Wait for saving to finish after normal shutdown; stopping a dynamic Web session does not stop sensor acquisition. See {ref}`Initial Runtime Package and Verified Scope <public-runtime-acceptance>` for verified scope, without a guarantee of complete saving at every duration or load.
+If storage backs up and the drop policy cannot be met, bag recording stops and retains partial data. After normal shutdown, still wait for saving to finish. Stopping a Web-created session does not shut down sensor capture.
 
 | Mode | Entry | Main output | Complete-save criterion |
 |---|---|---|---|
@@ -148,11 +148,11 @@ When storage backlog prevents the drop policy from being met, bag recording stop
 
 For startup command-line recording, also check process exit code 0 and an explicitly complete corresponding `SENSOR_*_RESULT`. Dynamic Web sessions use the session final result described above. Partial, `data_complete=no`, or relevant errors are recovery/diagnostic data only.
 
-`complete` means this recording's outputs were completely published, not that every physical sample or exposure observation was saved. Default `allow-counted` counts invalid six-axis payloads and continues; `strict` fails on them. Inspect session, drop, and write errors. For MP4, use `imu_health_scope` to distinguish the recording window (`callback_window`) from the whole application session (`producer_session`). Startup-auto sessions also require the final health summary, recording counts, sequence continuity, and error counters described below. `transport_complete` covers only its reported data range, not every physical sample. Tmst's `200µs` time-mapping admission limit is not a physical-accuracy guarantee.
+`complete` means this recording's output was published, not that every physical sample or exposure observation was saved. `allow-counted` counts and skips invalid six-axis payloads; `strict` fails on them. Check session, drop, and write errors, and use MP4 `imu_health_scope` to distinguish a recording window from the full application session. Startup sessions also require comparison of final health with saved counts, sequence continuity, and error counters as described below. `transport_complete` covers only its reported data scope; it does not prove that every physical sample was saved.
 
-Camera images/metadata use the selected observer/official realtime trigger estimate or opt-in exposure-midpoint estimate. Saving bridges IMU host MONOTONIC→REALTIME or tmst RAW→REALTIME per burst, according to startup `imu_timestamp_mode`; it never overwrites the original MONOTONIC host estimate in tmst mode. Bag `/imu/data` Header and MP4 `imu.csv` `sample_realtime_ns` are output values. Bag `/robobaton/imu/timing` JSON and CSV retain mode, raw FIFO low16 `fifo_tmst`, `sample_raw_ns`, `timestamp_uncertainty_ns`, native host/burst evidence, identity/origin, and correctly labeled separate MONOTONIC/RAW bridge bases/half-width. Host RAW sample is zero and sample uncertainty is `UINT32_MAX`; bridge uncertainty and tmst `200µs` computational admission are not physical precision. Image CSV remains microsecond-quantized group time; exposure sidecars retain per-camera input times. Bag record time reads realtime independently and preserves backward steps; MP4 playback remains relative/nominal. A common epoch is not physical synchronization; synchronize before recording.
+Images and metadata default to trigger-time estimates mapped to realtime. The bag `/imu/data` Header and MP4 `imu.csv` field `sample_realtime_ns` use the bridged IMU output time; see [Data Contracts](../development/data-contracts.md#imu) for native clocks and bridge fields. Image CSV uses group time quantized to microseconds, and exposure sidecars retain per-camera input times. Bag record time reads realtime independently; MP4 playback time is relative. Synchronize system time before recording; a common epoch does not establish physical synchronization.
 
-Bag timing schema `robobaton_imu_timing_v3` matches ROS2 `/robobaton/imu/timing`; bag `/robobaton/session_config` records `camera_timestamp_path` and `imu_timestamp_mode`. The current default is camera official + IMU host. Choose any observer/official and host/tmst pair through [non-ROS YAML/CLI](non-ros-demo.md); stop/restart to change, without hot switching or failure fallback. Every pair requires a compatible delivered system; updating the application does not upgrade the system. FSYNC diagnostics are saved in the timing topic/IMU CSV, without a separate sidecar. Timestamp choices do not remove `max_skew_ns`, frame-group, or saving-integrity limits, or provide a physical-synchronization guarantee. See [Data Contracts](../development/data-contracts.md) for mode differences, `500µs`/`200µs` admission limits, and fields; see {ref}`Initial Runtime Package and Verified Scope <public-runtime-acceptance>` for verified scope.
+Bag and ROS2 use `robobaton_imu_timing_v3`. Bag `/robobaton/session_config` should report `official` for camera timing and `host` for IMU timing. FSYNC diagnostics appear in the timing topic or IMU CSV, not a separate file; see [Data Contracts](../development/data-contracts.md#imu).
 
 Bag `/cameraN/frame_metadata`, tee `camN/frames.jsonl`, and MP4 `exposure.jsonl` save per-frame `exposure`. `status=1` is a latest-ISP observation estimate, not certified applied exposure; `0` is unavailable, without carrying earlier values forward. The MP4 sidecar describes input frames and may outnumber encoded frames; join by camera and microsecond-quantized group-trigger time against timestamp CSV. See [Exposure Observations](../development/data-contracts.md#per-frame-exposure-observations) for fields, join keys, and limits.
 
@@ -238,7 +238,7 @@ ffmpeg -version | sed -n '1p'
 
 If any check fails, do not start MP4 recording.
 
-The device also needs Python `3.10` or newer and matching C++/SDK runtime libraries. Use a delivered system compatible with the application; application packages do not replace these system dependencies. Available tools or passing manifests do not guarantee complete operation of every saving path; see [Current Image Contents](../ops/system-flashing.md).
+The device needs a usable `python3` and matching `libstdc++`. The matched delivered system provides these runtime dependencies; application packages do not replace or upgrade the system. See [Image Contents](../ops/system-flashing.md).
 
 ## 4. Parameters and YAML Precedence
 
@@ -503,7 +503,7 @@ A nonzero exit, `published_partial`, `.partial.bag`, or quarantine is not formal
 
 `source_group_order` in each `/cameraN/frame_metadata` is the zero-based recording frame-set arrival ordinal used to compare retained groups across cameras and calculate drop spacing. Source `group_id` remains unchanged; its gaps must not inflate the interval. `/robobaton/session_config` records `drop_policy_min_group_interval`; `/robobaton/session_status` records `drop_policy_stopped`, `drop_policy_stop_group_order`, `drop_policy_dropped_groups`, `drop_policy_min_observed_interval` (0 for fewer than two drops), and `error`. On a policy stop, the terminal ordinal is the exclusive upper bound of recorded coverage, not a legal drop.
 
-Drops must apply the same decision to the complete four-camera group and report `data_complete=false`. Legal spacing proves policy compliance only; an early stop, partial bag, or readable playback is not sustained-pressure or all-sensor acceptance.
+Drops apply to complete four-camera groups and set `data_complete=false`. Readable files or successful playback do not make a partial recording complete.
 
 `chunk_*` and `record_*` latencies include application buffering and writes, not just storage-media latency. `dirty_kb`/`writeback_kb` come from system `/proc/meminfo`. `diskstats_*_delta` sums every `/proc/diskstats` row, potentially counting both disks and their partitions; it is not I/O attributable to this recording or one mount device. Do not derive disk busy percentage from aggregate `io_time`. Diagnose using the actual mounted device, final health summary, and payload readback.
 
@@ -552,8 +552,6 @@ Both modes accept `25/30/40/50/60fps`, but frame rate alone cannot guarantee com
 - H.264 MP4 completeness depends on encoding, storage, and final IMU health; high load or source errors can produce `published_partial` even when all four MP4s play.
 - ROS1 bag saves JPEG images. CPU, encoder throughput, storage, and RTSP preview load affect losses; no frame-rate threshold guarantees complete saving or only a small loss at higher rates.
 - After changing fps, IMU ODR, dimensions, media, or runtime load, separately check sustained four-channel rates, final health, IMU timing/clock metadata, and actual payloads. Exposure coverage and container completeness are separate.
-
-After changing the system or runtime package, recheck the required decoding, DDS, and sustained-saving paths. One working encoding or saving path does not guarantee another.
 
 ## 10. Common Issues
 

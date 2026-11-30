@@ -20,7 +20,7 @@ This page explains which settings to back up, how to migrate them, and how to re
     - `/root/ros2_demo`
     - `/app`
   - Locations covered by the image return to image contents
-* - Network, Wi-Fi, USB, autostart, and interface-test settings
+* - Network, Wi-Fi, USB, autostart, and interface settings
   - - `/etc/network/interfaces`
     - `/etc/4p/`
     - `/etc/4p-usb-default.json`
@@ -166,7 +166,7 @@ After restoration, check all four previews, IMU, networking, recording destinati
 
 ## Restore Factory Settings by Reflashing, Retaining the Data Partition
 
-The initial release uses [System Flashing](system-flashing.md) to restore image defaults; there is no separate one-command factory reset:
+Use [System Flashing](system-flashing.md) to restore image defaults; there is no separate one-command factory reset:
 
 1. Copy configuration and required recordings to a computer and verify the backups, especially recordings in the system partition.
 2. Review retained `/userdata/startup.sh` and the custom programs it invokes; they may still take effect after reflashing. Disable only custom entries whose ownership is confirmed, without deleting the entire data directory.

@@ -51,12 +51,11 @@ html_theme_options = {
 # 2026-07-31：为 Markdown 标题生成锚点，原因是在线文档内部跳转和外链引用更稳定。
 myst_heading_anchors = 3
 
-# GitHub 仓库可能返回 403；跨语言部署地址由 Read the Docs 管理。
-linkcheck_ignore = [
-    r"https://github\.com/Hessian-matrix/RoboBaton_4p_demo/?$",
-    r"https://github\.com/Hessian-matrix/RoboBaton_4P_ROS2_demo/?$",
-    r"https://github\.com/Hessian-matrix/4P_doc/?$",
-    # 中英切换按钮与 hreflang 指向对侧语言部署域名；URL 由 RTD 部署状态决定，不参与内容链接校验。
-    r"https://4p-docs\.readthedocs\.io/.*",
-    r"https://4p-doc-en\.readthedocs\.io/.*",
-]
+# 外部拒绝与超时必须显式报告，不能通过忽略或未授权响应变成通过。
+# https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-the-linkcheck-builder
+linkcheck_ignore = []
+linkcheck_allow_unauthorized = False
+linkcheck_timeout = 15
+linkcheck_retries = 1
+linkcheck_workers = 5
+linkcheck_rate_limit_timeout = 15

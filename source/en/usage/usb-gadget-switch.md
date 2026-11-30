@@ -20,7 +20,6 @@ Run only the command you need:
 | Goal | Board command | Notes |
 |---|---|---|
 | Direct USB networking | `switch_usb_gadget ncm` | Default on the system image; SSH, browser access, and file transfer. The computer must support CDC NCM |
-| RNDIS networking | `switch_usb_gadget rndis` | Retained compatibility option; the computer must support RNDIS. There is no automatic fallback from NCM |
 | ECM networking | `switch_usb_gadget ecm` | Another USB NIC protocol; the computer must support CDC ECM |
 | USB camera | `switch_usb_gadget uvc` | Four images form one camera, with exclusive camera use |
 | ADB debugging | `switch_usb_gadget adb --allow-adb` | Install platform-tools on the computer; trusted direct links only |
@@ -31,7 +30,6 @@ You can also enter `switch_usb_gadget` and follow the prompt. For UVC:
 
 ```console
 # switch_usb_gadget
-USB3: host / rndis / ecm / uvc / adb / msd / ncm / ip (configure network)
 Mode (blank cancels): uvc
 ```
 
@@ -71,16 +69,16 @@ If networking is not needed, `switch_usb_gadget stop` also exits UVC. Switching 
 
 ## 4. Networking, ADB, and Storage
 
-### NCM / RNDIS / ECM Networking
+### NCM / ECM Networking
 
 The factory board address is `192.168.7.2/24`. Set the computer to obtain an address automatically; the allocation range is `192.168.7.10–192.168.7.100`. No default gateway, DNS, or automatic Internet sharing is provided. This is separate from Ethernet addressing; avoid conflicting routes for the same subnet. See [First Power-On](../getting-started/first-boot.md) for browser access.
 
-The computer must support the selected protocol. NCM requires CDC NCM support; compatibility with every Windows version is not guaranteed. Select RNDIS or ECM manually when another protocol is needed; there is no automatic fallback. Use the matched delivered system, then check that the computer recognizes the NIC, obtains an address, and can open the device page.
+The computer must support the selected protocol and have the corresponding CDC NCM or CDC ECM driver. Use a compatible delivered system on the board; updating the application does not upgrade the system. You can select ECM manually; there is no automatic fallback.
 
 (usb-network-address)=
 ### Change the USB NIC IPv4 Address
 
-Use `switch_usb_gadget ip` to configure USB NIC addressing. Run the following commands in a **root terminal on the board**. They configure only the USB NIC address shared by NCM/RNDIS/ECM, not wired Ethernet or Wi-Fi, and do not configure USB through `/etc/network/interfaces`.
+Use `switch_usb_gadget ip` to configure USB NIC addressing. Run the following commands in a **root terminal on the board**. They configure only the USB NIC address shared by NCM and ECM, not wired Ethernet or Wi-Fi, and do not configure USB through `/etc/network/interfaces`.
 
 ```bash
 switch_usb_gadget ip
@@ -97,7 +95,7 @@ switch_usb_gadget ip --reset
 
 Run whichever one you need. The tool automatically generates a DHCP range that excludes the board address. To specify a range, supply both `--dhcp-start` and `--dhcp-end`; the range must be in the same subnet and exclude the board address. No default gateway or DNS is offered.
 
-**Saving alone does not reconfigure USB or interrupt the link, requires no acquisition shutdown, and works in any USB mode.** Settings are stored in `/etc/4p-usb-network.json` and used when networking starts at the next boot or on re-entry into NCM/RNDIS/ECM. The file survives reboot, but not necessarily firmware reflashing. `/etc/4p-usb-default.json` still stores only the boot mode, not network addresses.
+**Saving alone does not reconfigure USB or interrupt the link, requires no acquisition shutdown, and works in any USB mode.** Settings are stored in `/etc/4p-usb-network.json` and used when networking starts at the next boot or on re-entry into NCM or ECM. The file survives reboot, but not necessarily firmware reflashing. `/etc/4p-usb-default.json` still stores only the boot mode, not network addresses.
 
 Choose a USB subnet distinct from IPv4 subnets on the board's Ethernet, Wi-Fi, and other interfaces. Immediate application and network-mode entry reject detected board-side overlap before teardown, preventing replies on an independent maintenance link from being routed to USB. Save-only does not check live interfaces; resolve conflicts before enabling networking. Check computer-side route conflicts separately.
 
@@ -109,7 +107,7 @@ switch_usb_gadget ip --reset --apply
 ```
 
 ```{warning}
-`--apply` is valid only while the current function is NCM, RNDIS, or ECM. It retains that mode but reconfigures USB and disconnects existing links. Use independent Ethernet or debug UART. Follow this page's pre-switch instructions: stop recording normally, wait for saving to finish, exit acquisition applications, and keep `cam-service` running. Immediate application over USB SSH is refused unless `--allow-disconnect` is explicit. That flag only accepts disconnection; it neither ensures recovery nor bypasses acquisition checks.
+In NCM or ECM mode, `--apply` retains the current mode but reconfigures USB and disconnects existing links. Use independent Ethernet or debug UART. Follow this page's pre-switch instructions: stop recording normally, wait for saving to finish, exit acquisition applications, and keep `cam-service` running. Immediate application over USB SSH is refused unless `--allow-disconnect` is explicit. That flag only accepts disconnection; it neither ensures recovery nor bypasses acquisition checks.
 ```
 
 After application, renew the computer's DHCP lease or disable and re-enable the USB adapter. For a static computer address, choose a different address in the board's new subnet and leave gateway and DNS blank. Reconnect the browser or SSH using the new board address. In `status`, `network.saved` and `network.active` distinguish saved settings from the last successfully configured profile; the latter does not establish computer reachability.
@@ -143,7 +141,7 @@ To stop without selecting a NIC, use `switch_usb_gadget stop --host-ejected`. `-
 switch_usb_gadget set-default ncm
 ```
 
-You can also save `rndis` or `ecm`; saving `host` requires `--host-power-confirmed`. This affects the next boot, not the current function. UVC, ADB, and MSD cannot be boot defaults.
+You can also save `ecm`; saving `host` requires `--host-power-confirmed`. This affects the next boot, not the current function. UVC, ADB, and MSD cannot be boot defaults.
 
 The setting is stored in `/etc/4p-usb-default.json`. The factory default is NCM; a manually saved boot choice survives normal reboots and tool updates. Normal use does not require running `boot` or rerunning startup scripts. `boot` actually reconfigures USB; it is not a query.
 
@@ -169,8 +167,6 @@ switch_usb_gadget --help
 Follow the error: exit the occupying program, use independent management, check power, or eject the disk first. Diagnostic logs are in `/run/4p-usb/backend.log` and do not survive reboot. Do not force-kill or manually alter system state to bypass checks. After a failure, use `status` to inspect the actual state rather than assuming the old function was restored.
 
 `--allow-disconnect` only accepts loss of USB SSH; it provides no automatic recovery and bypasses no other checks. An independent maintenance connection is still needed.
-
-Successful switching or computer-side recognition does not guarantee sustained throughput. Check the selected function's browser/SSH access, camera images, or disk operations, and confirm you can return to the original function afterward. Working RNDIS does not establish NCM compatibility. See {ref}`Capability and Verification Boundaries <capability-verification-boundary>` for supported scope.
 
 (usb-uvc-development)=
 ## 7. Modify and Rebuild UVC
@@ -223,7 +219,7 @@ Replace the example rootfs path with an unpacked **offline SDK rootfs**. `--pack
 | Camera runtime libraries | Keep ABI and dependencies compatible, update matching camera libraries, links, and dependencies together, and check compatibility with other camera applications |
 | Resolution, frame rate, or format | Update the complete matching UVC program, configuration, and manifests so the computer's recognized profile matches actual output; replacing one library is insufficient |
 
-**With an unchanged output profile and support in the matched delivered system, application updates normally do not require reflashing.** Updating the application does not upgrade the system; handle system compatibility changes separately through {doc}`System Maintenance and Recovery <../ops/fix-and-upgrade>`. Use independent Ethernet or debug UART. Stop recording and wait for saving to finish, exit other acquisition applications normally, then stop UVC with `switch_usb_gadget stop`. Confirm successful stopping and keep `cam-service` running.
+**With an unchanged output profile and support in the matched delivered system, application updates normally do not require reflashing.** Updating the application does not upgrade the system; handle system compatibility changes separately through [System Maintenance and Recovery](../ops/fix-and-upgrade.rst). Use independent Ethernet or debug UART. Stop recording and wait for saving to finish, exit other acquisition applications normally, then stop UVC with `switch_usb_gadget stop`. Confirm successful stopping and keep `cam-service` running.
 
 Back up old programs, scripts, libraries, and manifests. Stage replacements on the destination filesystem, check architecture, dependencies, and SHA-256, then use atomic renames rather than overwriting executables or SOs in use. Preserve complete libraries and SONAME links. Synchronize `/usr/share/4p-usb/manifest.json` and affected application-package manifests/provenance with the actual files and profile, rather than manually changing hashes alone. Retain the installed `/usr/bin/x5-uvc-mosaic` path.
 

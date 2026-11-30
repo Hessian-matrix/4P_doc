@@ -6,11 +6,11 @@
 Current images support **holding SW1 during power-on/reset to enter Fastboot and flash over USB**, without DEBUG_UART. Flashing overwrites system contents included in the image. Follow [Configuration Backup and Reset](backup-and-restore.md) to back up settings and recordings, and check the image's hardware compatibility and supplied checksums first. The image download is linked below; this page does not yet provide the release archive's SHA-256. Do not use an unknown or incompatible image.
 ```
 
-## V2 Image Release Status
+## V2 Image Download and Preparation
 
-| Item | Status |
+| Item | Description |
 |---|---|
-| V2 factory system image | Includes acquisition applications, ROS2, network management, and automatic time synchronization; see the capabilities and verified scope below |
+| V2 factory system image | Includes acquisition applications, ROS2, network management, and automatic time synchronization; see boot behavior below |
 | Image-package identifier and download | `V2.0.0`: [4P_V2.0.0_image.tar.gz](https://www.hessian-matrix.com/wp-content/uploads/2026/automaticupdates/4P_V2.0.0_image.tar.gz); identify image packages separately from software and documentation versions |
 | SHA-256 and supported hardware | This page does not yet provide the release archive's SHA-256; confirm the checksum and supported hardware with Product Support before flashing |
 | Flashing tool and connection | XBurn; SW1 button + USB 3.0 data cable, without DEBUG_UART |
@@ -19,7 +19,7 @@ Current images support **holding SW1 during power-on/reset to enter Fastboot and
 Download the complete image package from the table above. Before flashing, confirm supported hardware and the publisher-provided SHA-256. Contact [Product Support](../release-and-support.md) if compatibility cannot be confirmed, the checksum is unavailable, or the device cannot enter flashing mode.
 
 ```{important}
-The factory system and image include the matching application runtime, required system dependencies, and management tools, with `Asia/Shanghai` (UTC+08:00) as the default timezone. Before flashing, verify hardware compatibility and the package checksum. See {ref}`Initial Runtime Package and Verified Scope <public-runtime-acceptance>` for supported scope and limits.
+Runtime packages and the system image must be matched. Before flashing, use the delivery inventory to confirm image contents, supported hardware, and the archive checksum. Do not establish compatibility from the filename alone.
 ```
 
 ## Reflashing and Data Retention
@@ -35,7 +35,7 @@ The Web default recording directory `/root/demo/save_data` and CLI/YAML default 
 1. Prepare a Windows computer, XBurn, a USB 3.0 data cable, and a complete image package matching this board. Install the USB driver required by XBurn on the computer.
 2. Verify the archive's SHA-256 and extract it completely. If the package includes `SHA256SUMS`, verify that inventory too. Do not select files inside an archive or mix partition files from different image packages.
 3. Finish acquisition and recording normally, back up required data, and power the device off. Connect the computer to the board's USB3 port with the data cable; the board still requires its matching power supply.
-4. **Hold SW1 before applying power or resetting the board. Keep it held until the computer/XBurn recognizes the Fastboot device, then release it.** No debug-console cable is required. An NCM/RNDIS/ECM network device after normal startup is not a Fastboot flashing device.
+4. **Hold SW1 before applying power or resetting the board. Keep it held until the computer/XBurn recognizes the Fastboot device, then release it.** No debug-console cable is required. The USB network interface after normal startup is not a Fastboot flashing device.
 
 ### 2. Configure XBurn
 
@@ -70,7 +70,7 @@ Do not enable `Full eMMC erase` by default. Set partition backup/restore or indi
 4. If no device is recognized, check power, USB data cable/port, USB driver, and the order of holding SW1 before power-on. If it still fails, stop writing and contact [Product Support](../release-and-support.md).
 
 
-## Current Image and Boot Behavior
+## Identify the System and Check Defaults
 
 Use the supplied system image matching your hardware and application runtime package. Identify the actual system and preinstalled applications with these read-only commands. `/etc/version` identifies the image build, not the Demo software version or public download-package version; a system version number alone does not establish compatibility:
 
@@ -81,18 +81,18 @@ uname -r
 cat /usr/share/4p-applications/manifest.json
 ```
 
-| Component | Current image behavior |
+| Component | Defaults on the matching system |
 |---|---|
 | Network and login | Factory Ethernet IP is `192.168.1.12/24`, with account/password `root` / `root`. Use the actual address after changing it; that does not change other devices' factory defaults |
 | non-ROS | `/root/demo` is preinstalled and `sensor_demo` starts at boot. Defaults: four cameras at `1280x1088@30fps`, IMU `800Hz`, Web on, RTSP off, no automatic recording, camera official + IMU host timestamps. This availability-first policy certifies no finite timing accuracy. See [Data Contracts](../development/data-contracts.md) |
 | ROS2 | `/root/ros2_demo/install` and `/opt/ros/humble` are preinstalled without first-boot extraction or automatic acquisition. Use the package environment script and gracefully exit non-ROS before running ROS2 |
 | System dependencies | The image supplies Python `3.10.12`, C++/SDK runtime libraries, Wi-Fi, debug-console policy, fan control, and USB management tools. Copying only the two application directories does not supply these components |
-| USB | The factory default is USB3 Device/CDC NCM. Board USB address `192.168.7.2/24` is independent of Ethernet. The computer must support CDC NCM; Windows compatibility is not certified. Select RNDIS/ECM manually if needed, without automatic fallback. See [USB Usage and Switching](../usage/usb-gadget-switch.md) |
+| USB | The factory default is USB3 Device/CDC NCM. Board USB address `192.168.7.2/24` is independent of Ethernet. The computer must support CDC NCM. You can select ECM manually; there is no automatic fallback. See [USB Usage and Switching](../usage/usb-gadget-switch.md) |
 | Wi-Fi | Without existing Wi-Fi settings, the default is the `RoboBaton-4P` WPA2 hotspot on 5 GHz channel `36` (20 MHz, non-DFS), using the supplied password. Board: `192.168.5.1/24`; DHCP: `192.168.5.2–192.168.5.254`, renewable `12`-hour lease. Connect and open `http://192.168.5.1/`. AP supports selectable 2.4/5 GHz, one band at a time, without automatic fallback; use channels permitted by the device and local regulations. Normal reboot preserves AP/STA, band/channel, or disabled choices; reflashing system restores the image's 5 GHz default without restoring old userdata configuration. It can coexist with USB networking. See {ref}`Factory Hotspot and Quick Connection <wifi-factory-hotspot>` for channels and limits |
 | System time | Defaults to `Asia/Shanghai` (UTC+08:00), with boot-started `ntpd` automatically synchronizing from public NTP servers. Without a reachable source, it waits for network connectivity. Check [NTP Sync](../time-sync/ntp-sync.md) before recording |
 | Configuration lifecycle | Normal reboot retains manual choices. Reflashing system restores image defaults for Wi-Fi, UART login, Demo autostart, USB, DNS, Ethernet, and application settings, without restoring old settings from retained userdata. See [Backup and Restore](backup-and-restore.md) for configuration backup and migration. Recording paths are unchanged: do not delete bags, MP4, or logs to reset settings. |
 
-Use the preinstalled applications per [First Power-On](../getting-started/first-boot.md), without reinstalling or launching a second instance. See {ref}`Initial Runtime Package and Verified Scope <public-runtime-acceptance>` for supported capture, ROS2, recording, USB, and recovery scope and limits; do not infer a guarantee for every USB mode or arbitrary recording duration. Establish image compatibility from its delivery instructions and checksums, not software or documentation versions.
+Use the preinstalled applications per [First Power-On](../getting-started/first-boot.md), without reinstalling or launching a second instance. Establish image compatibility from its delivery instructions and checksums, not software or documentation versions.
 
 ## Runtime Package Updates
 

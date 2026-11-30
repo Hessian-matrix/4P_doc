@@ -20,7 +20,6 @@
 | 想做什么 | 板端命令 | 说明 |
 |---|---|---|
 | USB 直连电脑上网卡 | `switch_usb_gadget ncm` | 系统镜像的默认功能，用于 SSH、网页和传文件；电脑需支持 CDC NCM |
-| 使用 RNDIS 网卡 | `switch_usb_gadget rndis` | 保留的兼容选项，电脑需支持 RNDIS；不会从 NCM 自动回退 |
 | 使用 ECM 网卡 | `switch_usb_gadget ecm` | 另一种 USB 网卡协议，电脑需支持 CDC ECM |
 | 当作 USB 摄像头 | `switch_usb_gadget uvc` | 四路画面拼成一个摄像头，独占相机 |
 | 使用 ADB 调试 | `switch_usb_gadget adb --allow-adb` | 电脑需安装 platform-tools，仅用于可信直连 |
@@ -31,7 +30,6 @@
 
 ```console
 # switch_usb_gadget
-USB3: host / rndis / ecm / uvc / adb / msd / ncm / ip (configure network)
 Mode (blank cancels): uvc
 ```
 
@@ -71,16 +69,16 @@ cd /root/demo
 
 ## 4. 网卡、ADB 和磁盘
 
-### NCM / RNDIS / ECM 网卡
+### NCM / ECM 网卡
 
 出厂板端地址为 `192.168.7.2/24`，电脑选择自动获取地址，分配范围为 `192.168.7.10–192.168.7.100`。不下发默认网关或 DNS，不自动共享上网；与有线以太网地址独立，避免电脑上已有相同网段的路由冲突。网页入口见 [首次上电](../getting-started/first-boot.md)。
 
-电脑端必须支持所选协议；NCM 要求 CDC NCM 支持，不保证所有 Windows 版本均兼容。需要其他协议时可手动选择 RNDIS 或 ECM，不会自动回退。使用配套交付系统，连接后分别检查电脑是否识别网卡、能否取得地址及访问设备网页。
+电脑端必须支持所选协议，并安装相应的 CDC NCM 或 CDC ECM 驱动。板端使用兼容的配套交付系统；升级应用不会升级系统。可手动选择 ECM，不会自动回退。
 
 (usb-network-address)=
 ### 修改 USB 网卡 IPv4 地址
 
-`switch_usb_gadget ip` 用于设置 USB 网卡地址。以下命令在**板端 root 终端**执行，仅配置 NCM/RNDIS/ECM 共用的 USB 网卡地址，不修改有线以太网或 Wi-Fi 地址，也不通过 `/etc/network/interfaces` 配置 USB。
+`switch_usb_gadget ip` 用于设置 USB 网卡地址。以下命令在**板端 root 终端**执行，仅配置 NCM 和 ECM 共用的 USB 网卡地址，不修改有线以太网或 Wi-Fi 地址，也不通过 `/etc/network/interfaces` 配置 USB。
 
 ```bash
 switch_usb_gadget ip
@@ -97,7 +95,7 @@ switch_usb_gadget ip --reset
 
 按需执行其中一条。工具自动生成不包含板端地址的 DHCP 范围；如需指定，必须同时提供 `--dhcp-start` 和 `--dhcp-end`，范围须在同一子网内且不包含板端地址。不下发默认网关或 DNS。
 
-**仅保存不重配 USB、不打断链路，无需停止采集，在任意 USB 功能下都可执行。** 配置保存到 `/etc/4p-usb-network.json`，在下次开机启用网卡或再次进入 NCM/RNDIS/ECM 时使用。该文件重启后保留，但重新烧录固件不保证保留；`/etc/4p-usb-default.json` 仍只保存开机功能选择，不保存网络地址。
+**仅保存不重配 USB、不打断链路，无需停止采集，在任意 USB 功能下都可执行。** 配置保存到 `/etc/4p-usb-network.json`，在下次开机启用网卡或再次进入 NCM 或 ECM 时使用。该文件重启后保留，但重新烧录固件不保证保留；`/etc/4p-usb-default.json` 仍只保存开机功能选择，不保存网络地址。
 
 USB 子网须避开板端以太网、Wi-Fi 等其他接口的 IPv4 子网。立即应用或进入网卡功能前会拒绝已检测到的板端子网重叠，避免把独立维护链路的回包改路由到 USB；仅保存不检查在线接口，仍须在实际启用前消除冲突。电脑端已有路由冲突需另行检查。
 
@@ -109,7 +107,7 @@ switch_usb_gadget ip --reset --apply
 ```
 
 ```{warning}
-`--apply` 仅允许当前功能为 NCM、RNDIS 或 ECM，保留当前模式，但会重配 USB、断开现有连接。须通过独立以太网或调试串口操作，按本页切换前说明正常停止录制、等保存完成并退出采集应用，保持 `cam-service` 运行。USB SSH 下默认拒绝立即应用，除非显式加 `--allow-disconnect`；该参数只是接受断线，不保证恢复连接，也不绕过停采检查。
+在 NCM 或 ECM 模式下使用 `--apply` 会保留当前模式，但会重配 USB 并断开现有连接。须通过独立以太网或调试串口操作，按本页切换前说明正常停止录制、等保存完成并退出采集应用，保持 `cam-service` 运行。USB SSH 下默认拒绝立即应用，除非显式加 `--allow-disconnect`；该参数只是接受断线，不保证恢复连接，也不绕过停采检查。
 ```
 
 应用后，电脑使用 DHCP 时需续租地址，或禁用再启用该 USB 网卡；使用静态地址时，改为与板端同子网且不同的地址，网关和 DNS 留空。随后用新的板端地址重新连接网页或 SSH。`status` 中的 `network.saved` 与 `network.active` 可区分保存配置和最近成功配置的 profile；后者不保证电脑可达。
@@ -143,7 +141,7 @@ switch_usb_gadget ncm --host-ejected
 switch_usb_gadget set-default ncm
 ```
 
-也可保存 `rndis` 或 `ecm`；保存 `host` 必须加 `--host-power-confirmed`。只影响下次启动，不立即切换。UVC、ADB 和 MSD 不能设为开机默认。
+也可保存 `ecm`；保存 `host` 必须加 `--host-power-confirmed`。只影响下次启动，不立即切换。UVC、ADB 和 MSD 不能设为开机默认。
 
 设置保存在 `/etc/4p-usb-default.json`。出厂默认值为 NCM；手动保存的开机选择在普通重启及工具更新后保留。正常使用不需要手动执行 `boot` 或重跑启动脚本；`boot` 会实际重配 USB，不是查询。
 
@@ -169,8 +167,6 @@ switch_usb_gadget --help
 切换失败按报错处理：退出占用程序、改用独立管理入口、核对供电，或先弹出磁盘。诊断日志在 `/run/4p-usb/backend.log`，重启后不保留。不要强杀或手工修改系统状态来绕过检查；失败后用 `status` 确认实际状态，不要假定已恢复原功能。
 
 `--allow-disconnect` 仅表示接受 USB SSH 断线，不提供自动恢复，也不绕过其他检查；仍须准备独立维护入口。
-
-切换成功或电脑识别到设备不保证持续吞吐。请按所选功能检查网页/SSH、摄像头画面或磁盘读写，并确认用完后能切回原功能；RNDIS 正常不代表 NCM 也兼容。支持范围见{ref}`能力与验证边界 <capability-verification-boundary>`。
 
 (usb-uvc-development)=
 ## 7. 修改与重编 UVC
@@ -223,7 +219,7 @@ python3 "$USB_DIR/install.py" \
 | 相机运行库 | 保持 ABI 和依赖兼容，成套更新匹配的相机库、链接及依赖，并核对其他相机应用的兼容性 |
 | 分辨率、帧率或格式 | 更新完整配套 UVC 程序、配置和清单，确保电脑识别的 profile 与实际输出一致；不能只替换单个库 |
 
-**输出规格不变且配套交付系统支持所需功能时，应用更新通常无需重刷系统。** 升级应用不会升级系统；系统兼容性变化须按{doc}`系统维护与恢复 <../ops/fix-and-upgrade>`单独处理。通过独立以太网或调试串口操作，先停止录制并等保存完成，正常退出其他采集应用，再用 `switch_usb_gadget stop` 停止 UVC；确认停止成功，保持 `cam-service` 运行。
+**输出规格不变且配套交付系统支持所需功能时，应用更新通常无需重刷系统。** 升级应用不会升级系统；系统兼容性变化须按[系统维护与恢复](../ops/fix-and-upgrade.rst)单独处理。通过独立以太网或调试串口操作，先停止录制并等保存完成，正常退出其他采集应用，再用 `switch_usb_gadget stop` 停止 UVC；确认停止成功，保持 `cam-service` 运行。
 
 备份旧程序、脚本、库和清单；新文件先放在目标同一文件系统的临时位置，核对架构、依赖和 SHA-256 后通过原子重命名替换，不能原地覆盖在用的执行文件或 SO。保留完整库及 SONAME 链接，同步 `/usr/share/4p-usb/manifest.json` 和受影响的应用包清单/来源记录，使其与实际文件及 profile 一致，不能只手改哈希。保留安装路径 `/usr/bin/x5-uvc-mosaic`。
 

@@ -20,7 +20,7 @@
     - `/root/ros2_demo`
     - `/app`
   - 镜像覆盖范围内恢复为镜像内容
-* - 网络、Wi-Fi、USB、自启及接口测试设置
+* - 网络、Wi-Fi、USB、自启及接口设置
   - - `/etc/network/interfaces`
     - `/etc/4p/`
     - `/etc/4p-usb-default.json`
@@ -166,7 +166,7 @@ cp -p "$RESTORE_DIR/root/demo/config/sensor_config.yaml" config/sensor_config.ya
 
 ## 恢复出厂设置：重刷镜像，保留数据分区
 
-首版通过[系统烧录](system-flashing.md)恢复镜像默认设置，没有独立的一键恢复出厂命令：
+通过[系统烧录](system-flashing.md)恢复镜像默认设置，没有独立的一键恢复出厂命令：
 
 1. 将配置和需要的录制文件复制到电脑，并核对备份；尤其检查系统分区内的录制目录。
 2. 审查保留的 `/userdata/startup.sh` 及其调用的自定义程序；它们可能在重刷后继续生效。需要停用时只处理已确认归属的自定义入口，不删除整个数据目录。

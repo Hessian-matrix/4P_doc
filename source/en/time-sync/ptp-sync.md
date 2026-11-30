@@ -8,13 +8,13 @@
 >
 > All commands below use Mid-360 as the example; if you switch to another PTP slave, you usually only need to replace the slave device IP, subnet address, and capture target.
 
-## 1. Conclusion
+## 1. Requirements
 
 Mid-360 officially supports three sync modes: PTP, gPTP, and GPS; the official PTP flow is used here. The X5 acts as the sole master, Mid-360 as the slave, and the link must support hardware timestamping.
 
-Use the supplied system matching the X5 and confirm that these interfaces and tools are available:
+This example uses the following system and interfaces. Check the actual device per section 6 before configuring it:
 
-| Item | Configuration requirement |
+| Item | Example configuration |
 |---|---|
 | System | Supplied system matching this board, with LinuxPTP and hardware-timestamp support |
 | Network port | `eth0` |
@@ -136,7 +136,7 @@ Meaning:
 - `-w`: wait for `ptp4l` and maintain the system UTC-to-PHC PTP/TAI offset and direction from its `currentUtcOffset`. Do not use `-O 0` to conflate the time scales.
 - `-S 1.0`: allow stepping when the offset exceeds one second; the target is the PHC, not the system clock.
 
-With hardware timestamps, PHC should equal system UTC plus the current TAI−UTC offset (currently `37 s`), matching `pmc`'s `currentUtcOffset`. `utc_offset` is not permanent and must track leap-second policy changes. This tool version reports REALTIME−PHC in `phc_ctl eth0 cmp`, so approximately `-37000000000 ns` is correct; the negative sign does not mean PHC is behind. Master state and packets do not prove UTC calibration: calibrate system time before starting this chain. Camera timestamps independently estimate trigger time according to the startup choice of `observer` or `official` (default), not actual exposure time or a known physical-error bound. IMU saving and ROS2 independently convert `host` MONOTONIC or `tmst` RAW sample time to realtime. PTP neither performs these conversions nor establishes physical IMU sampling or exposure synchronization; see [Time Synchronization](system-time-sync.md).
+With hardware timestamps, PHC should equal system UTC plus the current TAI−UTC offset (`37 s`), matching `pmc`'s `currentUtcOffset`. Update `utc_offset` if leap-second policy changes. This tool version reports REALTIME−PHC in `phc_ctl eth0 cmp`; approximately `-37000000000 ns` is correct and does not mean PHC is behind. Calibrate system UTC before starting PTP. PTP does not establish physical camera/IMU sampling or exposure synchronization. See [Time Synchronization](system-time-sync.md).
 
 ### 5.4 PTP Subnet Address
 
