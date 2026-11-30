@@ -42,7 +42,7 @@
 | CAM3 | cam2 / camera ID 2 | `556` | `/robobaton/cam2` |
 | CAM4 | cam3 / camera ID 3 | `557` | `/robobaton/cam3` |
 
-RTSP path 为 `/PRR`，H.264 默认、H.265 可选。NV12 native `1280x1088`，可经 VSE 整幅缩放至 `640x480`/`720x480`/`1280x720`；旋转 `90/270` 时宽高交换。相机 A/B 水平 FOV 保持 `148.4°`/`115.6°`，其余相机参数见[产品介绍](Product_Introduction.md)。
+RTSP path 为 `/PRR`，H.264 默认、H.265 可选。NV12 原生输出为 `1280x1088`，支持整幅缩放至 `640x480`/`720x480`/`1280x720`；旋转 `90/270` 时宽高交换。相机 A/B 水平 FOV 为 `126.6°`/`96.8°`，垂直 FOV 为 `148.4°`/`115.6°`，其余相机参数见[产品介绍](Product_Introduction.md)。
 
 ## 供电、热插拔与散热
 
@@ -67,10 +67,10 @@ USB-UART 默认只连接 TX/RX/GND，不接 VCC；确认 TX/RX 交叉、适配�
 
 ## 触发与采样
 
-所有相机采集入口使用 VIN LPWM 硬件触发，不使用软件 GPIO。IMU SPI/INT1 由内核 IIO 驱动拥有，应用不得同时以其他路径占用。当前软件不使用 FSYNC 关联；物理共线不提供样本/曝光同步，不把帧到达或主机赋时当实际曝光时刻。
+相机使用硬件触发，不提供 free-run 或软件 GPIO 触发。使用配套 IMU 采集入口，不要让其他程序同时占用 IMU。当前不提供相机/IMU 的 FSYNC 样本或曝光关联，也不保证物理采样同步；不把帧到达或主机赋时当实际曝光时刻。
 
 ## 相机应用资源约束
 
 - 保持相机依赖 `cam-service` 运行，不停止或重配该服务。
-- 切换 `sensor_demo`、`cam_demo`、ROS2 或自研相机应用前，先正常退出旧应用，不能同时占用 camera/VIO/编码资源。
+- 切换 `sensor_demo`、`cam_demo`、ROS2 或自研相机应用前，先正常退出旧应用，不能同时占用相机或编码资源。
 - 单颗诊断使用 `cam_demo --camera-id 0/1/2/3 --diagnostics`，每次只运行一个相机 demo。

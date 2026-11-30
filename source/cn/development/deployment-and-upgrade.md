@@ -6,11 +6,13 @@
 保持 `cam-service` 运行。更新前只退出旧的 `sensor_demo`、`cam_demo` 或其他相机应用，不停止 `cam-service`。
 ```
 
-当前 IMU 使用内核 IIO 采集与 ABI 6.0：实体 `libicm42670.so.6.0.0`、SONAME `libicm42670.so.6`，九个导出均为 `ICM42670_X5_6.0`；相机仍为 ABI3.0/`libsc132.so.3`。按[发布说明](../release-and-support.md)与 manifest 匹配头文件、库和所有重建 consumer，清除旧 ICM `.2`/`.3`/`.4`/`.5` 工件，不建立跨 major 链接或旧别名。相同二进制/IIO 读取/owner 支持四种启动组合 `camera_timestamp_path=observer|official` 与 `imu_timestamp_mode=host|tmst`，当前默认相机 official + IMU host，停止/重启后切换，无热切换或失败回退。YAML 显式选择 `observer` 时按该配置运行；部署时核对实际配置与 CLI。默认 official 不启动 SIF observer，并使用实际测量的逐组 RAW→realtime 桥括号，不因 observer 的 `500µs` 捕获或 `200µs` 投影窗口超预算退出；精度仍未知，真实时钟／元数据／传输／所有权／设备错误仍失败。保存/ROS2 将所选原生 MONOTONIC 或 RAW sample 时钟桥接到 realtime，保留原始 MONOTONIC 主机估计、RAW burst 及独立桥基点；IMU 输出桥与 TMST `200µs` 计算合同不变，不认证物理精度，提供独立 FSYNC 诊断，不恢复 spidev。见[数据合同](data-contracts.md)。出厂系统已预装并绑定匹配的 **内核 IIO V4 capture 模块**；应用与模块须保持匹配，V2/V3 不兼容。本流程不安装模块、不升级 BSP/内核，不改变 LPWM、IRQ/debug 或实时配额。默认组合的实板验证范围见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`。后续部署须核对实际 `--version`、manifest、最终健康与 timing sidecar/topic。
+部署前确认设备运行与应用配套的官方系统版本；仅更新应用不会更新系统，所需系统升级按[系统烧录说明](../ops/system-flashing.md)进行。按[API 参考](api-reference.md)、[发布说明](../release-and-support.md)与 manifest 成套核对头文件、运行库和重建的应用；移除旧 ABI 工件，不建立跨 major 链接，也不能只换新库而保留旧应用。
+
+同一运行包支持四种启动组合 `camera_timestamp_path=official|observer` 与 `imu_timestamp_mode=host|tmst`，默认相机 `official` + IMU `host`。部署时核对实际 YAML 与 CLI 选择；显式 `observer` 配置仍有效，无需改成默认值。切换须停止并重启应用，无热切换或失败回退。核对 `--version`、manifest、最终 health 和 timing sidecar/topic；时间语义及独立 FSYNC 见[数据合同](data-contracts.md)，支持范围见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`。
 
 完整复制必须保留动态库的相对链接：`libNAME.so -> libNAME.so.M -> libNAME.so.M.m.p`，最后一个是唯一实体。使用下文不带解引用选项的 `tar`（或 `cp -a`/`rsync -a`），不要把链接展开。主机运行当前 package/install verifier，检查精确链接目标与 ELF；板端 `sha256sum -c` 仍检查别名解析后的字节，不能单独证明链接元数据正确。non-ROS 旧 provenance 包须用当前脚本重新打包为 v3。
 
-当前 SC132 实体为 `libsc132.so.3.0.0`、符号节点 `LIBSC132_3.0`；PRRTSP 实体为 `libprrtsp.so.2.0.1`、SONAME `libprrtsp.so.2`、符号节点 `LIBPRRTSP_2.0`。清除 ICM42670 与 SC132 的旧 major 工件，不能只换新实体而保留旧 consumer。ROS2 不携带 PRRTSP。当前匹配镜像预装 Python、C++/SDK 运行库及 ROS2 underlay；应用更新不替代 BSP、内核或系统依赖，见[镜像组成](../ops/system-flashing.md)。工件校验不认证压力/长录，当前限制见{ref}`能力与验证边界 <capability-verification-boundary>`。
+ROS2 install 不携带 PRRTSP，不要与 non-ROS 运行包混用。当前匹配镜像预装 Python、C++/SDK 运行库及 ROS2 underlay；应用更新不替代系统更新或系统依赖，见[镜像组成](../ops/system-flashing.md)。保存输出的完整性与恢复规则见[数据保存](../usage/save-data-guide.md)。
 
 ## 1. non-ROS 预检
 

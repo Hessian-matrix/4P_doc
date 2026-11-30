@@ -37,7 +37,7 @@ Mode (blank cancels): uvc
 
 `#` 是终端提示符，不用输入。在 `Mode (blank cancels):` 后输入 `uvc` 并回车，空输入则取消。Host 会追加 `VBUS/cable power checked? Type YES:`，ADB 会追加 `Trusted direct debug link? Type YES:`；确认条件满足后才输入 `YES`。直接执行表中的完整命令则不再询问功能。
 
-NCM 追加在原功能列表末尾，既有模式的 VID/PID 标识不变。
+选择 NCM 不改变其他 USB 功能的 VID/PID 标识。
 
 查看当前状态用 `switch_usb_gadget status`；重新选择同一功能也会重配 USB。USB-C 是数据接口，供电要求见 [硬件连接与安全](../getting-started/hardware-and-safety.md)。
 
@@ -75,7 +75,7 @@ cd /root/demo
 
 出厂板端地址为 `192.168.7.2/24`，电脑选择自动获取地址，分配范围为 `192.168.7.10–192.168.7.100`。不下发默认网关或 DNS，不自动共享上网；与有线以太网地址独立，避免电脑上已有相同网段的路由冲突。网页入口见 [首次上电](../getting-started/first-boot.md)。
 
-电脑端必须支持所选协议；NCM 要求 CDC NCM 支持，本页不认证 Windows 兼容性。需要旧协议时可手动选择 RNDIS 或 ECM，不会自动回退。NCM 使用镜像已有的 `usb_f_ncm.ko`，本次默认值调整不重编或更换内核，也不代表已完成实板或电脑端兼容性验收。
+电脑端必须支持所选协议；NCM 要求 CDC NCM 支持，不保证所有 Windows 版本均兼容。需要其他协议时可手动选择 RNDIS 或 ECM，不会自动回退。使用配套交付系统，连接后分别检查电脑是否识别网卡、能否取得地址及访问设备网页。
 
 (usb-network-address)=
 ### 修改 USB 网卡 IPv4 地址
@@ -109,10 +109,10 @@ switch_usb_gadget ip --reset --apply
 ```
 
 ```{warning}
-`--apply` 仅允许当前功能为 NCM、RNDIS 或 ECM，保留当前模式并走原有管理器切换流程，会重配 USB、断开现有连接。须通过独立以太网或调试串口操作，按本页切换前说明正常停止录制、等保存完成并退出采集应用，保持 `cam-service` 运行。USB SSH 下默认拒绝立即应用，除非显式加 `--allow-disconnect`；该参数只是接受断线，不保证恢复连接，也不绕过停采检查。
+`--apply` 仅允许当前功能为 NCM、RNDIS 或 ECM，保留当前模式，但会重配 USB、断开现有连接。须通过独立以太网或调试串口操作，按本页切换前说明正常停止录制、等保存完成并退出采集应用，保持 `cam-service` 运行。USB SSH 下默认拒绝立即应用，除非显式加 `--allow-disconnect`；该参数只是接受断线，不保证恢复连接，也不绕过停采检查。
 ```
 
-应用后，电脑使用 DHCP 时需续租地址，或禁用再启用该 USB 网卡；使用静态地址时，改为与板端同子网且不同的地址，网关和 DNS 留空。随后用新的板端地址重新连接网页或 SSH。`status` 中的 `network.saved` 与 `network.active` 可区分保存配置和最近成功配置的 profile；后者不保证电脑可达。以上不代表新增硬件验证或远端版本已发布。
+应用后，电脑使用 DHCP 时需续租地址，或禁用再启用该 USB 网卡；使用静态地址时，改为与板端同子网且不同的地址，网关和 DNS 留空。随后用新的板端地址重新连接网页或 SSH。`status` 中的 `network.saved` 与 `network.active` 可区分保存配置和最近成功配置的 profile；后者不保证电脑可达。
 
 ### ADB
 
@@ -145,7 +145,7 @@ switch_usb_gadget set-default ncm
 
 也可保存 `rndis` 或 `ecm`；保存 `host` 必须加 `--host-power-confirmed`。只影响下次启动，不立即切换。UVC、ADB 和 MSD 不能设为开机默认。
 
-设置保存在 `/etc/4p-usb-default.json`，由 `/etc/init.d/S99usb.sh` 读取。出厂默认值为 NCM；手动保存的开机选择在普通重启及工具更新后保留。正常使用不需要手动执行 `boot` 或重跑启动脚本；`boot` 会实际重配 USB，不是查询。
+设置保存在 `/etc/4p-usb-default.json`。出厂默认值为 NCM；手动保存的开机选择在普通重启及工具更新后保留。正常使用不需要手动执行 `boot` 或重跑启动脚本；`boot` 会实际重配 USB，不是查询。
 
 `switch_usb_gadget stop` 停止当前功能及本工具启动的后端，不修改默认值，也不保证把 Host 改成 Device。
 
@@ -159,37 +159,37 @@ switch_usb_gadget --help
 | 状态字段 | 怎么看 |
 |---|---|
 | `role` / `requested` | 当前 Host/Device 角色 / 请求的功能 |
-| `bound` | Device 通常绑定到 `35100000.usb`；Host 不需要绑定 |
+| `bound` | Device 当前的 USB 绑定状态；Host 不需要绑定 |
 | `udc_state` | `configured` 表示电脑已选择配置；`not attached` 表示未连接 |
 | `speed` | `super-speed` 是协商速率，`UNKNOWN` 表示未确认；都不是持续吞吐 |
 | `backend` / `default.mode` | 关联后端进程 / 已保存的开机默认值 |
 | `network.saved` | 已保存的 USB IPv4/DHCP 配置，下次进入网卡功能时使用 |
 | `network.active` | 最近一次成功配置的网络 profile，不是实时连通性或电脑可达性断言 |
 
-切换失败按报错处理：退出占用程序、改用独立管理入口、核对供电，或先弹出磁盘。后端日志在 `/run/4p-usb/backend.log`，重启后不保留。不要强杀、删占用记录或手写 GPIO 绕过检查；失败后用 `status` 确认实际状态，不要假定已恢复原功能。
+切换失败按报错处理：退出占用程序、改用独立管理入口、核对供电，或先弹出磁盘。诊断日志在 `/run/4p-usb/backend.log`，重启后不保留。不要强杀或手工修改系统状态来绕过检查；失败后用 `status` 确认实际状态，不要假定已恢复原功能。
 
 `--allow-disconnect` 仅表示接受 USB SSH 断线，不提供自动恢复，也不绕过其他检查；仍须准备独立维护入口。
 
-NCM 默认值与内核模块已集成不代表电脑端枚举、收流、磁盘操作、持续吞吐、反复切换或重启验收；既有 RNDIS 检查不能认证 NCM。见{ref}`能力与验证边界 <capability-verification-boundary>`。
+切换成功或电脑识别到设备不保证持续吞吐。请按所选功能检查网页/SSH、摄像头画面或磁盘读写，并确认用完后能切回原功能；RNDIS 正常不代表 NCM 也兼容。支持范围见{ref}`能力与验证边界 <capability-verification-boundary>`。
 
 (usb-uvc-development)=
 ## 7. 修改与重编 UVC
 
-**相机采集、拼图和 JPEG 编码在板端应用层，不在内核里。** 独立程序 `/usr/bin/x5-uvc-mosaic` 负责 USB 出图；网页只能提供控制界面，不能代替它。源码和工具位于公开 non-ROS Demo 仓的 `scripts/env_setup/x5_usb/`：
+UVC 自定义构建与 `sensor_demo` 的构建分开进行。公开 non-ROS Demo 仓的 `scripts/env_setup/x5_usb/` 提供源码、构建和离线安装工具：
 
-| 公开文件 | 修改入口与职责 |
+| 公开文件 | 用途 |
 |---|---|
-| [`uvc_mosaic.cpp`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/uvc_mosaic.cpp) | `Source::Start()` 配置采集；`Compose()` 拼接四路；`Encoder` 调用硬件 JPEG 编码；`FixedControl()` / `Gadget` 处理 UVC 协商和输出 |
-| [`build_uvc.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/build_uvc.sh) | 独立交叉编译入口，不重编 producer 库 |
-| [`switch_usb_gadget`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/switch_usb_gadget) | USB 功能管理和后端启停；`Manager.uvc()` 创建 UVC 描述符并启动程序 |
-| [`install.py`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/install.py) | `install(root, package)` 将已暂存工件安装到离线 rootfs，并生成 USB 清单 |
-| [`S98rootfs.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/S98rootfs.sh) / [`S99usb.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/S99usb.sh) | 根文件系统准备 / 按保存的默认值启动 USB |
+| [`uvc_mosaic.cpp`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/uvc_mosaic.cpp) | 自定义 UVC 画面输出 |
+| [`build_uvc.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/build_uvc.sh) | 独立交叉编译入口 |
+| [`switch_usb_gadget`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/switch_usb_gadget) | USB 功能切换工具 |
+| [`install.py`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/install.py) | 安装到离线系统镜像 |
+| [`S98rootfs.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/S98rootfs.sh) / [`S99usb.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/S99usb.sh) | 构建与安装时需一并暂存的运行脚本 |
 
-在线源码链接指向 `V2_main`；本地文件入口见 Demo README。这些文件不属于根 CMake 目标，重编 `sensor_demo`、网页或其他拼图示例不会更新 UVC。
+在线源码链接指向 `V2_main`；本地文件入口见 Demo README。重编 `sensor_demo`、网页或其他拼图示例不会更新 UVC，须使用下面的独立构建步骤。
 
 ### 独立构建
 
-在开发机的 **`RoboBaton_4p_demo` 根目录**执行，不需要 Web 服务的 Rust 工具链：
+在开发机的 **`RoboBaton_4p_demo` 根目录**执行：
 
 ```bash
 SDK_ROOT=/path/to/platform_source_code # 改为匹配目标系统的 X5 SDK 源码树
@@ -200,7 +200,7 @@ bash "$USB_DIR/build_uvc.sh" "$SDK_ROOT" "$OUTPUT_DIR/x5-uvc-mosaic" \
   --sc132-include "$PWD/include" --producer-lib "$PWD/lib"
 ```
 
-必须有匹配 SDK 的 `hbre/libmm/inc`（含 `hb_media_codec.h`）、真实 AArch64 `libmultimedia.so.1` / `libhbmem.so.1`，以及 Demo 配套的 ABI3 头文件和 `libsc132.so.3`。SDK 库不在默认搜索位置时加 `--sdk-lib-dir /path/to/sdk/lib`；可用 `--cxx /path/to/aarch64-linux-gnu-g++` 和 `--sysroot /path/to/sysroot` 指定工具链。**编译器与 sysroot 必须相互匹配**，不能任意混用不同工具链的头文件和库。脚本不下载 SDK、不重编或复制 producer，也不部署板卡；一般应用编译见[公开 Demo 源码编译](../development/open-source-build.md)。
+必须有匹配 SDK 的 `hbre/libmm/inc`（含 `hb_media_codec.h`）、真实 AArch64 `libmultimedia.so.1` / `libhbmem.so.1`，以及 Demo 配套的相机头文件和 `libsc132.so.3`。SDK 库不在默认搜索位置时加 `--sdk-lib-dir /path/to/sdk/lib`；可用 `--cxx /path/to/aarch64-linux-gnu-g++` 和 `--sysroot /path/to/sysroot` 指定工具链。**编译器与 sysroot 必须相互匹配**，不能任意混用不同工具链的头文件和库。SDK 与配套库须事先准备；脚本不下载依赖或部署板卡。一般应用编译见[公开 Demo 源码编译](../development/open-source-build.md)。
 
 ### 安装到离线系统镜像
 
@@ -219,12 +219,12 @@ python3 "$USB_DIR/install.py" \
 
 | 改什么 | 需要更新什么 |
 |---|---|
-| 拼图顺序、图像处理，保持输出规格不变 | 重编并替换 `x5-uvc-mosaic`；拼图逻辑编在执行文件里，不是独立 SO |
-| 相机库内部实现 | ABI 和依赖兼容时，成套更新 `/root/demo/lib` 下匹配的 `libsc132.so.3` 实体、链接及依赖；其他相机应用也使用该库 |
-| 分辨率、帧率或格式 | 同步修改后端采集、拼图/编码缓冲和 UVC 协商、管理器 `uvc()` 的描述符，以及安装器和运行清单中的 UVC profile；不能只换 SO |
+| 拼图顺序或图像处理，保持输出规格不变 | 按独立构建步骤重编并更新 `x5-uvc-mosaic` |
+| 相机运行库 | 保持 ABI 和依赖兼容，成套更新匹配的相机库、链接及依赖，并核对其他相机应用的兼容性 |
+| 分辨率、帧率或格式 | 更新完整配套 UVC 程序、配置和清单，确保电脑识别的 profile 与实际输出一致；不能只替换单个库 |
 
-**输出规格不变且现有内核/设备树已支持所需功能时，修改应用逻辑通常不用重新烧录。** 通过独立以太网或调试串口操作，先停止录制并等保存完成，正常退出其他采集应用，再用 `switch_usb_gadget stop` 停止 UVC；确认后端已退出，保持 `cam-service` 运行。
+**输出规格不变且配套交付系统支持所需功能时，应用更新通常无需重刷系统。** 升级应用不会升级系统；系统兼容性变化须按{doc}`系统维护与恢复 <../ops/fix-and-upgrade>`单独处理。通过独立以太网或调试串口操作，先停止录制并等保存完成，正常退出其他采集应用，再用 `switch_usb_gadget stop` 停止 UVC；确认停止成功，保持 `cam-service` 运行。
 
-备份旧程序、脚本、库和清单；新文件先放在目标同一文件系统的临时位置，核对架构、依赖和 SHA-256 后通过原子重命名替换，不能原地覆盖在用的执行文件或 SO。保留完整库及 SONAME 链接，同步 `/usr/share/4p-usb/manifest.json` 和受影响的应用包清单/来源记录，使其与实际工件及 profile 一致，不能只手改哈希。管理器固定启动 `/usr/bin/x5-uvc-mosaic`，迁移目录也须修改启动路径。
+备份旧程序、脚本、库和清单；新文件先放在目标同一文件系统的临时位置，核对架构、依赖和 SHA-256 后通过原子重命名替换，不能原地覆盖在用的执行文件或 SO。保留完整库及 SONAME 链接，同步 `/usr/share/4p-usb/manifest.json` 和受影响的应用包清单/来源记录，使其与实际文件及 profile 一致，不能只手改哈希。保留安装路径 `/usr/bin/x5-uvc-mosaic`。
 
-更新后重新启动 UVC，让电脑重新识别，检查输出格式、四路画面及切回原应用，失败时恢复备份。内核驱动或设备树支持的变化须单独更新对应系统组件。
+更新后重新启动 UVC，让电脑重新识别，检查输出格式、四路画面及切回原应用；失败时恢复备份。需要系统功能变更时，使用兼容的配套交付系统，不混装来源不明的系统组件。

@@ -37,7 +37,7 @@ Mode (blank cancels): uvc
 
 `#` is the shell prompt, not text to enter. Type `uvc` after `Mode (blank cancels):` and press Enter; blank input cancels. Host adds `VBUS/cable power checked? Type YES:`; ADB adds `Trusted direct debug link? Type YES:`. Enter `YES` only after checking those conditions. Complete commands in the table do not prompt for a function.
 
-NCM is appended to the existing function list; existing modes retain their VID/PID identities.
+Selecting NCM does not change the VID/PID identities of other USB functions.
 
 Use `switch_usb_gadget status` to inspect state; selecting the same function again still reconfigures USB. USB-C is a data interface; see [Hardware Connection and Safety](../getting-started/hardware-and-safety.md) for power requirements.
 
@@ -75,7 +75,7 @@ If networking is not needed, `switch_usb_gadget stop` also exits UVC. Switching 
 
 The factory board address is `192.168.7.2/24`. Set the computer to obtain an address automatically; the allocation range is `192.168.7.10–192.168.7.100`. No default gateway, DNS, or automatic Internet sharing is provided. This is separate from Ethernet addressing; avoid conflicting routes for the same subnet. See [First Power-On](../getting-started/first-boot.md) for browser access.
 
-The computer must support the selected protocol. NCM requires CDC NCM support; this page does not certify Windows compatibility. Select legacy RNDIS or ECM manually when needed; there is no automatic fallback. NCM uses the image's existing `usb_f_ncm.ko`. This default change does not rebuild or replace the kernel or establish real-board or computer-side compatibility acceptance.
+The computer must support the selected protocol. NCM requires CDC NCM support; compatibility with every Windows version is not guaranteed. Select RNDIS or ECM manually when another protocol is needed; there is no automatic fallback. Use the matched delivered system, then check that the computer recognizes the NIC, obtains an address, and can open the device page.
 
 (usb-network-address)=
 ### Change the USB NIC IPv4 Address
@@ -109,10 +109,10 @@ switch_usb_gadget ip --reset --apply
 ```
 
 ```{warning}
-`--apply` is valid only while the current function is NCM, RNDIS, or ECM. It retains that mode and uses the existing manager switch path, reconfiguring USB and disconnecting existing links. Use independent Ethernet or debug UART. Follow this page's pre-switch instructions: stop recording normally, wait for saving to finish, exit acquisition applications, and keep `cam-service` running. Immediate application over USB SSH is refused unless `--allow-disconnect` is explicit. That flag only accepts disconnection; it neither ensures recovery nor bypasses acquisition checks.
+`--apply` is valid only while the current function is NCM, RNDIS, or ECM. It retains that mode but reconfigures USB and disconnects existing links. Use independent Ethernet or debug UART. Follow this page's pre-switch instructions: stop recording normally, wait for saving to finish, exit acquisition applications, and keep `cam-service` running. Immediate application over USB SSH is refused unless `--allow-disconnect` is explicit. That flag only accepts disconnection; it neither ensures recovery nor bypasses acquisition checks.
 ```
 
-After application, renew the computer's DHCP lease or disable and re-enable the USB adapter. For a static computer address, choose a different address in the board's new subnet and leave gateway and DNS blank. Reconnect the browser or SSH using the new board address. In `status`, `network.saved` and `network.active` distinguish saved settings from the last successfully configured profile; the latter does not establish computer reachability. This guidance does not establish new hardware verification or remote publication of a release.
+After application, renew the computer's DHCP lease or disable and re-enable the USB adapter. For a static computer address, choose a different address in the board's new subnet and leave gateway and DNS blank. Reconnect the browser or SSH using the new board address. In `status`, `network.saved` and `network.active` distinguish saved settings from the last successfully configured profile; the latter does not establish computer reachability.
 
 ### ADB
 
@@ -145,7 +145,7 @@ switch_usb_gadget set-default ncm
 
 You can also save `rndis` or `ecm`; saving `host` requires `--host-power-confirmed`. This affects the next boot, not the current function. UVC, ADB, and MSD cannot be boot defaults.
 
-The setting is stored in `/etc/4p-usb-default.json` and read by `/etc/init.d/S99usb.sh`. The factory default is NCM; a manually saved boot choice survives normal reboots and tool updates. Normal use does not require running `boot` or rerunning startup scripts. `boot` actually reconfigures USB; it is not a query.
+The setting is stored in `/etc/4p-usb-default.json`. The factory default is NCM; a manually saved boot choice survives normal reboots and tool updates. Normal use does not require running `boot` or rerunning startup scripts. `boot` actually reconfigures USB; it is not a query.
 
 `switch_usb_gadget stop` stops the current function and tool-started backend. It does not change the default or guarantee a change from Host to Device.
 
@@ -159,37 +159,37 @@ switch_usb_gadget --help
 | Status field | Interpretation |
 |---|---|
 | `role` / `requested` | Current Host/Device role / requested function |
-| `bound` | Device usually binds to `35100000.usb`; Host needs no binding |
+| `bound` | Current USB binding state for Device; Host needs no binding |
 | `udc_state` | `configured`: the computer selected a configuration; `not attached`: disconnected |
 | `speed` | `super-speed` is negotiated speed; `UNKNOWN` means unconfirmed. Neither establishes sustained throughput |
 | `backend` / `default.mode` | Associated backend process / saved boot default |
 | `network.saved` | Saved USB IPv4/DHCP settings, used on the next entry into networking |
 | `network.active` | Last successfully configured network profile, not a live connectivity or computer-reachability assertion |
 
-Follow the error: exit the occupying program, use independent management, check power, or eject the disk first. Backend logs are in `/run/4p-usb/backend.log` and do not survive reboot. Do not bypass checks by force-killing, deleting ownership records, or writing GPIOs. After a failure, use `status` to inspect the actual state rather than assuming the old function was restored.
+Follow the error: exit the occupying program, use independent management, check power, or eject the disk first. Diagnostic logs are in `/run/4p-usb/backend.log` and do not survive reboot. Do not force-kill or manually alter system state to bypass checks. After a failure, use `status` to inspect the actual state rather than assuming the old function was restored.
 
 `--allow-disconnect` only accepts loss of USB SSH; it provides no automatic recovery and bypasses no other checks. An independent maintenance connection is still needed.
 
-The NCM default and integrated kernel module do not establish computer-side enumeration, video reception, storage operations, sustained throughput, repeated-switching, or reboot acceptance. Existing RNDIS checks do not certify NCM. See {ref}`Capability and Verification Boundaries <capability-verification-boundary>`.
+Successful switching or computer-side recognition does not guarantee sustained throughput. Check the selected function's browser/SSH access, camera images, or disk operations, and confirm you can return to the original function afterward. Working RNDIS does not establish NCM compatibility. See {ref}`Capability and Verification Boundaries <capability-verification-boundary>` for supported scope.
 
 (usb-uvc-development)=
 ## 7. Modify and Rebuild UVC
 
-**Camera acquisition, mosaic processing, and JPEG encoding run in a board-side userspace application, not the kernel.** The standalone `/usr/bin/x5-uvc-mosaic` produces USB video; a browser can provide controls but cannot replace it. Sources and tools are under `scripts/env_setup/x5_usb/` in the public non-ROS Demo repository:
+Custom UVC builds are separate from `sensor_demo` builds. The public non-ROS Demo repository provides sources, build tools, and an offline installer under `scripts/env_setup/x5_usb/`:
 
-| Public file | Modification entry points and responsibilities |
+| Public file | Purpose |
 |---|---|
-| [`uvc_mosaic.cpp`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/uvc_mosaic.cpp) | `Source::Start()` configures acquisition; `Compose()` tiles the four images; `Encoder` uses hardware JPEG encoding; `FixedControl()` / `Gadget` handle UVC negotiation and output |
-| [`build_uvc.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/build_uvc.sh) | Standalone cross-build entry; does not rebuild producer libraries |
-| [`switch_usb_gadget`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/switch_usb_gadget) | Manages USB functions and backend start/stop; `Manager.uvc()` creates UVC descriptors and launches the program |
-| [`install.py`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/install.py) | `install(root, package)` installs staged artifacts into an offline rootfs and generates the USB manifest |
-| [`S98rootfs.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/S98rootfs.sh) / [`S99usb.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/S99usb.sh) | Prepare the root filesystem / start USB using the saved default |
+| [`uvc_mosaic.cpp`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/uvc_mosaic.cpp) | Customize UVC image output |
+| [`build_uvc.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/build_uvc.sh) | Standalone cross-build entry |
+| [`switch_usb_gadget`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/switch_usb_gadget) | USB function switching tool |
+| [`install.py`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/install.py) | Install into an offline system image |
+| [`S98rootfs.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/S98rootfs.sh) / [`S99usb.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/S99usb.sh) | Runtime scripts that must be staged together for build and installation |
 
-Online source links point to `V2_main`; see the Demo README for local file links. These files are not root CMake targets. Rebuilding `sensor_demo`, the browser frontend, or other mosaic examples does not update UVC.
+Online source links point to `V2_main`; see the Demo README for local file links. Rebuilding `sensor_demo`, the browser frontend, or other mosaic examples does not update UVC; use the standalone steps below.
 
 ### Standalone Build
 
-Run on the development host from the **`RoboBaton_4p_demo` root**; the Web service's Rust toolchain is not needed:
+Run on the development host from the **`RoboBaton_4p_demo` root**:
 
 ```bash
 SDK_ROOT=/path/to/platform_source_code # replace with the X5 SDK source tree matching the target system
@@ -200,7 +200,7 @@ bash "$USB_DIR/build_uvc.sh" "$SDK_ROOT" "$OUTPUT_DIR/x5-uvc-mosaic" \
   --sc132-include "$PWD/include" --producer-lib "$PWD/lib"
 ```
 
-You must provide matching SDK `hbre/libmm/inc` headers (including `hb_media_codec.h`), real AArch64 `libmultimedia.so.1` / `libhbmem.so.1`, and the Demo's matched ABI3 headers and `libsc132.so.3`. Add `--sdk-lib-dir /path/to/sdk/lib` if SDK libraries are outside the default search locations. Optional `--cxx /path/to/aarch64-linux-gnu-g++` and `--sysroot /path/to/sysroot` select the toolchain. **The compiler and sysroot must match**; do not mix arbitrary toolchain headers and libraries. The script does not download the SDK, rebuild/copy producers, or deploy to a board. See [Building the Public Demo Source](../development/open-source-build.md) for general application builds.
+You must provide matching SDK `hbre/libmm/inc` headers (including `hb_media_codec.h`), real AArch64 `libmultimedia.so.1` / `libhbmem.so.1`, and the Demo's matching camera headers and `libsc132.so.3`. Add `--sdk-lib-dir /path/to/sdk/lib` if SDK libraries are outside the default search locations. Optional `--cxx /path/to/aarch64-linux-gnu-g++` and `--sysroot /path/to/sysroot` select the toolchain. **The compiler and sysroot must match**; do not mix arbitrary toolchain headers and libraries. Prepare the SDK and matching libraries beforehand; the script does not download dependencies or deploy to a board. See [Building the Public Demo Source](../development/open-source-build.md) for general application builds.
 
 ### Install into an Offline System Image
 
@@ -219,12 +219,12 @@ Replace the example rootfs path with an unpacked **offline SDK rootfs**. `--pack
 
 | Change | What to update |
 |---|---|
-| Tile order or image processing, keeping the output profile unchanged | Rebuild and replace `x5-uvc-mosaic`; mosaic logic is compiled into the executable, not a separate SO |
-| Camera-library internals | If ABI and dependencies remain compatible, update the matching `libsc132.so.3` real file, links, and dependencies under `/root/demo/lib` as a set; other camera applications use this library too |
-| Resolution, frame rate, or format | Align backend acquisition, mosaic/encoder buffers, UVC negotiation, manager `uvc()` descriptors, and the UVC profile in the installer and runtime manifests; replacing an SO alone is insufficient |
+| Tile order or image processing, keeping the output profile unchanged | Rebuild and update `x5-uvc-mosaic` using the standalone steps |
+| Camera runtime libraries | Keep ABI and dependencies compatible, update matching camera libraries, links, and dependencies together, and check compatibility with other camera applications |
+| Resolution, frame rate, or format | Update the complete matching UVC program, configuration, and manifests so the computer's recognized profile matches actual output; replacing one library is insufficient |
 
-**With an unchanged output profile and existing kernel/device-tree support, application-logic changes normally do not require reflashing.** Use independent Ethernet or debug UART. Stop recording and wait for saving to finish, exit other acquisition applications normally, then stop UVC with `switch_usb_gadget stop`. Confirm the backend exited and keep `cam-service` running.
+**With an unchanged output profile and support in the matched delivered system, application updates normally do not require reflashing.** Updating the application does not upgrade the system; handle system compatibility changes separately through {doc}`System Maintenance and Recovery <../ops/fix-and-upgrade>`. Use independent Ethernet or debug UART. Stop recording and wait for saving to finish, exit other acquisition applications normally, then stop UVC with `switch_usb_gadget stop`. Confirm successful stopping and keep `cam-service` running.
 
-Back up old programs, scripts, libraries, and manifests. Stage replacements on the destination filesystem, check architecture, dependencies, and SHA-256, then use atomic renames rather than overwriting executables or SOs in use. Preserve complete libraries and SONAME links. Synchronize `/usr/share/4p-usb/manifest.json` and affected application-package manifests/provenance with the actual artifacts and profile, rather than manually changing hashes alone. The manager launches the fixed `/usr/bin/x5-uvc-mosaic` path; moving it also requires changing that launch path.
+Back up old programs, scripts, libraries, and manifests. Stage replacements on the destination filesystem, check architecture, dependencies, and SHA-256, then use atomic renames rather than overwriting executables or SOs in use. Preserve complete libraries and SONAME links. Synchronize `/usr/share/4p-usb/manifest.json` and affected application-package manifests/provenance with the actual files and profile, rather than manually changing hashes alone. Retain the installed `/usr/bin/x5-uvc-mosaic` path.
 
-Restart UVC, let the computer re-enumerate, then check output format, all four images, and return to the original application. Restore backups on failure. Kernel-driver or device-tree support changes require separate updates to those system components.
+Restart UVC, let the computer re-enumerate, then check output format, all four images, and return to the original application. Restore backups on failure. For system-function changes, use a compatible delivered system rather than mixing system components from unknown sources.

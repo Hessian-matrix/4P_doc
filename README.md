@@ -24,6 +24,8 @@
 
 不得写入内部测试资料、原始证据、历史调试记录、用户修改后的板卡 IP、唯一设备数据、非默认账号/凭据、内部路径或交付前检查清单。产品负责人确认的官方出厂默认 IP、账号和密码可在首次上电等公开资料中发布。
 
+兼容性说明以配套系统和运行包为准。文档只说明用户可见功能、操作、限制和公开接口，不列内部模块版本、设备探测流程或实现细节。
+
 ## 代码仓库
 
 - [RoboBaton_4p_demo](https://github.com/Hessian-matrix/RoboBaton_4p_demo/tree/V2_main)：non-ROS 用户交付仓和 `/root/demo` 运行包。
@@ -36,15 +38,13 @@
 
 ## 文档版本政策
 
-文档版本采用“主版本.次版本.修订号”，末位修订号用于同一版本系列内的小 bug 修复、构建脚本调整或文档内容修正，不自动改变各软件版本。`4P_doc/VERSION` 是文档修订号的唯一来源，中英文 `conf.py` 直接读取它；[中文版本更新记录](source/cn/changelog.md)与 [English changelog](source/en/changelog.md) 均保留，当前 `V2.0.0` 为首次公开发布，页面仅介绍主要功能，不列开发期修改或同步记录。后续修订时同步两棵树的版本信息和用户可见更新，不联动修改主仓、non-ROS、ROS2 的 `VERSION` 或 `package.xml`。软件版本与 SO 的 SONAME/ABI 独立识别。
+文档版本采用“主版本.次版本.修订号”，文档修订不改变软件版本。`4P_doc/VERSION` 是文档修订号的唯一来源；用户可见更新见[中文版本更新记录](source/cn/changelog.md)与 [English changelog](source/en/changelog.md)。软件版本与 SO 的 SONAME/ABI 独立识别。
 
 完整公开政策见 [中文发布说明](source/cn/release-and-support.md#文档版本政策) 和 [English release policy](source/en/release-and-support.md#documentation-version-policy)。主仓门禁命令为 `python3 -B tests/version_reporting_contract_test.py`；中英文仍须分别通过严格 HTML 构建和 linkcheck。
 
-当前公开文档为首版 `V2.0.0`，软件版本为 `2.0.0`，IMU 为 IIO V4／公共 ABI6。公开 non-ROS `demo/` 已对齐验收载荷；默认 official + host 的采集、ROS2、保存读回、USB 压力及重启/未录制断电恢复结果见[中文发布说明](source/cn/release-and-support.md#public-runtime-acceptance)和[English release notes](source/en/release-and-support.md#public-runtime-acceptance)。保留 LPWM 启动告警、USB 主机→板端重传及物理精度等限制。系统默认通过公网 NTP 自动校时，所有当前镜像默认使用 `Asia/Shanghai`（UTC+08:00）；时区和同步状态检查见[中文 NTP 同步](source/cn/time-sync/ntp-sync.md)和[English NTP Sync](source/en/time-sync/ntp-sync.md)。出厂系统、镜像与公开运行包均使用当前发布组成。
+请成套使用配套系统镜像和运行包。版本、兼容条件及校验方法见[中文发布说明](source/cn/release-and-support.md)和 [English release notes](source/en/release-and-support.md)。系统默认时区为 `Asia/Shanghai`（UTC+08:00）；时区和同步状态检查见[中文 NTP 同步](source/cn/time-sync/ntp-sync.md)和 [English NTP Sync](source/en/time-sync/ntp-sync.md)。
 
 设备首次启动时默认初始化 `RoboBaton-4P` WPA2 热点；使用随设备提供的密码连接后，打开 `http://192.168.5.1/` 预览与录包。已有 AP/STA 和停用选择保留；Wi-Fi 与 USB DHCP 独立，`12` 小时租期可自动续租，不是连接时限。出厂与手动配置默认值、恢复方法和验收边界见[中文 Wi-Fi 配置](source/cn/getting-started/wifi-configuration.md)和[English Wi-Fi Configuration](source/en/getting-started/wifi-configuration.md)。
-
-当前 Web 源码使用 Rust/str0m 和静态 musl mallocng，保留四路预览、IMU SSE、录制控制及 `sensor_demo` 子进程生命周期；源码编译、整包更新、内存诊断和 ICE 端点限制已同步两种语言。内存与连接的已知限制见公开使用指南和发布说明。
 
 ## 当前在线文档目录
 

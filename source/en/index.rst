@@ -1,7 +1,7 @@
 RoboBaton 4P V2 Product Documentation
 =====================================
 
-**V2.0.0 · Initial release**
+**V2.0.1 · Documentation revision**
 
 .. image:: _static/main_en.jpg
    :alt: RoboBaton 4P four-camera system and X5 main board, with English labels
@@ -15,10 +15,10 @@ deployment, operation, parameter configuration, and common troubleshooting.
 Public boundary
 ---------------
 
-This documentation records only public, user-runnable, understandable, and
-reproducible content: runtime package layout, deployment commands, startup
-commands, public parameters, RTSP addresses, ROS2 topics, and user-side
-troubleshooting steps.
+This documentation covers user-visible features, compatibility requirements,
+operating steps, and public interfaces, including runtime packages, startup
+commands, configuration parameters, RTSP addresses, ROS2 topics, and
+troubleshooting. Internal modules and implementation details are out of scope.
 
 Code repositories
 -----------------

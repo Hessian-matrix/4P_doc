@@ -69,4 +69,4 @@ Press `Ctrl+C` to exit `ppstest`. Exiting stops observation, not the PPS input c
 
 ## Synchronization Boundary
 
-PPS provides edge events, not a date or second number, and does not automatically discipline the system clock. See [Time Synchronization](system-time-sync.md) for NTP/PPS/PTP combinations. The shared camera/IMU LPWM trigger net and this external 1Hz PPS input have separate contracts; successful PPS reception does not prove camera/IMU sample alignment.
+PPS provides edge events, not a date or second number, and does not automatically discipline the system clock. See [Time Synchronization](system-time-sync.md) for NTP/PPS/PTP combinations. External 1 Hz PPS input does not provide camera/IMU triggering or sample-alignment guarantees; successful PPS reception does not prove camera/IMU sample alignment.

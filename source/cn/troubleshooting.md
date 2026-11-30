@@ -5,7 +5,7 @@
 | 项目 | 内容 |
 |---|---|
 | 现象 | `sensor_demo` 运行，但页面打不开、单路等待关键帧、视频停顿或六轴显示失效。 |
-| 检查 | 确认当前运行包包含匹配的 `bin/sensor_web` 与 SO；检查有效 `web.enabled`、`rtsp.enabled`、H.264 配置、应用日志中的 `web=degraded` 及源采集错误。确认 HTTP TCP 80（或显式端口）与媒体 UDP/TCP 8189 均可达；检查端口 owner，勿终止其他服务。 |
+| 检查 | 校验完整匹配运行包；检查有效 `web.enabled`、`rtsp.enabled`、H.264 配置、应用日志中的 `web=degraded` 及源采集错误。确认 HTTP TCP 80（或显式端口）与媒体 UDP/TCP 8189 均可达；检查占用端口的服务，勿终止其他服务。 |
 | 正常结果 | 默认仅 Web 开启，四路解码帧数持续增加；IMU 新值持续到达。RTSP 关闭时没有其 listener，网页不依赖 RTSP。 |
 | 常见原因 | 混用旧工件、80/8189 冲突、跨网段/防火墙、H.265 不受 Web 支持、浏览器不支持真实 H.264 profile/level、源启动失败或遥测超过 500ms 未更新。 |
 | 恢复/需收集信息 | 整包校验后部署；有端口冲突时显式配置备用端口，不抢占。提供版本、有效配置、源/Web 日志、浏览器版本、逐路 decoded/lost/decoder 及网络信息。`decoder: unknown` 只表示诊断未提供，不证明软解或硬解失败。匿名 HTTP 仅用于可信 LAN；不开放公网来排障。 |
@@ -16,13 +16,13 @@
 
 ### Windows 视频彩色竖条，但 decoded 仍增加
 
-H.264 编码器已关闭 High-only 8×8 transform。若 `lost` 为零仍出现彩色竖条，检查浏览器硬解器对实际 profile/level 的兼容性，并核对完整运行包。可在独立浏览器进程临时禁用加速视频解码作对照，但这不是正式修复，也不要据此关闭所有用户浏览器。收集实际截图、浏览器/系统/驱动版本及源 SPS/PPS；当前 SDK 仍可能输出取值为零的 PPS 扩展字段，不承诺严格 Main 语法合规或全部硬解器兼容。
+若 `lost` 为零仍出现彩色竖条，检查浏览器对实际 H.264 profile/level 的兼容性，并核对完整运行包。可在独立浏览器进程临时禁用加速视频解码作对照，但这不是正式修复，也不要据此关闭其他用户浏览器。收集实际截图、浏览器/系统/驱动版本及视频编码参数；不保证所有硬解器均兼容。
 
 ### 关闭网页后 Web 进程内存仍未归零
 
-RSS 包含存活对象、栈和分配器保留页，不等于泄漏字节；关闭网页也不停止应用或录制。系统预装的 Web 服务使用静态 musl `1.2.5` / mallocng，允许空闲分配组归还内核，但不保证 RSS 归零或完全回到启动值。先核对是否仍有视频会话、SSE 订阅或录制任务，再观察相同负载下的内存趋势。应用更新按[部署与回滚](development/deployment-and-upgrade.md)执行，不要用周期性重启掩盖增长或中断正在收尾的录制。
+关闭网页不停止应用或录制，RSS 也不应以是否归零判断泄漏。先核对是否仍有视频会话、遥测连接或录制任务，再观察相同负载下的内存趋势。应用更新按[部署与回滚](development/deployment-and-upgrade.md)执行，不要用周期性重启掩盖增长或中断正在收尾的录制。
 
-若同一负载下仍持续增长，收集软件版本、manifest、应用启动时间、网页数量、视频配置、传输方式及一段连续的 RSS/PSS、线程数和 fd 数；标明网页打开/关闭及重连时刻。比较同龄进程和相同负载，不把重启后的绝对下降或跨重连的负斜率当作长期无泄漏证明。此内存修复也不保证所有采集异常已解决；采集退出须另行保留完整错误并排查，不通过停止 `cam-service` 规避。
+若同一负载下仍持续增长，收集软件版本、manifest、应用启动时间、网页数量、视频配置、传输方式及一段连续的 RSS/PSS、线程数和 fd 数；标明网页打开/关闭及重连时刻。比较运行时长接近的进程和相同负载，不把重启后的内存下降当作长期无泄漏证明。采集退出须另行保留完整错误并排查，不通过停止 `cam-service` 规避。
 
 
 ## SSH 无法连接
@@ -63,7 +63,7 @@ RSS 包含存活对象、栈和分配器保留页，不等于泄漏字节；关�
 |---|---|
 | 现象 | `error while loading shared libraries` 或运行到 `bin/` 程序时报 `.so` 缺失。 |
 | 检查 | `ls -l /root/demo/lib`；从 `/root/demo` 顶层启动脚本运行；直接运行 `bin/` 前执行 `. ./env.sh`。 |
-| 正常结果 | `libsc132.so*`、`libicm42670.so*`、`libprrtsp.so*` 优先从 `/root/demo/lib` 加载；ICM 为 SONAME `libicm42670.so.6`、实体 `libicm42670.so.6.0.0`、九个 `ICM42670_X5_6.0` 导出及成套重建 consumer，无旧 `.2/.3/.4/.5` 库或跨 major 链接。 |
+| 正常结果 | `libsc132.so*`、`libicm42670.so*`、`libprrtsp.so*` 来自同一份匹配运行包，并优先从 `/root/demo/lib` 加载；文件及链接与包内清单一致。 |
 | 常见原因 | 只复制单个 ELF、漏复制 `lib/`、未加载 `env.sh`、混用了其他工程的同名 `.so`。 |
 | 恢复/需收集信息 | 重新整包部署并提供 `ls -l /root/demo /root/demo/lib` 和完整错误文本。 |
 
@@ -103,7 +103,7 @@ RSS 包含存活对象、栈和分配器保留页，不等于泄漏字节；关�
 |---|---|
 | 现象 | `rqt_image_view`、`cv_bridge` 或 RGB/BGR 工具不能直接显示 `/robobaton/cam0/image_raw`。 |
 | 检查 | `ros2 topic echo /robobaton/cam0/image_raw --once` 查看 `encoding`、`width`、`height`、`step`。 |
-| 正常结果 | `encoding` 为 `nv12`；`step` 和 `data.size()` 保留底层 stride/vstride 对齐语义。 |
+| 正常结果 | `encoding` 为 `nv12`；按消息的 `step` 和 `data.size()` 处理行跨度及对齐填充，不假定紧凑布局。 |
 | 常见原因 | 通用工具按 RGB/BGR 或紧凑 NV12 假设解释 raw topic。 |
 | 恢复/需收集信息 | 使用 `/robobaton/cam0/image_raw/compressed` 做通用可视化，或在用户程序中按 NV12 stride 处理。 |
 
@@ -113,7 +113,7 @@ RSS 包含存活对象、栈和分配器保留页，不等于泄漏字节；关�
 |---|---|
 | 现象 | `/robobaton/cam0/image_raw/compressed` 没有持续消息。 |
 | 检查 | 确认节点参数 `camera.publish_compressed_image:=true`；启动 `ros2 topic hz /robobaton/cam0/image_raw/compressed` 形成 compressed 订阅者。 |
-| 正常结果 | 有 compressed 订阅者时才执行 X5 media-codec 硬件 JPEG 压缩并发布 JPEG payload。 |
+| 正常结果 | 有 compressed 订阅者时才持续发布标准 JPEG payload。 |
 
 | 常见原因 | compressed 发布关闭、没有订阅者、节点未启动相机、相机资源被其他应用占用。 |
 | 恢复/需收集信息 | 确认参数和订阅者；收集 launch 命令、topic list、节点日志。 |
@@ -175,7 +175,7 @@ RSS 包含存活对象、栈和分配器保留页，不等于泄漏字节；关�
 | 现象 | MP4/rosbag 保存后没有预期 final 输出，或离线提取脚本拒绝输入。 |
 | 检查 | 查看 `SENSOR_MP4_RESULT` 或 `SENSOR_BAG_RESULT`；确认 `outcome`、`data_complete`、`path` 和 `configured_path`。MP4 complete 还需要 `session_status.json`、`publication_receipt.json`、四路 MP4 和四路 timestamp CSV。 |
 | 正常结果 | complete 运行退出码为 `0`，`data_complete=yes`，且 `path` 是真实输出。若配置目录已存在，MP4 会自动写入同级时间戳目录。 |
-| 常见原因 | 路径冲突切到时间戳目录；`.partial` recovery 数据；编码/队列/存储丢帧、最终 IMU 无效 payload 丢弃或 IIO 证据／停止错误；MP4 使用 H.265、非四路或 frame-skip；Host 缺少完整 `ffmpeg`/`ffprobe`。四路 MP4 能播放不代表 final health 满足 complete；详见[数据保存](usage/save-data-guide.md)。 |
+| 常见原因 | 路径冲突切到时间戳目录；`.partial` recovery 数据；编码/队列/存储丢帧、最终 IMU 无效 payload 丢弃或采集诊断/退出错误；MP4 使用 H.265、非四路或 frame-skip；Host 缺少完整 `ffmpeg`/`ffprobe`。四路 MP4 能播放不代表最终健康状态满足 complete；详见[数据保存](usage/save-data-guide.md)。 |
 | 恢复/需收集信息 | 使用 `SENSOR_MP4_RESULT path=` 指向的真实目录重新提取；`.partial` 只作为 recovery 数据；收集退出摘要、session 目录文件列表和提取脚本错误文本。 |
 
 ## H.265 客户端卡顿
@@ -190,24 +190,24 @@ RSS 包含存活对象、栈和分配器保留页，不等于泄漏字节；关�
 
 ## 相机缺少有界 LPWM 映射
 
-`missing bounded LPWM clock mapping; fail closed` 表示正式交付帧未取得有效触发时间，不使用到帧时间或最近邻代替。`reason=exact_record_rejected` 表示精确触发已记录但未通过有界重建；保留 `record_vsync_ticks`、`record_trigger_ticks`、`lower_raw_ns`、`upper_raw_ns`，检查计数器关系及 `500000ns` 采样窗口上限。`reason=not_retained` 只说明查找时历史中没有该触发，不能仅凭历史已满断言覆盖；请求等于 `last_overwritten_trigger_ns` 才证明最近一次覆盖了该身份。收集整行日志、启动配置和系统调度状态，不放宽窗口或把此诊断当作稳定性修复。
+`missing bounded LPWM clock mapping; fail closed` 表示所选 `camera_timestamp_path=observer` 未取得有效触发时间。保留完整错误行、实际启动配置、相机通道与运行包/系统版本，核对配套系统及运行权限。不以到帧时间替代触发时间，也不放宽准入上限掩盖错误。
 
-上述有界映射诊断只适用于显式 `camera_timestamp_path=observer` 诊断／精度选择，`500µs` 严格 admission 与失败停止不变。当前默认 `official` 不启动 SIF MMIO observer，不因该窗口调度超预算停止；相机逐组 RAW→realtime 使用实际测得的桥括号，即使超过 observer 的 `200µs` 投影预算也不因宽度停止，不以当前时刻代替触发。`invalid official same-frame timestamp` 仍表示同帧 IRQ RAW/AON 元数据或算术非法；真实时钟读取、非法时钟值、传输、所有权及设备故障仍失败。保留所选模式与完整 reason 行，不用到帧时间替代，也不自动换模式恢复。official 有界 timing validity `0`、uncertainty `UINT32_MAX` 是没有有限精度证书，不表示图像无效或已物理同步；此可用性策略不承诺任意负载无退出，也不改变 IMU 输出桥或 TMST 合同。
+observer 是显式诊断／精度选项，要求满足 `500µs` 捕获窗口和 `200µs` 输出投影准入上限，超限时停止。默认 `official` 不因这两个限制停止，但无效时间信息、设备或传输故障仍会失败。`invalid official same-frame timestamp` 表示同帧触发时间估计不可用；保留所选模式与完整原因行，不自动换模式恢复。official 有界 timing validity `0`、uncertainty `UINT32_MAX` 是精度未知标记，不表示图像无效或已物理同步。任何模式均不保证任意负载下持续运行，也不改变 IMU 时间戳合同。
 
-selector 非法或只读参数错误时，使用准确的顶层 `camera_timestamp_path: observer|official` 与 `imu_timestamp_mode: host|tmst`（默认相机 official + IMU host）、CLI `--camera-timestamp-path`/`--imu-timestamp-mode`，或 ROS2 同名顶层参数。切换须停止/重启，ROS2 不能用 `ros2 param set` 热切换。旧 YAML 显式 observer 不会因换库自动改变，核对实际配置与 CLI。四组合均为同一二进制/IIO owner，不是另一套 SPI 后端。见 [non-ROS 使用](usage/non-ros-demo.md) 与 [ROS2 使用](usage/ros2-demo.md)。
+selector 非法或只读参数错误时，使用准确的顶层 `camera_timestamp_path: observer|official` 与 `imu_timestamp_mode: host|tmst`（默认相机 official + IMU host）、CLI `--camera-timestamp-path`/`--imu-timestamp-mode`，或 ROS2 同名顶层参数。切换须停止/重启，ROS2 不能用 `ros2 param set` 热切换。旧 YAML 显式 observer 不会因更新应用自动改变，核对实际配置与 CLI。四种组合均受支持，启动时不自动回退。见 [non-ROS 使用](usage/non-ros-demo.md) 与 [ROS2 使用](usage/ros2-demo.md)。
 
 ## IMU 无数据或异常
 
 | 项目 | 内容 |
 |---|---|
-| 检查 | 运行 `./imu_reader_demo --sample-rate-hz 800 --count 800 --print-metrics --imu-timestamp-mode host`（停止后也可选 `tmst`）；核对 ABI6 头文件/库、匹配内核 IIO V4 capture 模块，以及唯一 `icm42670-capture` sysfs/控制身份。现有 V2 模块两模式均不兼容，不硬编码编号。 |
+| 检查 | 先正常退出其他 IMU 采集应用，再运行 `./imu_reader_demo --sample-rate-hz 800 --count 800 --print-metrics --imu-timestamp-mode host`（停止后也可选 `tmst`）；核对完整匹配运行包及兼容的配套交付系统。升级应用不会升级系统。 |
 | 正常合同 | 两模式均分开保留 MONOTONIC 主机估计和 RAW burst 观测。host 的 `sample_raw_ns=0`、uncertainty `UINT32_MAX`；tmst 增加 RAW sample 映射，不替代 MONOTONIC。count 为 STOP 阈值，最终数量可更大；独立 CLI 不转 Unix 时间。 |
-| 常见原因 | V3 模块/设备树缺失或不匹配、身份歧义、scan 布局不符、其他 owner 占用、调度权限、内核 I/O/overflow/push/evidence/quiesce 错误，或 TMST FIFO/UI 时间证据非法。库不加载模块、不抢资源、不使用 spidev、不回退到 host；部署应用不升级模块。 |
-| 需保留信息 | 完整启动/退出日志、stop返回值、`IMU_TIMING_SUMMARY`、最终`IMU_RUNTIME_HEALTH`和实际序号/载荷；stop失败仍读取终态诊断。检查record/ACK与transport_complete，不把物理尾部排除解释为所有物理采样已交付。 |
+| 常见原因 | 系统与应用不兼容、其他采集应用尚未退出、运行权限不足、配置无效或设备 I/O/采集错误。不要混装系统组件、抢占设备或绕过权限检查；时间戳模式不会在失败时自动回退。 |
+| 需保留信息 | 完整启动/退出日志、退出状态、`IMU_TIMING_SUMMARY`、最终 `IMU_RUNTIME_HEALTH` 和实际序号/载荷；正常退出失败时也保留最终诊断。核对报告的 record/ACK 计数和 `transport_complete`；这些字段不证明所有物理采样已交付。 |
 
-`timestamp_hz`是主机赋时统计，`acquisition_hz`来自普通burst的独立RAW端点且需`acquisition_valid=yes`；二者不证明物理精度。不要跨MONOTONIC/RAW作差。保存/ROS2输出桥失败会令输出失败，不能扩大括号或合成递增值掩盖错误。参考[IMU数据合同](development/data-contracts.md#imu)。
+`timestamp_hz` 是主机赋时统计，`acquisition_hz` 是独立采集速率观测，仅在 `acquisition_valid=yes` 时使用；二者不证明物理精度。不要跨 MONOTONIC/RAW 作差。保存或 ROS2 输出时间转换失败时应按输出失败处理，不修改时间戳来掩盖错误。参考[IMU 数据合同](development/data-contracts.md#imu)。
 
-TMST 证据缺失、矛盾、过期、歧义或超预算均失败，`200µs` 计算 admission 不是物理精度，不得扩大门限掩盖失败。保存/ROS2 使用 host MONOTONIC→REALTIME 或 tmst RAW→REALTIME；核对 `bridge_clock`、独立 `bridge_monotonic_ns`/`bridge_raw_ns` 和 schema `robobaton_imu_timing_v3`。相机 official 可用性策略不改变这些 IMU 合同，也不恢复 FSYNC 关联。历史 non-ROS observer + host 短窗证据不认证新默认，见{ref}`能力与验证边界 <capability-verification-boundary>`。
+tmst 时间信息缺失、矛盾、过期、歧义或超预算时会停止；`200µs` 时间映射准入上限不是物理精度保证，不得扩大门限掩盖错误。保存/ROS2 使用 host MONOTONIC→REALTIME 或 tmst RAW→REALTIME；核对 `bridge_clock`、独立 `bridge_monotonic_ns`/`bridge_raw_ns` 和 schema `robobaton_imu_timing_v3`。相机选择不改变这些 IMU 合同，也不提供 FSYNC 帧关联。支持范围见{ref}`能力与验证边界 <capability-verification-boundary>`。
 
 ## 曝光观测不可用
 

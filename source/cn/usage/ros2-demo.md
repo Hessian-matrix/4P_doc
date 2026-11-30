@@ -1,8 +1,8 @@
 # ROS2 Demo 使用
 
-本页说明 V2 当前源码的 ROS2 使用方式。目标板使用前仍须检查 topic、compressed 图像、IMU 原生速率和所需帧率；构建或 install 校验不替代实际运行检查。
+本页说明 V2 ROS2 的启动、配置和数据检查方式。使用前请在目标板检查 topic、compressed 图像、IMU 原生速率和所需帧率。
 
-参数支持不代表所有模式/负载/时长或 DDS 全部送达；旧组成不能认证当前 IIO 组成。见{ref}`能力与验证边界 <capability-verification-boundary>`。
+参数支持不代表所有模式、负载和时长下均可持续运行，也不保证 DDS 全部送达。见{ref}`能力与验证边界 <capability-verification-boundary>`。
 
 ```{important}
 ROS2 与 non-ROS RTSP 是两条独立使用路径。ROS2 demo 不提供 RTSP；non-ROS `/root/demo` 运行包和 ROS2 `/root/ros2_demo` install 包不要混用目录、头文件或 `.so`。
@@ -21,7 +21,7 @@ ROS2 包名为 `robobaton_4p_ros2_demo`；软件版本以包内 `VERSION`/`packa
 已开放能力：
 
 - 四路 raw 图像：`sensor_msgs/msg/Image`，编码 `nv12`。
-- 四路 compressed 图像：`sensor_msgs/msg/CompressedImage`，JPEG payload；有 compressed 订阅者时才把有效 NV12 行复制到 X5 media-codec 内部输入 buffer，并以 `MEDIA_CODEC_ID_JPEG` 执行硬件单帧压缩。
+- 四路 compressed 图像：`sensor_msgs/msg/CompressedImage`，JPEG payload；有 compressed 订阅者时才发布。
 - 四路 `sensor_msgs/msg/CameraInfo`。
 - IMU：`sensor_msgs/msg/Imu`。
 - 温度：`sensor_msgs/msg/Temperature`。
@@ -52,7 +52,7 @@ CAM1..CAM4 依次对应软件 cam0..cam3 与 `/robobaton/cam0..3`；见[硬件�
 | `/robobaton/cam0..3/exposure` | `std_msgs/msg/String` | `robobaton_exposure_v1` 逐帧 ISP 观测 JSON | Reliable，keep last 8 |
 | `/robobaton/imu/timing` | `std_msgs/msg/String` | 每样本 `robobaton_imu_timing_v3` 原生时钟/输出桥 JSON | Reliable，keep last256 |
 
-曝光消息中的 `timestamp_ns` 与该路 Image stamp 一致，默认是触发沿时间；`exposure.status=1` 是估计而非实际生效曝光证明，`0` 为不可用。源帧号/opaque 源时间和 RAW 查询完成时间仅用于追溯。显式 {ref}`曝光中点测试开关 <test-exposure-midpoint>` 需在节点/launch 启动前设置 `SC132_TEST_EXPOSURE_MIDPOINT=1`，Image/CameraInfo/exposure 使用触发时间加半曝光的估算值；设 `0` 或取消变量后重启恢复。该模式不补偿触发延迟、不提供真实曝光中点，曝光不可用时停止采集；仅新重建的库支持。详见[逐帧曝光观测](../development/data-contracts.md#逐帧曝光观测)。
+曝光消息中的 `timestamp_ns` 与该路 Image stamp 一致，默认是触发沿时间；`exposure.status=1` 是估计而非实际生效曝光证明，`0` 为不可用。源帧号/opaque 源时间和 RAW 查询完成时间仅用于追溯。显式 {ref}`曝光中点测试开关 <test-exposure-midpoint>` 需在节点/launch 启动前设置 `SC132_TEST_EXPOSURE_MIDPOINT=1`，Image/CameraInfo/exposure 使用触发时间加半曝光的估算值；设 `0` 或取消变量后重启恢复。该模式不补偿触发延迟、不提供真实曝光中点，曝光不可用时停止采集；请使用支持该开关的完整匹配运行包。详见[逐帧曝光观测](../development/data-contracts.md#逐帧曝光观测)。
 
 ## 安全部署
 
@@ -62,7 +62,7 @@ ROS2 install 包部署到 `/root/ros2_demo/install`，不改动 non-ROS `/root/d
 
 ## 运行
 
-当前镜像开机已启动 non-ROS `sensor_demo`。启动 ROS2 前先等待录制会话完成收尾，再正常退出 non-ROS；IMU-only 节点也必须交接采集 owner。执行：
+当前镜像开机已启动 non-ROS `sensor_demo`。启动 ROS2 前先等待录制会话完成收尾，再正常退出 non-ROS；IMU-only 节点也不能与其他 IMU 采集应用同时运行。执行：
 
 ```bash
 cd /root/demo && ./start_sensor_demo.sh stop
@@ -100,7 +100,7 @@ ros2 run robobaton_4p_ros2_demo robobaton_sensors_node --ros-args \
   -p enable_camera:=false -p enable_imu:=true
 ```
 
-单颗相机 smoke：
+单颗相机诊断：
 
 ```bash
 ros2 run robobaton_4p_ros2_demo robobaton_sensors_node --ros-args \
@@ -124,7 +124,7 @@ robobaton_sensors_node:
     imu_timestamp_mode: host
 ```
 
-`camera_timestamp_path` 接受 `official`（默认）或 `observer`；`imu_timestamp_mode` 接受 `host`（默认）或 `tmst`。可修改 launch 使用的已安装 `config/robobaton_sensors.yaml` 中这两个独立键，或直接运行节点并覆盖参数。四种组合共用同一二进制与同一内核 IIO 读取/owner，每次只运行一个：
+`camera_timestamp_path` 接受 `official`（默认）或 `observer`；`imu_timestamp_mode` 接受 `host`（默认）或 `tmst`。可修改 launch 使用的已安装 `config/robobaton_sensors.yaml` 中这两个独立键，或直接运行节点并覆盖参数。四种组合使用同一节点，每次只运行一个：
 
 ```bash
 ros2 run robobaton_4p_ros2_demo robobaton_sensors_node --ros-args -p camera_timestamp_path:=observer -p imu_timestamp_mode:=host
@@ -133,9 +133,9 @@ ros2 run robobaton_4p_ros2_demo robobaton_sensors_node --ros-args -p camera_time
 ros2 run robobaton_4p_ros2_demo robobaton_sensors_node --ros-args -p camera_timestamp_path:=official -p imu_timestamp_mode:=tmst
 ```
 
-两参数声明后只读，切换须停止并重启节点，不能用 `ros2 param set` 热切换。即使禁用该传感器，非法值也在硬件启动前拒绝。consumer 显式设置 `SC132_TIMESTAMP_PATH`。默认 official 使用同帧 RAW IRQ `timestamps − (tv − trig_tv) × 1000`，AON 微秒 delta 转 ns，不启动 SIF MMIO observer，因此其 `500µs` 调度窗口准入不再终止默认采集。整组 RAW→realtime 使用实际测量桥括号，超过 observer 的 `200µs` 投影预算也不因宽度停止，不替换为当前时刻；official 有界 timing validity `0`、uncertainty `UINT32_MAX` 表示精度未知，不表示图像无效或物理同步。显式 observer 是诊断／精度选择，保留严格 `500µs` SIF 与 `200µs` 投影准入及失败停止。host 保留 MONOTONIC，无物理上界；tmst 依据内核拥有的 FIFO/UI 跳变证据，由用户态解绕/有界仿射拟合到 RAW，`200µs` 计算 admission 和 IMU 输出桥合同不变，均不是物理精度。真实非法元数据、时钟读取／算术、传输、所有权及设备故障仍失败，不承诺任意负载无退出；提供独立 FSYNC 诊断，无失败回退、spidev 或自动帧关联。
+两参数只在启动时读取，切换须停止并重启节点，不能用 `ros2 param set` 热切换。即使禁用该传感器，非法值也会在硬件启动前拒绝。official 提供同帧触发时间估计；有界 timing validity `0`、uncertainty `UINT32_MAX` 表示精度未知，不表示图像无效或已物理同步。observer 是显式诊断／精度选项，保留 `500µs` 捕获窗口、`200µs` 输出投影准入上限及超限停止，这些限制不用于终止 official 采集。host 保留 MONOTONIC 主机时间估计，无物理误差上界；tmst 另提供 RAW 样本时间映射并保留原始 MONOTONIC，其 `200µs` 映射准入上限也不是物理精度保证。时间信息无效、设备或传输故障仍会失败，无自动回退，不承诺任意负载无退出。所有组合提供独立 FSYNC 诊断，不提供自动相机帧关联。
 
-每种组合均要求设备已绑定匹配的 **内核 IIO V4 capture 模块**；现有 V2/V3 模块即使 host 模式也不兼容。应用部署不更新内核模块。当前默认 official + host 的 ROS2 四路图像、IMU/timing、速率及启停验收见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`；不认证其余三组合、跨机 DDS 或全部编码路径，另见[数据合同](../development/data-contracts.md)。
+每种组合均需使用与应用兼容的配套交付系统；升级应用不会升级系统。启动前核对包与配置，启动后确认图像及 IMU 数据持续更新；兼容性错误按[兼容性说明](../getting-started/product-and-compatibility.md)处理。支持的组合不等于全部负载、时长或跨机 DDS 均已验证，见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`及[数据合同](../development/data-contracts.md)。
 
 ## 快速检查
 
@@ -153,7 +153,7 @@ ros2 run robobaton_4p_ros2_demo robobaton_sensors_node --ros-args -p camera_time
 /root/ros2_demo/install/robobaton_ros2_env.bash ros2 topic list --include-hidden-topics
 ```
 
-IMU频率优先用包内 C++ monitor：
+IMU 频率优先用包内 monitor：
 
 ```bash
 /root/ros2_demo/install/robobaton_ros2_env.bash ros2 run robobaton_4p_ros2_demo robobaton_imu_rate_monitor
@@ -184,9 +184,9 @@ FastDDS SHM 和环境变量检查：
 /root/ros2_demo/install/robobaton_ros2_env.bash --check
 ```
 
-当前源码 profile 为每个 participant 预留 `256 MiB`；节点、monitor 和每个独立订阅进程分别占一份。三个 participant 至少需要 `768 MiB` 加 DDS 元数据和端口资源；启动前检查 `/dev/shm` 与可用 RAM，并为其他进程保留余量。该预算不保证任意 participant 数或负载可用；其他进程也须加载相同 SHM profile，不要把容量加固当成所有历史初始化错误已解决。
+默认 profile 为每个 participant 预留 `256 MiB`；节点、monitor 和每个独立订阅进程各占一份。三个 participant 至少需要 `768 MiB` 加 DDS 元数据和端口资源；启动前检查 `/dev/shm` 与可用 RAM，并为其他进程保留余量。其他进程也须加载相同 SHM profile；该预算不保证任意 participant 数或负载可用。
 
-历史 SHM 初始化问题的根因仍未解决，专项定位已暂停；增大 segment、清理遗留文件或单次启动成功都不证明根因已修复。
+出现 SHM 初始化错误时，先运行上面的 `--check` 并保留完整错误。增大容量或清理遗留文件不一定解决问题，不要在仍有 ROS2 进程使用 SHM 时清理。
 
 只有在已停止 launch、`ros2 daemon stop` 且确认没有 `robobaton_sensors_node`、`ros2 launch`、`ros2 run` 进程时，才允许清理遗留 FastDDS SHM 文件：
 
@@ -194,7 +194,7 @@ FastDDS SHM 和环境变量检查：
 /root/ros2_demo/install/robobaton_ros2_env.bash --clean-shm
 ```
 
-`ros2 topic hz`可用于交互诊断；正式证据统一使用包内C++ monitor，避免不同客户端实现造成统计口径漂移。
+`ros2 topic hz` 可用于交互诊断；比较 IMU 频率时优先使用包内 monitor，并保持相同参数和连续统计窗口。
 
 ## YAML 参数
 
@@ -203,7 +203,7 @@ FastDDS SHM 和环境变量检查：
 | `enable_camera` | `true` | 是否启动相机 publisher。 |
 | `enable_imu` | `true` | 是否启动 IMU publisher。 |
 | `camera_timestamp_path` | `official` | 顶层启动只读：`official` 或 `observer`；停止/重启后切换。 |
-| `imu_timestamp_mode` | `host` | 顶层启动只读：`host` 或 `tmst`；两模式使用相同 IIO 采集。 |
+| `imu_timestamp_mode` | `host` | 顶层启动只读：`host` 或 `tmst`；两模式使用相同采集数据。 |
 | `camera.camera_mask` | `15` | bit0..bit3 依次对应 CAM1..CAM4 / 软件 cam0..cam3；只支持单颗或完整四路，不支持 2/3 路。 |
 | `camera.fps` | `30` | 支持`25/30/40/50/60fps`；其他值在启动相机前拒绝。 |
 | `camera.rotate_degrees` | `0` | 支持 `0/90/180/270`；`180` 只允许 `30fps`，`25/40/50/60fps`拒绝；`0/180` 输出 `1280x1088`，`90/270` 输出 `1088x1280`。 |
@@ -218,25 +218,25 @@ FastDDS SHM 和环境变量检查：
 | `camera.frame_id_prefix` | `robobaton_cam` | 生成 `robobaton_cam0_optical_frame` 等 frame_id。 |
 | `camera.trigger_mode` | `vin_lpwm` | 仅支持 VIN LPWM 硬件触发；其他值拒绝。 |
 | `imu.sample_rate_hz` | `800` | 只接受原生 `25/50/100/200/400/800/1600`；其他值明确拒绝。 |
-| `imu.buffer_capacity` | `4096` | 256..8192的2次幂；IIO scan 缓冲容量。 |
+| `imu.buffer_capacity` | `4096` | IMU 缓冲容量，接受 `256..8192` 的 2 次幂。 |
 | `imu.fifo_watermark_samples` | `1` | 当前固定为 `1`。 |
 | `imu.sample_drop_policy` | `allow_counted` | 无效六轴 payload 策略：`allow_counted` 或 `strict`，不是时间精度策略。 |
 | `imu.frame_id` | `robobaton_imu_link` | 消息来源标识；V2 物理轴向尚待确认，见[数据合同](../development/data-contracts.md#imu)。 |
 | `imu.publish_temperature` | `true` | 是否发布 `/robobaton/imu/temperature`。 |
 
-默认 monitor 稳定窗口应接近配置800Hz，相机和 IMU 速率独立。库按唯一 IIO name 发现设备，不假定编号；旧 `imu.read_mode` 与旧 FSYNC 关联参数不再支持；当前独立诊断参数为 `imu.fsync_diagnostics`。
+默认 monitor 稳定窗口应接近配置的 `800Hz`，相机和 IMU 速率独立。旧 `imu.read_mode` 与旧 FSYNC 关联参数不再支持；当前独立诊断参数为 `imu.fsync_diagnostics`。
 
-节点需要相机 `observer` FIFO/60（`official` 不启动该线程）、IMU owner FIFO/20、发布 RR/3 的实时调度权限，失败拒绝启动，不自动修改系统设置。STOP 保持 callback 接纳、排空 consumer 后终结；最终 health 含失败 stop 诊断、scan、record/ACK、fatal/尾部，不能由 topic 存在或发送计数证明 DDS 到达。
+节点需要配套系统提供所需的设备访问和实时调度权限；权限不足时启动失败，不自动修改系统设置或绕过检查。请保留完整错误并核对系统与运行权限。topic 存在或发送计数增加不能证明 DDS 已送达，仍需检查订阅端数据与最终健康摘要。
 
-`diagnostics.rate_metrics_enabled` 默认关闭：最终 `IMU_RUNTIME_HEALTH` 显示 `imu_published_samples=unavailable imu_publish_count_valid=no`，不把未采集的发布计数当作零。开启时该字段为实际 IMU `publish()` 成功次数，`imu_publish_count_valid=yes`；它不是 DDS 接收确认。`published_samples` 是独立的 producer 健康计数，不能替代 sink 或订阅端计数；关闭诊断不额外读取时钟或更新 metrics。
+`diagnostics.rate_metrics_enabled` 默认关闭：最终 `IMU_RUNTIME_HEALTH` 显示 `imu_published_samples=unavailable imu_publish_count_valid=no`，不把未采集的发布计数当作零。开启时该字段为成功提交发布的 IMU 消息数，`imu_publish_count_valid=yes`；它不是 DDS 接收确认。`published_samples` 是独立的采集端健康计数，不能替代发布端或订阅端计数。
 
-正常 SIGINT/SIGTERM 只请求 owner 退出：先停止 producer，保持接纳直到采集静止，排空 IMU 发布队列并析构节点，最后关闭 ROS context。此顺序防止正常收尾在已关闭 context 上把 `publish()` 正常返回误算为有效发送；不保证 best-effort DDS 送达。致命错误仍可提前关闭 context，必须按失败及真实接收载荷判读，不能套用正常排空保证。
+使用 `Ctrl+C`、`SIGINT` 或 `SIGTERM` 正常结束节点，并等待退出和最终健康摘要。正常收尾也不保证 best-effort DDS 送达；发生致命错误时，按失败状态、日志和实际接收载荷判读，不把发送计数当作完整性保证。
 
 ## 数据语义
 
-raw `Image` 使用 NV12。`Image.step` 保留底层 DMA buffer 的 stride；`data.size()` 使用底层 Y/UV buffer size，可能大于紧凑 `width * height * 3 / 2`。订阅端必须按 `step` 和 `data.size()` 处理对齐，不要假设紧凑布局。
+raw `Image` 使用 NV12，允许对齐填充。`Image.step` 给出行跨度；`data.size()` 可能大于紧凑布局的 `width * height * 3 / 2`。订阅端必须按 `step` 和 `data.size()` 处理，不要假设紧凑布局。
 
-compressed topic 是标准 `CompressedImage` JPEG payload。插件只在有 `/image_raw/compressed` 订阅者时执行压缩：它按 `Image.step` 和 `data.size()` 校验 NV12 布局，把有效 Y/UV 行复制到 X5 media-codec 输入 buffer，并通过 `MEDIA_CODEC_ID_JPEG` 生成 JPEG，保留原始消息的 `header`。
+compressed topic 是标准 `CompressedImage` JPEG payload，保留原始消息的 `header`。只有存在 `/image_raw/compressed` 订阅者时才发布，可用于不支持 raw NV12 的通用可视化工具。
 
 
 `header.stamp` 不是发布时刻。相机使用所选 realtime 触发估计或显式曝光中点估计。IMU/Temperature 使用输出适配层每 burst 桥值：host 为 MONOTONIC→REALTIME，tmst 为 RAW→REALTIME。`/robobaton/imu/timing` 使用 `robobaton_imu_timing_v3`，tmst 下仍保留原始 MONOTONIC 主机估计、独立 RAW burst、模式/FIFO TMST/RAW sample/不确定度、身份及正确标注的桥基点/半宽。桥边界与 tmst `200µs` 计算 admission 均不是物理精度。照实保留墙钟回拨，不强制递增、不转换仿真 `/clock`；字段和无损整数解析见[数据合同](../development/data-contracts.md#imu)。

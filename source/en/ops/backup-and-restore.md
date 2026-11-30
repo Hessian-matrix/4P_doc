@@ -46,7 +46,7 @@ This page explains which settings to back up, how to migrate them, and how to re
   - Retained with data; may still execute at boot if executable
 ```
 
-The matching minimal flash package ends before the `private` and `userdata` partitions and contains no write payload for either partition. Retention requires a matching image, `Full eMMC erase` disabled, no separate data-partition erase or format, and a compatible partition layout. Check other images and flash options separately. Boot scripts check the data filesystem and may automatically format it if serious errors remain after repair; retention does not replace a backup.
+Retention of `/userdata` requires the matching minimal flash package, `Full eMMC erase` disabled, no separate data-partition erase or format, and a compatible partition layout. Check other images and flash options separately. A seriously damaged data filesystem may be formatted automatically during startup recovery; retention does not replace a backup.
 
 ```{warning}
 The Web dashboard's runtime-directory / eMMC destination is `/root/demo/save_data`; the CLI/YAML default is `/root/demo/save_mp4/`. Both reside in the system partition and are overwritten by reflashing. Only files actually stored in `/userdata` fall within the retention scope above. TF-card data is on external media; stop recording normally, follow [TF Card Usage](../getting-started/tf-card.md) to unmount, and then remove the card. Keep another copy of important configuration and recordings on a computer.
@@ -132,7 +132,7 @@ printf 'Review directory: %s\n' "$RESTORE_DIR"
 
 1. Compare `system-info.txt` with the current software and confirm hardware, parameter-schema, and runtime-library compatibility. When migrating to another device, assign appropriate IP addresses and check network and installation differences; do not clone all of `/etc`, account files, or SSH host keys.
 2. Select the settings you need from the review directory. Do not overwrite the root directory with the entire backup or automatically execute the archived `/userdata/startup.sh`.
-3. Apply settings individually using the table below, retaining root ownership and original permissions. Wi-Fi profiles and enable markers, UART policy, and application autostart have related state; do not restore them by overlaying `/etc/4p/`.
+3. Apply settings individually using the table below, retaining root ownership and original permissions. Restore Wi-Fi, UART login, and application autostart through their configuration commands rather than overlaying `/etc/4p/`.
 
 ```{list-table}
 :header-rows: 1

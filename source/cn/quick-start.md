@@ -23,9 +23,9 @@ cd /root/demo
 ./sensor_demo --rtsp
 ```
 
-`sensor_demo` 默认运行四路 SC132 相机、H.264 网页预览和 ICM-42670-P IMU（原生默认 `800Hz`）采集；RTSP 默认关闭，本节命令用 `--rtsp` 显式开启 PRRTSP v2 推流。默认图像为 `1280x1088@30fps`，支持 `25/30/40/50/60fps`；输出画布支持 `1280x1088`/`640x480`/`720x480`/`1280x720`。这是实现的参数集合，不保证所有保存/ROS2 路径持续达到目标帧率或零丢失；当前已验证范围与未闭环问题见{ref}`能力与验证边界 <capability-verification-boundary>`。
+`sensor_demo` 默认运行四路 SC132 相机、H.264 网页预览和 ICM-42670-P IMU（原生默认 `800Hz`）采集；RTSP 默认关闭，本节命令用 `--rtsp` 显式开启 PRRTSP v2 推流。默认图像为 `1280x1088@30fps`，支持 `25/30/40/50/60fps`；输出画布支持 `1280x1088`/`640x480`/`720x480`/`1280x720`。支持这些参数不代表所有保存/ROS2 路径均能持续达到目标帧率或零丢失；适用范围与限制见{ref}`能力与验证边界 <capability-verification-boundary>`。
 
-默认不保存。bag/MP4、曝光估计及四组合启动 YAML/CLI 示例见 [non-ROS 使用](usage/non-ros-demo.md) 与[数据保存](usage/save-data-guide.md)。默认 `camera_timestamp_path: official`、`imu_timestamp_mode: host`；停止/重启后可显式选择 observer 和/或 tmst，仍使用相同二进制/IIO 路径，无热切换或失败回退。所有 IMU 模式均要求匹配的内核 IIO V4 capture 模块，V2/V3 不兼容。独立 CLI 保留 MONOTONIC，tmst 另报告 RAW sample；保存/ROS2 将所选原生时钟桥接到 realtime。默认 official 不启动 SIF MMIO observer，因此其 `500µs` 窗口调度超预算不再终止默认采集；时间误差上界未知，有界 timing validity `0`、uncertainty `UINT32_MAX` 不表示图像无效或物理同步。显式 observer 是诊断／精度选择，需 `/dev/mem` 只读权限并保留 `500µs` 严格 admission 与失败停止。TMST `200µs` admission 是计算边界而非物理精度，提供独立 FSYNC 诊断，无 spidev。真实元数据、传输、所有权及设备故障仍失败，不承诺任意负载无退出；历史 observer + host 短窗证据不认证新默认，见{ref}`能力与验证边界 <capability-verification-boundary>`。
+默认不保存。bag/MP4、曝光估计及四种时间戳组合的 YAML/CLI 示例见 [non-ROS 使用](usage/non-ros-demo.md) 与[数据保存](usage/save-data-guide.md)。默认 `camera_timestamp_path: official`、`imu_timestamp_mode: host`；同一程序支持 observer 和/或 tmst，须停止并重启后切换，无热切换或失败后自动回退。请使用与硬件及运行包匹配的配套系统。独立 IMU CLI 保留 MONOTONIC 时间，tmst 另报告 RAW 采样时间；保存与 ROS2 将所选原生时钟转换为 realtime。默认 official 优先采集可用性，但时间误差上界未知；有界 timing validity `0`、uncertainty `UINT32_MAX` 不表示图像无效，也不表示已物理同步。显式 observer 保留严格时序检查，可能因超过限制而停止；TMST 的计算边界同样不代表物理精度。权限、时间字段、独立 FSYNC 诊断和具体限制见[数据合同](development/data-contracts.md)；不要将任一组合的可用性外推为任意负载稳定性或物理同步保证。
 
 四路 RTSP URL：
 

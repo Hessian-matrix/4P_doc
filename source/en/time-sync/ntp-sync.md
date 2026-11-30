@@ -19,7 +19,7 @@ The system image includes and enables the boot-time NTP service. For normal use,
 
 - `ntpd` starts at boot and continuously disciplines system time using the servers in `/etc/ntp.conf`. The default public sources are `0.pool.ntp.org` through `3.pool.ntp.org`; these can be replaced with specified LAN servers as described below.
 - Hostname sources need working DNS. All sources need a network route and reachable UDP `123`; numeric IP addresses need no DNS. A same-subnet private source needs no Internet access.
-- The system remains usable when booting without networking. After connectivity returns, synchronization follows the daemon's polling/resolution retry schedule, not an immediate-sync guarantee.
+- The system remains usable when booting without networking. Synchronization can take time after connectivity returns; restored networking does not establish immediate synchronization.
 - Without an RTC battery, UTC does not survive power loss. Recheck synchronization after every boot; without an available time source, the displayed date is not evidence of accurate UTC.
 - Acquisition does not wait for synchronization, and the first correction can step system time. Before timestamp-sensitive recording, [check synchronization status](#check-synchronization-status). Do not manually calibrate time or restart discipline during acquisition.
 
@@ -32,9 +32,7 @@ command -v ntpq
 
 Both `ntpd` and `ntpq` are preinstalled. A running process is not proof of synchronization; follow [Check Synchronization Status](#check-synchronization-status) to confirm peer selection and synchronization state.
 
-The current flashed image starts `ntpd` at boot and provides `ntpq`. Without a usable time source, a board may still show year `2000`, no association in `ntpq -pn`, and `leap_alarm` / `sync_unspec` / `stratum=16` in `ntpq -c rv`. This means unsynchronized time, not failed sensor acquisition. Check networking, DNS, and the chosen source, or configure a trusted LAN source below. Synchronize before recording, not by manually setting time during acquisition.
-
-During matched-composition power-loss recovery, the initial year was 2000; time was subsequently acquired within the same application process, with `leap_none / clock_sync` confirmed around 336 seconds after boot. Network observation did not cover the first step itself. This does not guarantee UTC accuracy, sustained lock, or a fixed convergence time; check before each recording. See {ref}`Current Acceptance Scope <public-runtime-acceptance>`.
+Without a usable time source, the date may still show an initial value such as year `2000`; `ntpq -pn` may have no association, and `ntpq -c rv` may show `leap_alarm` / `sync_unspec` / `stratum=16`. These indicate an unsynchronized system clock, not failed sensor acquisition. Check networking, DNS, and the chosen source, or configure a trusted LAN source below. Synchronize before recording, not by manually setting time during acquisition. Automatic synchronization guarantees no fixed convergence time, UTC accuracy, or sustained lock. Check before every recording; see {ref}`Current Acceptance Scope <public-runtime-acceptance>` for scope.
 
 ## Check the Default Timezone
 
@@ -49,7 +47,7 @@ date -u '+%F %T %Z %z'
 
 The timezone should be `Asia/Shanghai`, with `/etc/localtime` pointing to `../usr/share/zoneinfo/Asia/Shanghai`. The two `date` commands display `CST +0800` and `UTC +0000`, representing the same instant; a date difference across midnight is normal. Here `CST` means China Standard Time; confirm it together with `+0800`. Correct display does not establish NTP synchronization; still check `ntpq`.
 
-Logs and reports labeled `UTC`/`Z` still display UTC; browsers may use the client's timezone. Do not manually add eight hours to the system clock. Display timezone does not change bag/ROS2 timestamp or FSYNC semantics.
+Logs and reports labeled `UTC`/`Z` still display UTC; browsers may use the client's timezone. Do not manually add eight hours to the system clock. Display timezone does not change bag/ROS2 clock domains or establish sampling synchronization.
 
 ## Change NTP Servers
 
@@ -226,7 +224,7 @@ NTP_FALLBACK_SERVER=202.118.1.81  # change to the actual fallback NTP server
   --fallback-server ${NTP_FALLBACK_SERVER}
 ```
 
-These two server parameters select the one-shot `ntpdate` only. For persistent peers, edit `/etc/ntp.conf` as described in “Change NTP Servers”. On isolated networks, point both one-shot arguments at actual internal sources to avoid the default public fallback. The manual script still handles runtime DNS; use `--dns` and `--resolv-file` for an approved resolver when needed. Numeric-IP calibration needs no DNS, but that does not mean the manual script leaves the resolver untouched. `--ntpq-timeout` changes the wait time and `--no-rtc` skips RTC writes; writing RTC without a battery does not preserve time over power loss. Full options:
+These two server parameters select only the current one-shot calibration. For persistent peers, edit `/etc/ntp.conf` as described in “Change NTP Servers”. On isolated networks, point both one-shot arguments at actual internal sources to avoid the default public fallback. The manual script still changes runtime DNS; use `--dns` and `--resolv-file` for an approved resolver when needed. Numeric-IP calibration needs no DNS, but that does not mean the script leaves the resolver untouched. `--ntpq-timeout` changes the wait time and `--no-rtc` skips RTC writes; writing RTC without a battery does not preserve time over power loss. Full options:
 
 ```bash
 /root/x5_sync_time.sh --help
@@ -253,4 +251,4 @@ These two server parameters select the one-shot `ntpdate` only. For persistent p
 | Return code `3` | `ntpq -pn` | Check server, network, and timeout settings |
 | System time steps during execution | Whether acquisition/ROS2 tasks are still running | Stop timestamp-sensitive tasks, restart them after NTP completes |
 
-The script only tries to restore prior services on the failure path before the one-shot calibration completes. Once the one-shot calibration completes and enters the persistent daemon verification phase, the system time step, RTC/timezone/resolver changes, and service switch may already have taken effect; therefore return codes `2` or `3` do not mean the pre-execution state was restored. After success or entering the above verification-failure state, `phc2sys` may remain stopped; to continue PTP master, re-confirm and start the PHC/PTP link per [PTP Sync](ptp-sync.md).
+An error return does not establish that all changes were rolled back. In particular, return codes `2` or `3` mean one-shot calibration completed, so system time, RTC, timezone, resolver, and service state may have changed. After success or these verification failures, `phc2sys` may remain stopped; to continue PTP master, re-confirm and start the PHC/PTP link per [PTP Sync](ptp-sync.md).

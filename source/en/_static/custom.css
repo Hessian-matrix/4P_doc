@@ -32,6 +32,11 @@
   vertical-align: middle;
 }
 
+/* Keep code identifiers and their labels together in table headers. */
+.bd-article table thead th:has(code.literal) {
+  white-space: nowrap;
+}
+
 /* Dimension drawings wrap when two readable columns do not fit. */
 .dimension-drawings {
   display: flex;

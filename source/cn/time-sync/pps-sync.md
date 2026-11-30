@@ -69,4 +69,4 @@ source 0 - assert 1186592701.389032765, sequence: 366 - clear  0.000000000, sequ
 
 ## 时间同步边界
 
-PPS 只提供边沿事件，不包含日期/秒号，也不会自动校准系统时钟。NTP、PPS 与 PTP 的组合见[时间同步](system-time-sync.md)。相机和 IMU 的公共 LPWM 触发线与这里的外部 1Hz PPS 输入不是同一合同；PPS 事件通过不等于相机/IMU 样本已对齐。
+PPS 只提供边沿事件，不包含日期/秒号，也不会自动校准系统时钟。NTP、PPS 与 PTP 的组合见[时间同步](system-time-sync.md)。外部 1 Hz PPS 输入不提供相机/IMU 触发或样本对齐保证；PPS 事件通过不等于相机/IMU 样本已对齐。

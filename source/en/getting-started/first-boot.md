@@ -26,7 +26,7 @@ The system image defaults to the `RoboBaton-4P` WPA2 hotspot on 5 GHz channel `3
 
 For a direct USB computer connection, the system image defaults to a USB3 CDC NCM NIC at factory board address `192.168.7.2/24`; set the computer to obtain an address automatically. The computer must support CDC NCM; Windows compatibility is not certified. RNDIS/ECM remain manually selectable, without automatic fallback. A manually saved boot choice survives normal reboots and tool updates. USB addressing is independent of wired Ethernet. It is not a default USB camera or storage drive. To change the address, see [Change the Device IP Address](#change-the-device-ip-address) below; for Host/Device and function switching, see [USB Interface Functions and Switching Limits](../usage/usb-gadget-switch.md). Do not switch over the only USB management path.
 
-V2 retains factory wired Ethernet address `192.168.1.12/24` and the `root` account/password. Wired Ethernet configuration continues to use `/etc/network/interfaces`. These are public factory defaults, not experiment-device addresses or credentials.
+The factory wired Ethernet address is `192.168.1.12/24`; the account and password are both `root`. Configure its address in `/etc/network/interfaces`. If settings have been changed, use the actual address and credentials.
 
 | Item | Factory default |
 |---|---|
@@ -61,7 +61,7 @@ Windows GUI configuration:
 
 ### View Sensors and Record in the Browser
 
-After establishing connectivity, open the board HTTP address for that connection: `http://192.168.5.1/` for the factory hotspot, `http://192.168.1.12/` for wired Ethernet, or `http://192.168.7.2/` for the factory USB NIC. Use the actual board address after changing it or when using STA. HTTP defaults to port `80`; use the actual port if explicitly changed. Page assets are embedded in the application, requiring no Internet, plugin, or camera/microphone permissions; online documentation links need Internet access. **No prior SSH login or manual application launch is required.**
+After establishing connectivity, open the board HTTP address for that connection: `http://192.168.5.1/` for the factory hotspot, `http://192.168.1.12/` for wired Ethernet, or `http://192.168.7.2/` for the factory USB NIC. Use the actual board address after changing it or when using STA. HTTP defaults to port `80`; use the actual port if explicitly changed. Browser preview and recording need no Internet, plugin, or camera/microphone permissions; online documentation links need Internet access. **No prior SSH login or manual application launch is required.**
 
 **Preview on a phone or tablet**:
 
@@ -164,7 +164,7 @@ After the first SSH login you can change the password:
 passwd
 ```
 
-`passwd` is an interactive command; enter the new password as prompted. It is recommended to change the root password only in the final production process and keep the factory password during testing.
+`passwd` is interactive: enter the new password as prompted and keep it secure. The factory password is for initial access; change it before connecting the device to a non-isolated network.
 
 If the user has changed the IP and needs to enter the system through the debug port to check the address, only DEBUG_UART can be used: `1.8V` logic, debug terminal baud rate `921600`, board TX to adapter RX, board RX to adapter TX, with common ground. Do not use a `3.3V` or `5V` USB-UART on DEBUG_UART.
 
@@ -182,7 +182,7 @@ uart-autologin disable   # Require username and password at the next console log
 uart-autologin enable    # Enter root without a password at the next console login
 ```
 
-The system defaults to passwordless login. Anyone with DEBUG_UART access can obtain root while enabled; use only in trusted physical environments. The choice is stored in system-partition `/etc/4p/uart-autologin/state`: normal reboot retains it, while reflashing system restores image defaults without importing old userdata policy. Existing sessions, SSH, and UART1/UART7 are unaffected.
+The system defaults to passwordless login. Anyone with DEBUG_UART access can obtain root while enabled; use only in trusted physical environments. Normal reboot retains the choice, while reflashing system restores image defaults without restoring old userdata policy. Existing sessions, SSH, and UART1/UART7 are unaffected.
 
 ## 4. Minimal System Check
 

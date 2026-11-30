@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased
+## V2.0.1 · Documentation Revision
 
-- WebRTC preview offers only the board IP that accepted the page request. If the UDP send buffer is temporarily unavailable, only the unsubmitted packet is retried, within the original frame deadline.
-- UDP preview leaves through the interface that owns the session's board address, so the default route does not send Wi-Fi preview through another interface.
+- Removed internal implementation details while retaining usage steps, compatibility requirements, and public interfaces.
+- Kept API table headers containing code identifiers on one line, with horizontal scrolling within tables on narrow screens.
 
 ## V2.0.0 · Initial Release
 

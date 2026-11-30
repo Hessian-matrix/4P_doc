@@ -5,7 +5,7 @@
 | Item | Content |
 |---|---|
 | Symptom | `sensor_demo` is running, but the page is unreachable, a camera waits for a keyframe/freezes, or six-axis data is stale. |
-| Check | Confirm matching `bin/sensor_web` and SOs in the runtime. Check effective `web.enabled`, `rtsp.enabled`, H.264 configuration, `web=degraded` logs, and source errors. Allow both HTTP TCP 80 (or the explicit port) and media UDP/TCP 8189. Inspect port owners without stopping other services. |
+| Check | Verify the complete matched runtime package. Check effective `web.enabled`, `rtsp.enabled`, H.264 configuration, `web=degraded` logs, and source errors. Allow both HTTP TCP 80 (or the explicit port) and media UDP/TCP 8189. Inspect services occupying ports without stopping other services. |
 | Normal result | Only Web is enabled by default; decoded frames keep increasing for all cameras and fresh IMU values arrive. Disabled RTSP has no listener; Web does not depend on RTSP. |
 | Common causes | Mixed artifacts, 80/8189 conflicts, routing/firewall issues, unsupported Web H.265, unsupported actual H.264 profile/level, source startup failure, or no fresh telemetry for 500ms. |
 | Recovery / info to collect | Verify and deploy the whole package. Use an explicit alternate port for conflicts, without taking over services. Collect versions, effective configuration, source/Web logs, browser version, per-camera decoded/lost/decoder stats, and network details. `decoder: unknown` means diagnostics are unavailable, not proven software decoding or hardware failure. Anonymous HTTP is for trusted LANs; do not expose it publicly for diagnosis. |
@@ -16,13 +16,13 @@ Run `ip -4 addr show wlan0` on the board and enter `http://<AP-address>/` direct
 
 ### Windows Video Shows Colored Vertical Stripes While Decoded Frames Increase
 
-The H.264 encoder disables the High-only 8×8 transform. If colored vertical stripes persist while `lost` is zero, check browser hardware-decoder compatibility with the actual profile/level and verify the complete runtime package. Temporarily disabling accelerated video decoding in an isolated browser process can provide a comparison, not a permanent fix; do not close unrelated user browsers. Collect screenshots, browser/OS/driver versions, and source SPS/PPS. The current SDK may still emit zero-valued PPS extension fields, so strict Main syntax conformance or compatibility with every hardware decoder is not guaranteed.
+If colored vertical stripes persist while `lost` is zero, check browser compatibility with the actual H.264 profile/level and verify the complete runtime package. Temporarily disabling accelerated video decoding in an isolated browser process can provide a comparison, not a permanent fix; do not close other users' browsers. Collect screenshots, browser/OS/driver versions, and video encoding parameters. Compatibility with every hardware decoder is not guaranteed.
 
 ### Web Process Memory Does Not Return to Zero After Closing the Page
 
-RSS includes live objects, stacks, and allocator-retained pages, not leaked bytes alone; closing the page does not stop the application or recording. The preinstalled Web service uses static musl `1.2.5` / mallocng, allowing idle allocation groups to return to the kernel without guaranteeing zero RSS or a full return to the startup value. Check for remaining video sessions, SSE subscriptions, and recordings, then observe memory trends under the same load. Use [Deployment and Rollback](development/deployment-and-upgrade.md) for application updates. Do not hide growth through periodic restarts or interrupt recording finalization.
+Closing the page does not stop the application or recording, and RSS returning to zero is not a criterion for detecting leaks. Check for remaining video sessions, telemetry connections, and recordings, then observe memory trends under the same load. Use [Deployment and Rollback](development/deployment-and-upgrade.md) for application updates. Do not hide growth through periodic restarts or interrupt recording finalization.
 
-If memory still grows continuously under the same load, collect software versions, manifest, application start time, browser-page count, video configuration, transport, and a continuous interval of RSS/PSS, thread counts, and fd counts. Mark page open/close and reconnection times. Compare similarly aged processes under the same load; neither an absolute drop after restart nor a negative fit spanning a reconnection proves long-term leak freedom. This memory fix does not establish that all capture failures are resolved; retain complete errors and investigate capture exits separately, without stopping `cam-service` as a workaround.
+If memory still grows continuously under the same load, collect software versions, manifest, application start time, browser-page count, video configuration, transport, and a continuous interval of RSS/PSS, thread counts, and fd counts. Mark page open/close and reconnection times. Compare similarly aged processes under the same load; a memory drop after restart does not prove long-term leak freedom. Retain complete errors and investigate capture exits separately, without stopping `cam-service` as a workaround.
 
 
 ## SSH Cannot Connect
@@ -63,7 +63,7 @@ For full image integration, interactive configuration, and log paths see [Wi-Fi 
 |---|---|
 | Symptom | `error while loading shared libraries`, or `.so` missing when running a `bin/` program. |
 | Check | `ls -l /root/demo/lib`; run from the `/root/demo` top-level launcher script; run `. ./env.sh` before directly running `bin/`. |
-| Normal result | `libsc132.so*`, `libicm42670.so*`, and `libprrtsp.so*` load preferentially from `/root/demo/lib`; ICM uses SONAME `libicm42670.so.6`, real file `libicm42670.so.6.0.0`, nine `ICM42670_X5_6.0` exports, and matching rebuilt consumers. No old `.2/.3/.4/.5` libraries or cross-major links. |
+| Normal result | `libsc132.so*`, `libicm42670.so*`, and `libprrtsp.so*` belong to the same matching runtime package and load preferentially from `/root/demo/lib`; files and links match the package inventory. |
 | Common causes | Only a single ELF copied, `lib/` omitted, `env.sh` not loaded, or same-named `.so` mixed from other projects. |
 | Recovery / info to collect | Re-deploy the full package and provide `ls -l /root/demo /root/demo/lib` and the full error text. |
 
@@ -103,7 +103,7 @@ For full image integration, interactive configuration, and log paths see [Wi-Fi 
 |---|---|
 | Symptom | `rqt_image_view`, `cv_bridge`, or RGB/BGR tools cannot display `/robobaton/cam0/image_raw` directly. |
 | Check | `ros2 topic echo /robobaton/cam0/image_raw --once` to view `encoding`, `width`, `height`, `step`. |
-| Normal result | `encoding` is `nv12`; `step` and `data.size()` keep the underlying stride/vstride alignment semantics. |
+| Normal result | `encoding` is `nv12`; follow the message's `step` and `data.size()` for row stride and alignment padding rather than assuming a compact layout. |
 | Common causes | General tools interpret the raw topic with RGB/BGR or compact-NV12 assumptions. |
 | Recovery / info to collect | Use `/robobaton/cam0/image_raw/compressed` for general visualization, or handle NV12 stride in your own program. |
 
@@ -113,7 +113,7 @@ For full image integration, interactive configuration, and log paths see [Wi-Fi 
 |---|---|
 | Symptom | `/robobaton/cam0/image_raw/compressed` has no continuous messages. |
 | Check | Confirm the node parameter `camera.publish_compressed_image:=true`; start `ros2 topic hz /robobaton/cam0/image_raw/compressed` to form a compressed subscriber. |
-| Normal result | X5 media-codec hardware JPEG compression and JPEG payload publishing only occur when there is a compressed subscriber. |
+| Normal result | Standard JPEG payloads are published continuously only when a compressed subscriber exists. |
 
 | Common causes | Compressed publishing disabled, no subscriber, the node did not start the camera, or camera resources are held by another application. |
 | Recovery / info to collect | Confirm parameters and subscribers; collect the launch command, topic list, and node logs. |
@@ -175,7 +175,7 @@ For full image integration, interactive configuration, and log paths see [Wi-Fi 
 | Symptom | After MP4/rosbag saving, there is no expected final output, or the offline extraction script rejects the input. |
 | Check | View `SENSOR_MP4_RESULT` or `SENSOR_BAG_RESULT`; confirm `outcome`, `data_complete`, `path`, and `configured_path`. MP4 complete also requires `session_status.json`, `publication_receipt.json`, four MP4s, and four timestamp CSVs. |
 | Normal result | A complete run exits `0`, `data_complete=yes`, and `path` is the real output. If the configured directory already exists, MP4 automatically writes to a sibling timestamped directory. |
-| Common causes | Path conflicts selected a timestamped sibling; `.partial` recovery input; encoder/queue/storage losses, final IMU invalid-payload drops, or IIO evidence/stop errors; MP4 used H.265, non-four-channel, or frame-skip; the Host lacks full `ffmpeg`/`ffprobe`. Four playable MP4s do not prove complete final health; see [Saving Data](usage/save-data-guide.md). |
+| Common causes | Path conflicts selected a timestamped sibling; `.partial` recovery input; encoder/queue/storage losses, final IMU invalid-payload drops, or acquisition-diagnostic/exit errors; MP4 used H.265, non-four-channel, or frame-skip; the Host lacks full `ffmpeg`/`ffprobe`. Four playable MP4s do not prove complete final health; see [Saving Data](usage/save-data-guide.md). |
 | Recovery / info to collect | Re-extract using the real directory from `SENSOR_MP4_RESULT path=`; `.partial` is recovery-only; collect the exit summary, session directory listing, and extraction-script error text. |
 
 ## H.265 Client Stuttering
@@ -190,24 +190,24 @@ For full image integration, interactive configuration, and log paths see [Wi-Fi 
 
 ## Camera Has No Bounded LPWM Map
 
-`missing bounded LPWM clock mapping; fail closed` means a delivered frame has no valid trigger time; arrival time and nearest-neighbor matches are not substitutes. `reason=exact_record_rejected` means the exact trigger was recorded but bounded reconstruction rejected it. Retain `record_vsync_ticks`, `record_trigger_ticks`, `lower_raw_ns`, and `upper_raw_ns` to check counter relationships and the `500000ns` observation-window limit. `reason=not_retained` only means the trigger was absent at lookup; full history alone does not prove eviction. Only equality with `last_overwritten_trigger_ns` proves that the most recent overwrite removed that identity. Collect the complete log line, startup configuration, and scheduling state; do not widen the window or treat these diagnostics as a stability fix.
+`missing bounded LPWM clock mapping; fail closed` means the selected `camera_timestamp_path=observer` could not obtain a valid trigger time. Retain the complete error line, actual startup configuration, camera channel, and runtime/system versions; check the matched system and runtime permissions. Do not substitute arrival time for trigger time or widen admission limits to hide errors.
 
-That bounded-map diagnostic applies only to explicit `camera_timestamp_path=observer`, a diagnostic/precision option retaining strict `500µs` admission and fatal failures. Current default `official` never starts the SIF MMIO observer or stops for scheduling overruns of that window. Camera per-group RAW-to-realtime conversion uses the actual measured bridge bracket even beyond observer's `200µs` projection budget, without stopping solely for width or substituting current time for the trigger. `invalid official same-frame timestamp` still means invalid same-frame IRQ RAW/AON metadata or arithmetic. Actual clock-read failures, invalid clock values, transport, ownership, and device failures still fail. Preserve the selected mode and complete reason line; do not substitute arrival time or switch modes as automatic recovery. Official bounded timing validity `0`/uncertainty `UINT32_MAX` mean no finite-accuracy certificate, not invalid imagery or physical synchronization. This availability policy guarantees no arbitrary-load no-exit operation and changes neither IMU output bridges nor TMST contracts.
+Observer is an explicit diagnostic/precision option with a `500µs` capture-window limit and `200µs` output-projection admission limit; exceeding them stops capture. Default `official` does not stop for those two limits, but invalid timing information, device faults, and transport failures still fail. `invalid official same-frame timestamp` means the same-frame trigger estimate is unavailable. Retain the selected mode and complete reason line rather than automatically switching modes for recovery. Official bounded timing validity `0` and uncertainty `UINT32_MAX` mean unknown accuracy, not invalid imagery or physical synchronization. No mode guarantees sustained operation under arbitrary loads or changes the IMU timestamp contract.
 
-For rejected selector values or read-only parameter errors, use exactly top-level `camera_timestamp_path: observer|official` and `imu_timestamp_mode: host|tmst` (defaults camera official + IMU host), CLI `--camera-timestamp-path`/`--imu-timestamp-mode`, or the same top-level ROS2 parameters. Stop/restart to change; ROS2 `ros2 param set` cannot hot-switch them. Replacing the library does not change an old YAML's explicit observer setting; inspect actual configuration and CLI. All pairs use the same binary/IIO owner, not alternative SPI backends. See [non-ROS Usage](usage/non-ros-demo.md) and [ROS2 Usage](usage/ros2-demo.md).
+For rejected selector values or read-only parameter errors, use exactly top-level `camera_timestamp_path: observer|official` and `imu_timestamp_mode: host|tmst` (defaults camera official + IMU host), CLI `--camera-timestamp-path`/`--imu-timestamp-mode`, or the same top-level ROS2 parameters. Stop/restart to change; ROS2 `ros2 param set` cannot hot-switch them. Updating the application does not change an old YAML's explicit observer setting; inspect actual configuration and CLI. All four combinations are supported, without automatic startup fallback. See [non-ROS Usage](usage/non-ros-demo.md) and [ROS2 Usage](usage/ros2-demo.md).
 
 ## IMU Has No Data or Is Abnormal
 
 | Item | Content |
 |---|---|
-| Check | Run `./imu_reader_demo --sample-rate-hz 800 --count 800 --print-metrics --imu-timestamp-mode host` (or select `tmst` after stopping); check ABI6 headers/libraries, the matched kernel IIO V4 capture module, and unique `icm42670-capture` sysfs/control identity. The existing V2 module is incompatible in both modes. Never hard-code the device number. |
+| Check | First gracefully exit other IMU acquisition applications, then run `./imu_reader_demo --sample-rate-hz 800 --count 800 --print-metrics --imu-timestamp-mode host` (or select `tmst` after stopping). Check the complete matched runtime package and a compatible delivered system. Updating the application does not upgrade the system. |
 | Normal contract | MONOTONIC host estimates and RAW burst observations remain separate in both modes. Host has `sample_raw_ns=0` and uncertainty `UINT32_MAX`; tmst adds mapped RAW sample time without replacing MONOTONIC. Count is a STOP threshold and final totals may exceed it; standalone CLI does not convert to Unix time. |
-| Common causes | Missing/mismatched V4 module or device-tree binding, ambiguous identity, invalid scan layout, another owner, scheduling permission, kernel I/O/overflow/push/evidence/quiesce errors, or invalid TMST FIFO/UI timing evidence. The library never loads modules, steals resources, uses spidev, or falls back to host. App deployment does not upgrade the module. |
-| Retain | Full startup/exit logs, stop status, `IMU_TIMING_SUMMARY`, final `IMU_RUNTIME_HEALTH`, actual sequences/payloads. Read terminal diagnostics even after failed stop. Check record/ACK and transport_complete; exclusion of physical tail data is not delivery of every physical sample. |
+| Common causes | System/application incompatibility, another acquisition application still running, insufficient permissions, invalid configuration, or device I/O/acquisition errors. Do not mix system components, compete for device access, or bypass permission checks. Timestamp modes do not automatically fall back after failure. |
+| Retain | Full startup/exit logs, exit status, `IMU_TIMING_SUMMARY`, final `IMU_RUNTIME_HEALTH`, and actual sequences/payloads. Keep final diagnostics even when normal shutdown fails. Check reported record/ACK counts and `transport_complete`; these fields do not prove delivery of every physical sample. |
 
-`timestamp_hz` describes host-assigned times; `acquisition_hz` uses ordinary-burst independent RAW endpoints and requires `acquisition_valid=yes`. Neither proves physical precision. Do not subtract MONOTONIC from RAW. Saving/ROS2 bridge failures fail output; never widen brackets or synthesize increasing values to conceal errors. See [IMU Data Contracts](development/data-contracts.md#imu).
+`timestamp_hz` describes host-assigned times; `acquisition_hz` is an independent acquisition-rate observation, usable only with `acquisition_valid=yes`. Neither proves physical precision. Do not subtract across MONOTONIC/RAW domains. Treat failed time conversion for saving or ROS2 as an output failure rather than changing timestamps to conceal errors. See [IMU Data Contracts](development/data-contracts.md#imu).
 
-TMST missing/contradictory/stale/ambiguous/out-of-budget evidence fails acquisition; its `200µs` computational admission is not physical accuracy and must not be widened to hide failures. Saving/ROS2 use host MONOTONIC→REALTIME or tmst RAW→REALTIME; verify `bridge_clock`, separate `bridge_monotonic_ns`/`bridge_raw_ns`, and schema `robobaton_imu_timing_v3`. The camera official availability policy does not change these IMU contracts or restore FSYNC association. Historical non-ROS observer + host smoke evidence does not certify the new default; see {ref}`Capability and Verification Boundaries <capability-verification-boundary>`.
+Missing, contradictory, stale, ambiguous, or out-of-budget tmst timing information stops acquisition. Its `200µs` time-mapping admission limit is not a physical-accuracy guarantee and must not be widened to hide errors. Saving/ROS2 use host MONOTONIC→REALTIME or tmst RAW→REALTIME; verify `bridge_clock`, separate `bridge_monotonic_ns`/`bridge_raw_ns`, and schema `robobaton_imu_timing_v3`. The camera selection does not change these IMU contracts or provide FSYNC frame association. See {ref}`Capability and Verification Boundaries <capability-verification-boundary>` for supported scope.
 
 ## Unavailable Exposure Observations
 

@@ -30,20 +30,20 @@ RoboBaton_4P_ROS2_demo
 
 公开 demo 仓库已经携带编译所需的公开头文件和匹配的预编译运行库：
 
-- non-ROS：`include/`、`lib/libicm42670.so*`、`lib/libsc132.so*`、`lib/libprrtsp.so*`；还需要匹配 X5 SDK 的媒体头文件（如 `hbn_api.h`）、`libhbmem.so` 和 `libmultimedia.so`，由交叉编译包提供，不由此 consumer 仓编译。
+- non-ROS：`include/`、`lib/libicm42670.so*`、`lib/libsc132.so*`、`lib/libprrtsp.so*`；还需要匹配 X5 SDK 的媒体头文件（如 `hbn_api.h`）、`libhbmem.so` 和 `libmultimedia.so`，由交叉编译包提供。
 - ROS2：`include/robobaton_4p_ros2_demo/`、`lib/libicm42670.so*`、`lib/libsc132.so*`，构建时还需要 X5 交叉编译包提供目标侧 ROS2、`hb_media_codec.h`、`libmultimedia.so.1`、`libhbmem.so.1` 和 `libalog.so.1`。
 
-这些仓库不编译底层 ICM42670、SC132 或 PRRTSP producer 源码。如果没有 X5 交叉编译工具链，不能重新编译源码，只能直接使用仓库里的 `demo/` 或已生成的 install 包部署运行。
+ICM42670、SC132 和 PRRTSP 运行库使用仓库提供的预编译版本。如果没有 X5 交叉编译工具链，不能重新编译示例源码，只能直接使用仓库里的 `demo/` 或已生成的 install 包部署运行。
 
-系统 USB 摄像头程序 `x5-uvc-mosaic` 不在上述根 CMake 编译目标中；其完整后端、独立构建和离线安装工具位于公开 `RoboBaton_4p_demo` 的 [`scripts/env_setup/x5_usb/`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/tree/V2_main/scripts/env_setup/x5_usb)。该构建不需要 Web 服务的 Rust 工具链，但需要匹配的 X5 SDK 和 SC132 ABI3 库。修改其他 non-ROS 拼图或 JPEG 示例不会更新系统 USB 摄像头；源码/函数链接、独立构建命令、离线 `--package` 安装及已有板卡的安全更新见{ref}`USB 开发修改入口 <usb-uvc-development>`。
+系统 USB 摄像头程序 `x5-uvc-mosaic` 不在上述根 CMake 编译目标中；其源码、独立构建和离线安装工具位于公开 `RoboBaton_4p_demo` 的 [`scripts/env_setup/x5_usb/`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/tree/V2_main/scripts/env_setup/x5_usb)。该构建不需要 Web 服务的 Rust 工具链，但需要匹配的 X5 SDK 和 SC132 ABI3 库。修改其他 non-ROS 拼图或 JPEG 示例不会更新系统 USB 摄像头；源码入口、独立构建命令、离线 `--package` 安装及已有板卡的安全更新见{ref}`USB 开发修改入口 <usb-uvc-development>`。
 
 每套库固定为一份普通文件 `libNAME.so.M.m.p`，加两个同目录相对链接 `libNAME.so.M -> libNAME.so.M.m.p`、`libNAME.so -> libNAME.so.M`。non-ROS 使用 ICM42670、SC132、PRRTSP；ROS2 只使用前两者。同步、打包和 install 保留链接，verifier 拒绝展开别名、错误/绝对/断裂链接。完整复制使用 `tar`、`cp -a` 或 `rsync -a`，不要解引用链接。
 
-non-ROS `runtime-provenance.json` 使用 v3：普通文件字节与链接原始文本分别绑定，源码输入中的链接按链接文本哈希。旧 provenance 的运行包须用当前脚本重新生成；软件版本与 SONAME/ABI 不因此改变。两个 SHA-256 manifest 仍包含别名解析后的字节哈希，不能单独代替链接元数据检查。
+non-ROS `runtime-provenance.json` 使用 v3，校验运行包文件和符号链接。旧 provenance 的运行包须用当前脚本重新生成；软件版本与 SONAME/ABI 不因此改变。SHA-256 manifest 校验不能单独代替符号链接检查，应同时运行下文 package verifier。
 
-当前成套库为 ICM42670 `libicm42670.so.6.0.0`、SONAME `libicm42670.so.6`、九个导出均为 `ICM42670_X5_6.0`；SC132 `libsc132.so.3.0.0`、SONAME `libsc132.so.3`、`LIBSC132_3.0`；PRRTSP `libprrtsp.so.2.0.1`、SONAME `libprrtsp.so.2`、`LIBPRRTSP_2.0`。同步公开头文件与库，移除 ICM42670 旧 `.2/.3/.4/.5` 及 SC132 旧 `.2` 库，成套重建所有 consumer，不建立跨 major 链接。四种启动时间戳组合使用相同二进制/IIO 采集，不构建方案专属二进制；当前默认相机 official + IMU host，见 [non-ROS 使用](../usage/non-ros-demo.md) 与 [ROS2 使用](../usage/ros2-demo.md)。每种 IMU 模式均要求匹配的内核 IIO V4 capture 模块，现有 V2/V3 不兼容；公开 demo 构建/package verifier 不构建、安装或升级内核模块。软件 `2.0.0`、硬件 V2.2、文档修订及 SO ABI 独立。默认 official + host 的当前实板验收见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`；编译成功或默认组合验收均不认证其余三组合、全部负载或任意时长。
+当前成套库为 ICM42670 `libicm42670.so.6.0.0`、SONAME `libicm42670.so.6`、九个导出均为 `ICM42670_X5_6.0`；SC132 `libsc132.so.3.0.0`、SONAME `libsc132.so.3`、`LIBSC132_3.0`；PRRTSP `libprrtsp.so.2.0.1`、SONAME `libprrtsp.so.2`、`LIBPRRTSP_2.0`。同步公开头文件与库，移除 ICM42670 旧 `.2/.3/.4/.5` 及 SC132 旧 `.2` 库，成套重建所有 consumer，不建立跨 major 链接。同一运行包支持相机 `official|observer` 与 IMU `host|tmst` 的四种启动组合，无需分别编译，默认 `official + host`；见 [non-ROS 使用](../usage/non-ros-demo.md) 与 [ROS2 使用](../usage/ros2-demo.md)。设备必须运行与应用配套的官方系统；应用构建和包校验不会更新系统，所需升级见[系统烧录说明](../ops/system-flashing.md)。软件 `2.0.0`、硬件 V2.2、文档修订与 SO ABI 独立；支持范围及限制见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`，编译成功不代表任意负载或时长均可持续运行。
 
-当前匹配的 Buildroot 镜像负责提供 `/usr/bin/python3`、C++/SDK 运行库及 `/opt/ros/humble`；应用包负责各自程序、配置、匹配 producer 和工具。ROS2 install 还携带指定的传递依赖与 NumPy 所需 BLAS/LAPACK/Fortran 库，不是只有两个 producer；它不替代系统解释器或 BSP。烧录设备已检查 Python `3.10.12`、non-ROS 实际加载及 ROS2 包环境下版本/包查询。构建和 package/install verifier 不等于全部运行路径已验证，见[当前镜像组成](../ops/system-flashing.md)。
+当前匹配的 Buildroot 镜像提供 `/usr/bin/python3`、C++/SDK 运行库及 `/opt/ros/humble`；应用包提供各自程序、配置、匹配运行库和工具。ROS2 install 还携带指定的传递依赖与 NumPy 所需 BLAS/LAPACK/Fortran 库，但不替代系统解释器或系统依赖。镜像组成与依赖范围见[当前镜像组成](../ops/system-flashing.md)。
 
 ## 2. 准备交叉编译环境
 
@@ -102,7 +102,7 @@ git clone --branch V2_main https://github.com/Hessian-matrix/RoboBaton_4p_demo.g
 cd RoboBaton_4p_demo
 ```
 
-完整编译六个 demo 及应用拥有的 `sensor_web`，额外需要主机上精确的 Rust `1.95.0`、cargo-zigbuild `0.23.0`、Zig `0.16.0` 和 `aarch64-unknown-linux-musl` target；板端无需编译器。先在允许联网的依赖准备阶段安装上述工具，并预取 Cargo.lock 依赖；实际构建使用 frozen/offline，不自动安装工具链或依赖。
+完整编译六个 demo 及 `sensor_web`，额外需要主机上精确的 Rust `1.95.0`、cargo-zigbuild `0.23.0`、Zig `0.16.0` 和 `aarch64-unknown-linux-musl` target；板端无需编译器。先在允许联网的依赖准备阶段安装上述工具，并预取 Cargo.lock 依赖；实际构建使用 frozen/offline，不自动安装工具链或依赖。
 
 ```bash
 export CARGO=/path/to/rust1.95/bin/cargo # 改为已安装的工具链
@@ -115,9 +115,9 @@ cmake -S . -B build_x5 \
 cmake --build build_x5 -j
 ```
 
-`sensor_web` 为静态 Linux ARM64 musl 可执行程序，嵌入页面和 str0m；`sensor_demo` 目标依赖它。运行包包含 `licenses/sensor_web/` 的完整 notice 和 crate 锁。修改 Web 源码/资源/锁后必须重建；verifier 交叉核对 ELF 的 `.sensor_web`、运行时实际读取的 `.sensor_web_runtime` 和当前源码/锁，检查两节均由可加载段覆盖，拒绝仅刷新身份 JSON 的旧 binary。保留这些节及完整运行包来源记录；此一致性检查不是数字签名或独立的编译器真实性证明。独立构建使用 `scripts/build_sensor_web.sh --cargo "$CARGO" --output build_x5/sensor_web`；完整打包可用 `scripts/package_runtime.sh --cargo "$CARGO"`。HTTP、四路 WebRTC、IMU SSE 与录制控制入口保持不变；开销变化须在同设备、同负载下测量，语言替换不等于已获得性能提升。
+`sensor_demo` 目标同时构建 Web 服务 `sensor_web`。运行包包含 `licenses/sensor_web/` 的完整 notice 和 crate 锁。修改 Web 源码、资源或锁文件后，必须重建并重新打包；只替换页面或版本 JSON 不能更新服务。独立构建使用 `scripts/build_sensor_web.sh --cargo "$CARGO" --output build_x5/sensor_web`；完整打包可用 `scripts/package_runtime.sh --cargo "$CARGO"`。保留完整运行包及来源记录，运行 verifier 校验一致性；此检查不是数字签名或可复现构建认证。HTTP、四路 WebRTC、IMU SSE 与录制控制的配置和入口见[non-ROS 使用](../usage/non-ros-demo.md)。
 
-最终链接由固定 Rust 工具链自带的 `rust-lld` 完成，使用该 ARM64 target 随附的 musl `1.2.5` / mallocng；cargo-zigbuild/Zig 仅编译原生 C/汇编依赖，不提供最终 libc。verifier 另外检查 mallocng 原生符号；不得对 `sensor_web` 执行移除这些符号的 strip，否则运行包验证失败。mallocng 可归还空闲分配组，但不保证关闭网页后 RSS 为零或完全回到初始值，也不构成任意时长无泄漏证明。更新需完整重建运行包并正常重启应用。
+不要对 `sensor_web` 执行 strip 或移除包校验所需的 ELF 元数据，否则运行包校验失败。更新时完整重建运行包，并正常停止、重启应用。
 
 也可以只编译单个目标：
 
@@ -175,10 +175,10 @@ TOOLCHAIN_FILE="$TOOLCHAIN_FILE" scripts/package_runtime.sh
 
 该脚本会：
 
-1. 重新配置并编译六个 consumer demo。
+1. 重新配置并编译六个 demo 及 `sensor_web`。
 2. 从当前仓库的 `lib/` 复制匹配的运行库。
 3. 生成顶层启动脚本、`env.sh`、`config/sensor_config.yaml` 和 `bin/`。
-4. 写入并校验 `manifest.sha256` 和 `runtime-provenance.json`；独立克隆仓库绑定当前源提交及文件哈希，组合仓库还绑定父仓 gitlink。
+4. 写入并校验 `manifest.sha256` 和 `runtime-provenance.json`，记录对应源码版本及文件校验信息。
 5. 输出 `Runtime package generated and verified: <demo-dir>`。
 
 手动校验已生成运行包：
@@ -187,7 +187,7 @@ TOOLCHAIN_FILE="$TOOLCHAIN_FILE" scripts/package_runtime.sh
 python3 scripts/verify_runtime_package.py demo --portable
 ```
 
-公开预编译 ABI6 包的身份与实板范围见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`。`--portable` 仍检查来源提交／输入、载荷、符号链接、ELF 和 ABI，但不要求原构建机的编译器／toolchain 文件；不是可复现构建认证。构建机可省略该选项核验本地原始工具链。`--write-provenance --standalone-source` 可生成不依赖主仓历史的公开来源；默认组合工作区打包仍记录父仓 gitlink。
+公开预编译 ABI6 包的支持范围见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`。`--portable` 仍检查源码版本、输入文件、运行文件、符号链接、ELF 和 ABI，但不要求原构建机的编译器或 toolchain 文件；这不是可复现构建认证。在构建机上可省略该选项核验本地原始工具链。需要从独立公开源码生成来源记录时，使用 `--write-provenance --standalone-source`。
 
 自定义 `--build-dir` 必须位于源码仓库内，例如 `build_public_cross`。源码或运行包发生变化后需重新打包；来源验证会拒绝与打包快照不一致的文件。
 
@@ -247,7 +247,7 @@ script/build_x5_ros2.sh \
 
 | 现象 | 处理 |
 |---|---|
-| `Missing ... libicm42670/libsc132/libprrtsp` | 确认公开 demo 仓库的 `lib/` 完整；公开 demo 只编译 consumer 示例，不从源码生成 producer 库。 |
+| `Missing ... libicm42670/libsc132/libprrtsp` | 确认公开 demo 仓库的 `lib/` 完整；这些运行库使用仓库提供的预编译版本，不由 demo 构建生成。 |
 | `Missing consumer toolchain file` | 检查 `TOOLCHAIN_FILE` 是否指向真实的 `aarch64_x5_host_toolchain.cmake`。 |
 | `file build_x5/...` 显示 `x86-64` | 重新配置 CMake，确保传入 `-DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN_FILE"`。 |
 | 只复制 `build_x5/` 下的单个可执行文件后板端找不到库 | 使用 `scripts/package_runtime.sh` 生成完整 `demo/`，并完整部署 `demo/` 内容。 |

@@ -30,20 +30,20 @@ RoboBaton_4P_ROS2_demo
 
 The public demo repositories already carry the public headers and matching precompiled runtime libraries required for building:
 
-- non-ROS: `include/`, `lib/libicm42670.so*`, `lib/libsc132.so*`, `lib/libprrtsp.so*`; also requires matching X5 SDK media headers such as `hbn_api.h`, `libhbmem.so`, and `libmultimedia.so` from the cross-compilation package, not built by this consumer repository.
+- non-ROS: `include/`, `lib/libicm42670.so*`, `lib/libsc132.so*`, `lib/libprrtsp.so*`; also requires matching X5 SDK media headers such as `hbn_api.h`, `libhbmem.so`, and `libmultimedia.so` from the cross-compilation package.
 - ROS2: `include/robobaton_4p_ros2_demo/`, `lib/libicm42670.so*`, `lib/libsc132.so*`; building also requires the target-side ROS2, `hb_media_codec.h`, `libmultimedia.so.1`, `libhbmem.so.1`, and `libalog.so.1` provided by the X5 cross-compilation package.
 
-These repositories do not compile the underlying ICM42670, SC132, or PRRTSP producer source. Without the X5 cross-compilation toolchain, you cannot recompile the source and can only use the `demo/` in the repository or a pre-generated install package for deployment.
+Use the precompiled ICM42670, SC132, and PRRTSP runtime libraries supplied in the repository. Without the X5 cross-compilation toolchain, you cannot recompile the example source and can only use the repository's `demo/` or a pre-generated install package for deployment.
 
-The system USB camera program `x5-uvc-mosaic` is not a root CMake target listed above. Its complete backend, standalone build, and offline installer are under [`scripts/env_setup/x5_usb/`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/tree/V2_main/scripts/env_setup/x5_usb) in public `RoboBaton_4p_demo`. This build does not need the Web service's Rust toolchain, but requires the matching X5 SDK and SC132 ABI3 library. Editing other non-ROS mosaic or JPEG examples does not update the system USB camera. See {ref}`USB Development Entry Points <usb-uvc-development>` for source/function links, standalone commands, offline `--package` installation, and safe updates on an existing board.
+The system USB camera program `x5-uvc-mosaic` is not a root CMake target listed above. Its source, standalone build, and offline installer are under [`scripts/env_setup/x5_usb/`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/tree/V2_main/scripts/env_setup/x5_usb) in public `RoboBaton_4p_demo`. This build does not need the Web service's Rust toolchain, but requires the matching X5 SDK and SC132 ABI3 library. Editing other non-ROS mosaic or JPEG examples does not update the system USB camera. See {ref}`USB Development Entry Points <usb-uvc-development>` for source entry points, standalone commands, offline `--package` installation, and safe updates on an existing board.
 
 Each library family has one regular `libNAME.so.M.m.p` file and two exact same-directory relative links: `libNAME.so.M -> libNAME.so.M.m.p`, `libNAME.so -> libNAME.so.M`. Non-ROS uses ICM42670, SC132, and PRRTSP; ROS2 uses only the first two. Synchronization, packaging, and install preserve links; verifiers reject flattened aliases and wrong, absolute, or broken links. Copy complete trees with `tar`, `cp -a`, or `rsync -a`, without dereferencing links.
 
-Non-ROS `runtime-provenance.json` uses v3: regular-file bytes and raw link text are bound separately; source-input links are hashed by link text. Regenerate packages with older provenance using the current script. This does not change software versions or SONAME/ABI. Both SHA-256 manifests still include resolved-byte hashes for aliases; these do not replace link-metadata verification.
+Non-ROS `runtime-provenance.json` uses v3 to verify package files and symlinks. Regenerate packages with older provenance using the current script; software versions and SONAME/ABI do not change as a result. SHA-256 manifests alone do not replace symlink checks: also run the package verifier below.
 
-The current matched set is ICM42670 `libicm42670.so.6.0.0`, SONAME `libicm42670.so.6`, nine exports under `ICM42670_X5_6.0`; SC132 `libsc132.so.3.0.0`, SONAME `libsc132.so.3`, `LIBSC132_3.0`; PRRTSP `libprrtsp.so.2.0.1`, SONAME `libprrtsp.so.2`, `LIBPRRTSP_2.0`. Synchronize public headers and libraries, remove old ICM42670 `.2/.3/.4/.5` and SC132 `.2` libraries, and rebuild every consumer without cross-major links. All four startup timestamp pairs use the same binaries/IIO capture, not scheme-specific builds; the current default is camera official + IMU host. See [non-ROS Usage](../usage/non-ros-demo.md) and [ROS2 Usage](../usage/ros2-demo.md). Every IMU mode requires the matched kernel IIO V4 capture module; V2/V3 are incompatible. Public demo builds/package verifiers do not build, install, or upgrade that module. Software `2.0.0`, hardware V2.2, documentation revision, and SO ABI are independent. See {ref}`Initial Runtime Package and Verified Scope <public-runtime-acceptance>` for current official + host board acceptance. Compilation or default-mode acceptance does not certify the other three pairs, every load, or arbitrary duration.
+The current matched set is ICM42670 `libicm42670.so.6.0.0`, SONAME `libicm42670.so.6`, nine exports under `ICM42670_X5_6.0`; SC132 `libsc132.so.3.0.0`, SONAME `libsc132.so.3`, `LIBSC132_3.0`; PRRTSP `libprrtsp.so.2.0.1`, SONAME `libprrtsp.so.2`, `LIBPRRTSP_2.0`. Synchronize public headers and libraries, remove old ICM42670 `.2/.3/.4/.5` and SC132 `.2` libraries, and rebuild every consumer without cross-major links. The same runtime package supports all four camera `official|observer` and IMU `host|tmst` startup combinations without separate builds, defaulting to `official + host`; see [non-ROS Usage](../usage/non-ros-demo.md) and [ROS2 Usage](../usage/ros2-demo.md). The device must run the official system release matched to the application. Application builds and package verification do not update the system; see [System Flashing](../ops/system-flashing.md) for required upgrades. Software `2.0.0`, hardware V2.2, documentation revision, and SO ABI are independent. See {ref}`Initial Runtime Package and Verified Scope <public-runtime-acceptance>` for supported scope and limits; compilation does not guarantee sustained operation under arbitrary loads or durations.
 
-The current matching Buildroot image supplies `/usr/bin/python3`, C++/SDK runtime libraries, and `/opt/ros/humble`. Application packages supply their programs, configuration, matched producers, and tools. The ROS2 install also carries selected transitive dependencies and NumPy's BLAS/LAPACK/Fortran libraries, not just the two producers; it does not replace the system interpreter or BSP. Checks on a flashed device cover Python `3.10.12`, actual non-ROS loading, and ROS2 version/package queries in the package environment. Builds and package/install verifiers do not validate every runtime path. See [Current Image Contents](../ops/system-flashing.md).
+The current matching Buildroot image supplies `/usr/bin/python3`, C++/SDK runtime libraries, and `/opt/ros/humble`. Application packages supply their programs, configuration, matched runtime libraries, and tools. The ROS2 install also carries selected transitive dependencies and NumPy's BLAS/LAPACK/Fortran libraries, but does not replace the system interpreter or system dependencies. See [Current Image Contents](../ops/system-flashing.md) for image contents and dependency scope.
 
 ## 2. Prepare the Cross-Compilation Environment
 
@@ -102,7 +102,7 @@ git clone --branch V2_main https://github.com/Hessian-matrix/RoboBaton_4p_demo.g
 cd RoboBaton_4p_demo
 ```
 
-Building all six demos and application-owned `sensor_web` additionally requires exact Rust `1.95.0`, cargo-zigbuild `0.23.0`, Zig `0.16.0`, and the `aarch64-unknown-linux-musl` target on the host; the device needs no compiler. Install these tools and fetch Cargo.lock dependencies during a network-enabled provisioning step. Actual builds are frozen/offline and do not automatically install toolchains or dependencies.
+Building all six demos and `sensor_web` additionally requires exact Rust `1.95.0`, cargo-zigbuild `0.23.0`, Zig `0.16.0`, and the `aarch64-unknown-linux-musl` target on the host; the device needs no compiler. Install these tools and fetch Cargo.lock dependencies during a network-enabled provisioning step. Actual builds are frozen/offline and do not automatically install toolchains or dependencies.
 
 ```bash
 export CARGO=/path/to/rust1.95/bin/cargo # replace with the installed toolchain
@@ -115,9 +115,9 @@ cmake -S . -B build_x5 \
 cmake --build build_x5 -j
 ```
 
-`sensor_web` is a static Linux ARM64 musl executable embedding browser assets and str0m; the `sensor_demo` target depends on it. The runtime contains complete notices and the crate lock under `licenses/sensor_web/`. Rebuild after changes to Web source/assets/locks. The verifier cross-checks ELF `.sensor_web`, the runtime-consumed `.sensor_web_runtime`, and current source/locks, verifies both sections are covered by loadable segments, and rejects old binaries with only refreshed identity JSON. Preserve these sections and complete runtime provenance; these consistency checks are not digital signatures or independent proof of compiler authenticity. Build it alone with `scripts/build_sensor_web.sh --cargo "$CARGO" --output build_x5/sensor_web`, or package everything with `scripts/package_runtime.sh --cargo "$CARGO"`. HTTP, four-camera WebRTC, IMU SSE, and recording endpoints are unchanged. Measure overhead on the same device under the same load; changing language alone does not establish a performance improvement.
+The `sensor_demo` target also builds the `sensor_web` Web service. The runtime contains complete notices and the crate lock under `licenses/sensor_web/`. Rebuild and repackage after changes to Web source, assets, or locks; replacing pages or version JSON alone does not update the service. Build it alone with `scripts/build_sensor_web.sh --cargo "$CARGO" --output build_x5/sensor_web`, or package everything with `scripts/package_runtime.sh --cargo "$CARGO"`. Preserve the complete runtime package and provenance, and run the verifier for consistency checks; these are not digital signatures or reproducible-build certification. See [non-ROS Usage](../usage/non-ros-demo.md) for HTTP, four-camera WebRTC, IMU SSE, and recording-control configuration and entry points.
 
-Final linkage uses `rust-lld` and musl `1.2.5` / mallocng bundled with the pinned Rust ARM64 target. cargo-zigbuild/Zig compile native C/assembly dependencies only, not the final libc. The verifier also checks native mallocng symbols; stripping those symbols from `sensor_web` makes runtime-package verification fail. mallocng can return idle allocation groups, but closing the page guarantees neither zero RSS nor a full return to the initial value, and does not prove leak freedom for arbitrary durations. Rebuild the complete runtime package and restart the application normally.
+Do not strip `sensor_web` or remove ELF metadata required by package verification; doing so makes runtime-package verification fail. Rebuild the complete runtime package and stop/restart the application normally when updating.
 
 Or build a single target:
 
@@ -175,10 +175,10 @@ TOOLCHAIN_FILE="$TOOLCHAIN_FILE" scripts/package_runtime.sh
 
 The script:
 
-1. Reconfigures and builds the six consumer demos.
+1. Reconfigures and builds the six demos and `sensor_web`.
 2. Copies matching runtime libraries from the current repository's `lib/`.
 3. Generates the top-level launcher scripts, `env.sh`, `config/sensor_config.yaml`, and `bin/`.
-4. Writes and verifies `manifest.sha256` and `runtime-provenance.json`; standalone clones bind the source commit and file hashes, while composition checkouts also bind the parent gitlink.
+4. Writes and verifies `manifest.sha256` and `runtime-provenance.json`, recording the corresponding source version and file checksums.
 5. Outputs `Runtime package generated and verified: <demo-dir>`.
 
 Manually verify the generated runtime package:
@@ -189,7 +189,7 @@ python3 scripts/verify_runtime_package.py demo --portable
 
 A custom `--build-dir` must remain inside the source repository, for example `build_public_cross`. Repackage after source or runtime changes; provenance verification rejects files that differ from the packaging snapshot.
 
-See {ref}`Initial Runtime Package and Verified Scope <public-runtime-acceptance>` for the public ABI6 package identity and board scope. `--portable` still verifies source commits/inputs, payload, symlinks, ELF, and ABI, without requiring the original compiler/toolchain files; it is not reproducible-build certification. Omit it on the build host to check the original local toolchain. `--write-provenance --standalone-source` records public provenance without parent history; default composition-workspace packaging still records the parent gitlink.
+See {ref}`Initial Runtime Package and Verified Scope <public-runtime-acceptance>` for the public ABI6 package's supported scope. `--portable` still checks source versions, input files, runtime files, symlinks, ELF, and ABI without requiring the original compiler or toolchain files; it is not reproducible-build certification. Omit it on the build host to check the original local toolchain. Use `--write-provenance --standalone-source` when generating provenance from standalone public source.
 
 When deploying to the X5, do not delete `/root/demo` directly, and do not copy the outer `demo/` directory as `/root/demo/demo/`. Use the safe entry in [Deployment, Upgrade, and Rollback](deployment-and-upgrade.md): unique temporary directory, full `manifest.sha256` verification, old-application-exit check, old-directory backup, atomic switch, help/smoke verification, and failure rollback.
 
@@ -213,7 +213,7 @@ CMAKE_BUILD_PARALLEL_LEVEL=4 script/build_x5_ros2.sh \
 
 `X5_CROSS_ROOT` identifies the bundled `cross_compile/new`; target ROS is in its `target_ros/humble`. The script uses this cross environment by default; an explicit `--toolchain-file` takes precedence over environment setup. No business overlay or private developer directory is needed. Use a new `--build-root` when switching bundles to avoid stale caches.
 
-The scripte toolchain file and pins colcon artifacts to this package:
+The script explicitly passes the X5 CMake toolchain file and keeps colcon artifacts inside this package:
 
 ```text
 1.ros2_build/
@@ -247,7 +247,7 @@ When deploying to the X5, do not stream a tar directly, and do not rely only on 
 
 | Symptom | Handling |
 |---|---|
-| `Missing ... libicm42670/libsc132/libprrtsp` | Confirm the public demo repository's `lib/` is complete; public demos only compile consumer examples and do not generate producer libraries from source. |
+| `Missing ... libicm42670/libsc132/libprrtsp` | Confirm the public demo repository's `lib/` is complete; these runtime libraries use the supplied precompiled versions and are not generated by the demo build. |
 | `Missing consumer toolchain file` | Check whether `TOOLCHAIN_FILE` points at the real `aarch64_x5_host_toolchain.cmake`. |
 | `file build_x5/...` shows `x86-64` | Reconfigure CMake and ensure `-DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN_FILE"` is passed. |
 | After copying only a single executable under `build_x5/`, the device cannot find libraries | Use `scripts/package_runtime.sh` to generate the full `demo/` and deploy the complete `demo/` contents. |

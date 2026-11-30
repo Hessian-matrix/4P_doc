@@ -2,7 +2,7 @@
 
 This page covers current public C ABI/API headers. Version getters require no hardware initialization; runtime health can report terminal diagnostics including obtained failed-stop diagnostics. Examples show integration lifecycle only; the application owns data consumption and runtime waiting.
 
-Header contracts and target-environment verification are separate layers. See {ref}`Capability and Verification Boundaries <capability-verification-boundary>` for current capabilities and throughput/pressure/long-recording limits. Callable APIs or passing package verification do not establish system acceptance.
+See {ref}`Capability and Verification Boundaries <capability-verification-boundary>` for supported scope, throughput, and continuous-recording limits. Successful compilation or package verification does not establish data completeness under every operating condition.
 
 ## Release Version Query
 
@@ -38,9 +38,9 @@ Core structures:
 | `sc132_frame_set_t` | The four frames of one group, `group_id`, `group_timestamp_ns`, and the actually observed `max_skew_ns`. |
 | `sc132_frame_set_config_t` | frame-set callback, camera count, size, timeout, and group-admission skew upper bound. |
 
-Public camera `timestamp_ns` and `group_timestamp_ns` use `CLOCK_REALTIME` Unix nanoseconds and follow clock corrections, including backward steps. Startup `SC132_TIMESTAMP_PATH=official` (also the default when unset) selects same-frame RAW IRQ `timestamps − (tv − trig_tv) × 1000`, with AON `tv`/`trig_tv` in microseconds, bridged to realtime per group. It never starts the SIF MMIO observer, so its `500µs` window admission no longer terminates default capture; the physical-error bound remains unknown. Explicit `observer` is a diagnostic/precision option using bounded SIF mapping, requiring read-only X5 `/dev/mem` and retaining strict `500µs` window admission with fatal failures. Consumers set the environment from their startup selector; invalid values fail startup and changes require stop/restart, without hot switching or failure fallback. Official bounded timing validity `0`/uncertainty `UINT32_MAX` mean no bounded timing certificate, not invalid imagery or physical synchronization. Actual invalid metadata, transport, ownership, and device failures still fail; arbitrary-load no-exit operation is not guaranteed. Timestamps are trigger estimates by default; the opt-in {ref}`Exposure-Midpoint Test Switch <test-exposure-midpoint>` adds half exposure, not a certified physical midpoint. See [Time Data Contracts](data-contracts.md).
+Public camera `timestamp_ns` and `group_timestamp_ns` use `CLOCK_REALTIME` Unix nanoseconds and follow clock corrections, including backward steps. Set `SC132_TIMESTAMP_PATH=official|observer` before startup; unset defaults to `official`. Invalid values fail startup, and changes require stopping and restarting, without hot switching or failure fallback. `official` estimates trigger time from same-frame timing metadata with an unknown physical-error bound: `SC132_GROUP_TIMING_VALID` is `0` and `SC132_GROUP_UNCERTAINTY_NS` is `UINT32_MAX`, not invalid imagery. `observer` provides bounded mapping, requiring a matching X5 system, realtime scheduling permission, and read-only `/dev/mem` access; a capture-observation window exceeding `500µs` or a failed match stops acquisition. Timestamps are trigger estimates by default; the opt-in {ref}`Exposure-Midpoint Test Switch <test-exposure-midpoint>` adds half exposure, not a certified physical midpoint. See [Time Data Contracts](data-contracts.md).
 
-Per-group camera RAW-to-realtime projection retains strict `200µs` bridge-bracket admission in observer, failing if three attempts still exceed it. Official uses the actually measured bracket even when wider, without exiting for that scheduling window, replacing trigger time with current time, or certifying finite accuracy. Actual clock-read failures, invalid clock values, and arithmetic errors still fail. IMU output bridges and TMST's `200µs` contract are unchanged.
+For per-group camera RAW-to-realtime conversion, observer limits the clock-bridge observation window to `200µs` and fails if three attempts still exceed it. Official uses the actually measured bridge without exiting solely because that window is wider, replacing trigger time with current time, or certifying finite accuracy. Actual clock-read failures, invalid clock values, and arithmetic errors still fail. IMU output bridges and TMST's `200µs` limit are unchanged.
 
 ABI 3.0 appends `exposure` (`sc132_exposure_info_t`) to `sc132_frame_info_t`. `sc132_frame_get_info()` accepts the current `sizeof(info)` or the old prefix size ending before `exposure`, writes only the declared size, and returns `struct_size` unchanged. New consumers require matching headers/SOs.
 
@@ -110,8 +110,8 @@ typedef void (*sc132_frame_set_callback_t)(
 |---|---|
 | `struct_size` | Set to `sizeof(sc132_frame_info_t)` before calling; bounds library writes and returns the caller-declared size unchanged. See the old-prefix compatibility rule above. |
 | `camera_id` | Software camera ID; `0..3` maps to CAM1..CAM4, not the callback array index. |
-| `sequence` | Per-camera software acquisition counter; the current implementation resets it at startup and advances it before warmup/grouping. The first delivered value need not be zero, gaps are possible, and values can differ between cameras. |
-| `frame_id` | Normalized frame ID after grouping against each camera's original-frame baseline; identical within an output group. Not a saved-file frame index. |
+| `sequence` | Per-camera software acquisition counter, reset at startup. The first delivered value need not be zero, gaps are possible, and values can differ between cameras. |
+| `frame_id` | Normalized frame ID, identical within an output group. Not a saved-file frame index. |
 | `raw_frame_id` | Original frame ID from the SDK output-image metadata; raw here does not mean RAW10 pixels. |
 | `timestamp_ns` | This camera's LPWM trigger edge mapped to realtime Unix time in ns by default, allowing backward clock steps. Test mode adds half this frame's exposure duration; not arrival, callback, or IRQ time. |
 | `y_data` | Read-only CPU virtual address of the Y luma plane. |
@@ -203,20 +203,20 @@ Synchronous callback reads need no extra retain, and the library's borrowed refe
 | Function | Contract |
 |---|---|
 | `sc132_set_fps(uint32_t fps)` | Set the camera frame rate before startup; current public values are `25/30/40/50/60`. Must not reconfigure while running or before a stop completes. |
-| `sc132_set_output_rotation(uint32_t rotate_clockwise_degrees)` | Set clockwise rotation before startup, accepting `0/90/180/270`; `0/180` deliver canvas with unchanged width/height, `90/270` swap width/height. Software rotation (180/270) is done by Nano2D after scaling. The product demo additionally restricts `180` to `30fps` only. |
+| `sc132_set_output_rotation(uint32_t rotate_clockwise_degrees)` | Set clockwise rotation before startup, accepting `0/90/180/270`; `0/180` deliver canvas with unchanged width/height, `90/270` swap width/height. The product demo additionally restricts `180` to `30fps` only. |
 
-`sc132_frame_set_config_t.width/height` declares the delivered canvas size; public support includes native `1280x1088` and the VSE hardware full-frame scaled `640x480`, `720x480`, `1280x720`, either axial orientation is legal, and other combinations are rejected. Scaling does not change the FOV: the whole frame is stretched to the target size, and the aspect ratio changes relative to the native canvas. The delivered frame size always equals the frame-set config.
+`sc132_frame_set_config_t.width/height` declares the delivered canvas size; public support includes native `1280x1088` and full-frame scaled `640x480`, `720x480`, `1280x720`, either axial orientation is legal, and other combinations are rejected. Scaling does not change the FOV: the whole frame is stretched to the target size, and the aspect ratio changes relative to the native canvas. The delivered frame size always equals the frame-set config.
 
 Lifecycle and ownership:
 
 - `sc132_start_frame_set()` starts the frame-set callback.
 - The `frame_set`, `items[]`, and `items[i].frame` in the callback are borrowed references, valid only during the callback.
 - To keep a frame across callbacks, first call `sc132_frame_retain()`, and call `sc132_frame_release()` after use.
-- `sc132_request_stop()` only linearizes the stop, forbids new acquisition/callback admission, and wakes waiters; it does not drain frames, does not call vendor APIs, does not join threads, and does not mean the callback has exited.
-- Calling `sc132_request_stop()` in the idle state also enters STOPPING; a non-callback thread must then call the blocking `sc132_stop()` to complete this stop generation before reconfiguring or starting.
-- After `sc132_start_frame_set()` returns `SC132_STATUS_STARTUP_FAILED`, an external non-callback thread must also call `sc132_stop()` to complete quiescence; before that, restart/config or library unload is forbidden.
-- `sc132_stop()` is responsible for draining pending/queued frames, waiting for inflight callbacks, joining library threads, and closing I2C; it cannot be treated as an immediately-returning API. If the internal join fails, it keeps STOPPING and resource ownership; the external non-callback thread must retry, and restart or `dlclose` is forbidden before success.
-- Calling `sc132_stop()` from the dispatcher callback thread only publishes the stop request and returns immediately; an external non-callback owner must call it once more to complete drain/join and avoid self-deadlock.
+- `sc132_request_stop()` requests a stop and prevents new acquisition/callback admission. It does not wait for an executing callback or mean the stop has completed.
+- Calling `sc132_request_stop()` in the idle state also enters STOPPING; a non-callback thread must then call the blocking `sc132_stop()` to complete the stop before reconfiguring or starting.
+- After `sc132_start_frame_set()` returns `SC132_STATUS_STARTUP_FAILED`, an external non-callback thread must also call `sc132_stop()` to complete cleanup; before that, restart/config or library unload is forbidden.
+- `sc132_stop()` waits for executing callbacks and completes shutdown, so it may block. If stopping fails, state remains STOPPING and resources stay library-owned; an external non-callback thread must retry, and restart or `dlclose` is forbidden before success.
+- Calling `sc132_stop()` from a callback only requests the stop and returns immediately; an external non-callback thread must call it again to complete the stop.
 
 Minimal skeleton:
 
@@ -258,15 +258,15 @@ int run_camera(void) {
 
 ## `libicm42670.so`
 
-non-ROS header: `include/icm42670_driver.h`; ROS2: `include/robobaton_4p_ros2_demo/icm42670_driver.h`. ABI `6.0`, real file `libicm42670.so.6.0.0`, SONAME `libicm42670.so.6`; all nine C exports use only `ICM42670_X5_6.0`. This is a layout- and semantics-incompatible cutover from ABI5. Synchronize headers, library, and every rebuilt consumer; remove old-major libraries without cross-major links or old symbol aliases. A matched kernel IIO V4 capture module is required; V2/V3 are incompatible even for host mode. Software VERSION remains independent.
+non-ROS header: `include/icm42670_driver.h`; ROS2: `include/robobaton_4p_ros2_demo/icm42670_driver.h`. ABI `6.0`, real file `libicm42670.so.6.0.0`, SONAME `libicm42670.so.6`; all nine C exports use only `ICM42670_X5_6.0`. This is a layout- and semantics-incompatible cutover from ABI5. Synchronize headers, library, and every rebuilt consumer; remove old-major libraries without cross-major links or old symbol aliases. The device must also run the official system release matched to the application. Updating applications alone does not update the system; see [System Flashing](../ops/system-flashing.md). Software VERSION remains independent.
 
 | Export | Contract |
 |---|---|
 | `icm42670_create` | Validate config and create an opaque handle |
-| `icm42670_set_callback` | Register the serial callback and user_data before start; return `INVALID_STATE` during capture/STOP drain until join completes, including callback-side calls |
-| `icm42670_start` | Require a non-null registered callback or return `INVALID_STATE`; enumerate the unique IIO instance, validate scan/control identity, and start capture |
-| `icm42670_stop` | Keep callback admission open, drain the STOP cohort, and join; repeated calls retain terminal state |
-| `icm42670_is_running` | Query running state, not a replacement for stop/join |
+| `icm42670_set_callback` | Register the serial callback and user_data before start; return `INVALID_STATE` while capturing or stopping, including callback-side calls |
+| `icm42670_start` | Require a non-null registered callback or return `INVALID_STATE`; start capture |
+| `icm42670_stop` | Blocking stop that may still deliver sample callbacks; repeated calls retain terminal state, and callers must check the return status |
+| `icm42670_is_running` | Query running state, not a replacement for `icm42670_stop` |
 | `icm42670_get_runtime_health` | Query terminal state including obtained failed-stop diagnostics; check status and generation |
 | `icm42670_destroy` | Stop and release the handle; never call from a callback |
 | `icm42670_get_version` | Hardware-independent static read-only product version; do not modify or free |
@@ -274,17 +274,24 @@ non-ROS header: `include/icm42670_driver.h`; ROS2: `include/robobaton_4p_ros2_de
 
 Statuses are `OK=0`, `INVALID_ARGUMENT=-1`, `INVALID_STATE=-2`, `IO_ERROR=-3`, `INTERNAL_ERROR=-4` with the `ICM42670_STATUS_` prefix.
 
-`icm42670_config_t` contains u32 `struct_size, sample_rate_hz, fifo_watermark_samples, buffer_capacity, sample_drop_policy, timestamp_mode, fsync_diagnostics, reserved[1]`. Use `ICM42670_CONFIG_INIT`: default `800Hz`, watermark `1`, buffer `4096`, `ALLOW_COUNTED`, `ICM42670_TIMESTAMP_MODE_HOST=0`; `ICM42670_TIMESTAMP_MODE_TMST=1` selects TMST. ODR accepts only `25/50/100/200/400/800/1600`; watermark must be1, buffer a power of two in256..8192, and reserved zero. Invalid mode values are rejected; set the mode when creating the handle and stop/recreate/restart to change it. `ALLOW_COUNTED`/`STRICT` govern invalid six-axis payloads, not timestamp precision. Both modes use the same IIO reads/owner, with no userspace SPI/spidev, module loading, DT changes, or fallback.
+`icm42670_config_t` contains u32 `struct_size, sample_rate_hz, fifo_watermark_samples, buffer_capacity, sample_drop_policy, timestamp_mode, fsync_diagnostics, reserved[1]`. Use `ICM42670_CONFIG_INIT`: default `800Hz`, watermark `1`, buffer `4096`, `ALLOW_COUNTED`, `ICM42670_TIMESTAMP_MODE_HOST=0`; `ICM42670_TIMESTAMP_MODE_TMST=1` selects TMST. ODR accepts only `25/50/100/200/400/800/1600`; watermark must be `1`, buffer a power of two in `256..8192`, and reserved `0`. Invalid mode values are rejected. Set the mode when creating the handle; stop, recreate the handle, and restart acquisition to change it, without automatic fallback to the other mode. `ALLOW_COUNTED`/`STRICT` govern invalid six-axis payloads, not timestamp precision. The same runtime library supports both modes.
 
-`icm42670_sample_t` contains u32 `struct_size/session_generation`, u64 `sample_monotonic_ns/sample_sequence`, u32 `burst_flags/fifo_tmst`, u64 `evidence_id/burst_complete_raw_ns/observation_monotonic_ns/estimated_period_ns`, u32 `timestamp_source/packet_flags`, double `temperature_c/accel_mps2[3]/gyro_rps[3]`, 16-byte `raw` (int16 temperature, accel[3], gyro[3], reserved), then u64 `sample_raw_ns` and u32 `timestamp_uncertainty_ns/timestamp_mode`; ABI6 appends u32 `fifo_header/fsync_flags`, u64 `fsync_sequence/fsync_raw_ns`, and u32 `fsync_uncertainty_ns/fsync_delta_us`, for a 192-byte sample. `fifo_tmst` holds raw u16 FIFO TMST for ordinary packets or delta in microseconds for FSYNC tags, zero-extended into u32. Both modes retain the original MONOTONIC host estimate and independent RAW burst completion; never directly subtract clock domains. Host leaves `sample_raw_ns=0` and uncertainty `UINT32_MAX`. TMST uses kernel-owned FIFO/UI transition evidence, userspace unwrapping, and bounded affine RAW mapping with `200µs` computational admission, not physical accuracy. Output adapters bridge the selected native sample clock to realtime and retain MONOTONIC and RAW bridge bases separately. See [IMU Data Contracts](data-contracts.md#imu) for fields, flags, schema v3, and every health field. FSYNC diagnostic fields are described below; no trigger-to-camera-frame association is supplied.
+`icm42670_sample_t` contains u32 `struct_size/session_generation`, u64 `sample_monotonic_ns/sample_sequence`, u32 `burst_flags/fifo_tmst`, u64 `evidence_id/burst_complete_raw_ns/observation_monotonic_ns/estimated_period_ns`, u32 `timestamp_source/packet_flags`, double `temperature_c/accel_mps2[3]/gyro_rps[3]`, 16-byte `raw` (int16 temperature, accel[3], gyro[3], reserved), then u64 `sample_raw_ns` and u32 `timestamp_uncertainty_ns/timestamp_mode`; ABI6 appends u32 `fifo_header/fsync_flags`, u64 `fsync_sequence/fsync_raw_ns`, and u32 `fsync_uncertainty_ns/fsync_delta_us`, for a sample size of `192 bytes`. `fifo_tmst` holds raw u16 FIFO TMST for ordinary packets or delta in microseconds for FSYNC tags, zero-extended into u32. Both modes retain the original MONOTONIC host estimate and independent RAW burst completion; never directly subtract clock domains. Host leaves `sample_raw_ns=0` and `timestamp_uncertainty_ns=UINT32_MAX`; TMST provides mapped RAW sample time and computational uncertainty, with a `200µs` mapping-admission limit that is not physical precision. The public library does not convert to Unix time; output applications bridge the selected native clock separately and retain the matching bridge bases. See [IMU Data Contracts](data-contracts.md#imu) for fields, flags, and output schema v3; final-health fields follow below. FSYNC provides no trigger-to-camera-frame association.
 
 The config is 32 bytes; `fsync_diagnostics=1` enables independent diagnostics by default, accepting only `0/1`, with `reserved[1]` zero. See the [FSYNC data contract](data-contracts.md#independent-fsync-diagnostics) for fields and flags.
 
-A callback borrows the sample until return, must not throw, and must not call stop/destroy. Asynchronous consumers must copy it and keep user_data alive until stop returns. Samples may arrive during stop: drain concurrently rather than closing admission first. A record is ACKed only after all covered samples reach callbacks. `transport_complete` certifies only consumption/ACK of the stop cohort, excludes the physical tail beyond the fence, and does not cancel fatal errors. Evaluate stop status, health status, generation, errors, and counts together, not only the last sample.
+A callback borrows the sample until return, must not throw, and must not call stop/destroy. Asynchronous consumers must copy it and keep user_data alive until stop returns. Samples may arrive during stop: drain concurrently rather than closing admission first. `transport_complete` certifies complete delivery only within the stopping scope, not every physical sample, and does not cancel fatal errors. Evaluate stop status, health status, generation, errors, and counts together, not only the last sample.
 
-The callback and user_data are fixed for one capture lifecycle, avoiding registration races with sample delivery. Replace or clear them only before start or after stop/join. Obtained terminal STOP/QUERY kernel diagnostics are retained independently before local scan/ACK reconciliation. Failed reconciliation still returns an error with `transport_complete=0`, without discarding those diagnostics or releasing undelivered records.
+The callback and user_data are fixed for one capture lifecycle. Replace or clear them only before start or after stop completes. A failed stop retains obtained final diagnostics; unconfirmed complete delivery returns an error with `transport_complete=0`.
 
-Calls to start or get_runtime_health from capture or STOP-tail callbacks return `INVALID_STATE` directly without waiting on the lifecycle lock. Query final health externally after stop/join.
+Calls to start or get_runtime_health from callbacks during capture or stopping return `INVALID_STATE`. Query final health externally after stop completes.
+
+Public diagnostic fields in `icm42670_runtime_health_t` include:
+
+- Session and delivery counts: `session_generation`, `published_samples`, `consumed_scans`, `records_consumed`, `records_acked`, and `last_packet_sequence`. Check session identity, sample totals, and sequences; `records_consumed` should equal `records_acked`, but no individual counter proves all-physical-sample completeness.
+- Runtime statistics: `irq_wakeup_count`, `timer_service_count`, `timestamp_service_burst_count`, and `tail_packet_count`. These are diagnostic counts, not timing-accuracy metrics.
+- Errors: `fatal_reason/fatal_errno`, `fifo_overflow_count`, `invalid_payload_count`, `scan_push_failure_count`, `evidence_full_count`, and `quiesce_errno`. Evaluate these with return statuses and the selected invalid-payload policy, not just `transport_complete`.
+- Completeness scope: `transport_complete` and `unknown_hardware_tail`. The latter identifies an uncertified physical tail; the former does not cancel errors or extend the guarantee's scope.
 
 Minimal lifecycle example (application consumption/waiting is caller-owned):
 
@@ -364,14 +371,14 @@ V2.2 encoded callback:
 
 - `prrtsp_encoded_frame_v2` describes one encoded access unit; `codec` indicates H.264/H.265, and `PRRTSP_ENCODED_FRAME_FLAG_KEY_FRAME` marks key frames;
 - `data_address` is only borrowed until the callback returns; the callback must not save that address, block for a long time, or re-enter the same stream; for async holding, copy within the callback;
-- `timestamp_ns` keeps the original ns value of the corresponding input NV12 frame, does not reverse-engineer from the encoder microsecond PTS, and does not auto-change the time domain.
+- `timestamp_ns` keeps the original ns value of the corresponding input NV12 frame without automatically changing its time domain.
 
 External NV12:
 
 - `PRRTSP_STREAM_FLAG_EXTERNAL_NV12` requires `struct_size >= PRRTSP_STREAM_CONFIG_V2_1_SIZE`.
 - `prrtsp_stream_send_external()` borrows the caller's NV12 addresses.
 - When `release_callback` is non-null, the function consumes the frame lease on all return paths and finally calls back exactly once.
-- The release callback may run before the send function returns, or be delayed until input-slot recycling or stream close; do not re-enter the same stream.
+- The release callback may run before the send function returns or later, no later than completion of stream close; do not re-enter the same stream.
 - `prrtsp_stream_get_status()` can read state, error, and counts during the stream's lifecycle.
 - `prrtsp_stream_close()` takes a `prrtsp_stream_t **`; after a successful close, that pointer should be cleared and the caller must not use the old stream.
 
@@ -403,4 +410,4 @@ int open_rtsp(prrtsp_stream_t **stream) {
 
 `libsc132.so`, `libicm42670.so`, `libprrtsp.so`, the public headers, and the demo programs must come from the same public delivery package. Do not replace the current `.so` alone into unmigrated programs; the ROS2 install path uses the public headers, runtime libraries, and manifest carried by `RoboBaton_4P_ROS2_demo` itself, and must not be mixed with the non-ROS `/root/demo` runtime package.
 
-The current library set is `libicm42670.so.6.0.0` / `ICM42670_X5_6.0`, `libsc132.so.3.0.0` / `LIBSC132_3.0`, and `libprrtsp.so.2.0.1` / `LIBPRRTSP_2.0`. Remove old ICM42670 `.2`/`.3`/`.4` and SC132 `.2` libraries and rebuild every consumer, without cross-major aliases; ROS2 does not carry PRRTSP. Application packages do not install the required matched IIO V4 kernel module.
+The current library set is `libicm42670.so.6.0.0` / `ICM42670_X5_6.0`, `libsc132.so.3.0.0` / `LIBSC132_3.0`, and `libprrtsp.so.2.0.1` / `LIBPRRTSP_2.0`. Remove old ICM42670 `.2`/`.3`/`.4`/`.5` and SC132 `.2` libraries and rebuild every consumer, without cross-major aliases; ROS2 does not carry PRRTSP. Application packages do not replace a required official system update.

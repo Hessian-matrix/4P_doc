@@ -12,11 +12,11 @@
 
 Mid-360 officially supports three sync modes: PTP, gPTP, and GPS; the official PTP flow is used here. The X5 acts as the sole master, Mid-360 as the slave, and the link must support hardware timestamping.
 
-The X5 board satisfies the basic conditions of this scheme:
+Use the supplied system matching the X5 and confirm that these interfaces and tools are available:
 
-| Item | Observed value |
+| Item | Configuration requirement |
 |---|---|
-| System | Buildroot 2022.08, kernel `6.1.83-DR-PL5.1_V1.1.2` |
+| System | Supplied system matching this board, with LinuxPTP and hardware-timestamp support |
 | Network port | `eth0` |
 | PTP hardware clock | `/dev/ptp0` |
 | Hardware timestamp | `SOF_TIMESTAMPING_TX_HARDWARE`, `SOF_TIMESTAMPING_RX_HARDWARE`, `SOF_TIMESTAMPING_RAW_HARDWARE` |
@@ -115,7 +115,7 @@ Key points:
 - `network_transport UDPv4`: matches Mid-360's official PTP UDP/IP.
 - `delay_mechanism E2E`: matches the official delay request-response mechanism.
 - `time_stamping hardware`: uses the X5 `eth0` hardware timestamp.
-- `hwts_filter full`: the X5 event-only RX filter misses hardware receive timestamps for Delay_Req. Full mode retains hardware timestamping and lets the master send Delay_Resp.
+- `hwts_filter full`: retain the supplied `full` setting so the master can complete delay request-response exchanges.
 
 ### 5.2 `/etc/default/ptp4l`
 
@@ -136,18 +136,16 @@ Meaning:
 - `-w`: wait for `ptp4l` and maintain the system UTC-to-PHC PTP/TAI offset and direction from its `currentUtcOffset`. Do not use `-O 0` to conflate the time scales.
 - `-S 1.0`: allow stepping when the offset exceeds one second; the target is the PHC, not the system clock.
 
-With hardware timestamps, PHC should equal system UTC plus the current TAI−UTC offset (currently `37 s`), matching `pmc`'s `currentUtcOffset`. `utc_offset` is not permanent and must track leap-second policy changes. This tool version reports REALTIME−PHC in `phc_ctl eth0 cmp`, so approximately `-37000000000 ns` is correct; the negative sign does not mean PHC is behind. Master state and packets do not prove UTC calibration: calibrate system time before starting this chain. The camera library separately maps the selected startup trigger estimate to realtime: `observer` uses bounded SIF capture history, whereas `official` uses same-frame RAW IRQ/AON metadata and never starts the SIF observer. Official has unknown physical error (validity0/uncertainty `UINT32_MAX`). IMU saving/ROS2 separately bridge host MONOTONIC or tmst RAW samples to realtime. PTP neither performs these mappings nor establishes physical IMU sampling or exposure synchronization; see [Time Synchronization](system-time-sync.md).
+With hardware timestamps, PHC should equal system UTC plus the current TAI−UTC offset (currently `37 s`), matching `pmc`'s `currentUtcOffset`. `utc_offset` is not permanent and must track leap-second policy changes. This tool version reports REALTIME−PHC in `phc_ctl eth0 cmp`, so approximately `-37000000000 ns` is correct; the negative sign does not mean PHC is behind. Master state and packets do not prove UTC calibration: calibrate system time before starting this chain. Camera timestamps independently estimate trigger time according to the startup choice of `observer` or `official` (default), not actual exposure time or a known physical-error bound. IMU saving and ROS2 independently convert `host` MONOTONIC or `tmst` RAW sample time to realtime. PTP neither performs these conversions nor establishes physical IMU sampling or exposure synchronization; see [Time Synchronization](system-time-sync.md).
 
-### 5.4 ifupdown Address Hook
+### 5.4 PTP Subnet Address
 
-The script writes:
+After configuration, the `192.168.1.12/24` PTP subnet address is added or removed as the interface comes up or goes down. Existing `/etc/network/interfaces`, other addresses, gateways, and metrics remain unchanged. Rollback requires restoring configuration and removing the added address and the following network startup entries as shown in section 8:
 
 ```text
 /etc/network/if-up.d/mid360-ptp-alias
 /etc/network/if-down.d/mid360-ptp-alias
 ```
-
-Purpose: automatically add/remove the `192.168.1.12/24` PTP subnet address on interface up/down. The script does not rewrite `/etc/network/interfaces`, to avoid harming other addresses, gateways, and metrics.
 
 ## 6. Manual Verification Commands
 

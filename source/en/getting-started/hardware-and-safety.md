@@ -42,7 +42,7 @@ Camera physical interfaces map to software as follows:
 | CAM3 | cam2 / camera ID 2 | `556` | `/robobaton/cam2` |
 | CAM4 | cam3 / camera ID 3 | `557` | `/robobaton/cam3` |
 
-RTSP uses `/PRR`, H.264 by default with optional H.265. NV12 native output is `1280x1088`, with VSE full-frame scaling to `640x480`/`720x480`/`1280x720`; rotation `90/270` swaps width and height. Camera A/B horizontal FOV remains `148.4°`/`115.6°`; see [Product Introduction](Product_Introduction.md) for the remaining camera specifications.
+RTSP uses `/PRR`, H.264 by default with optional H.265. Native NV12 output is `1280x1088`, with full-frame scaling to `640x480`/`720x480`/`1280x720`; rotation `90/270` swaps width and height. Camera A/B horizontal FOV is `126.6°`/`96.8°`, and vertical FOV is `148.4°`/`115.6°`; see [Product Introduction](Product_Introduction.md) for the remaining camera specifications.
 
 ## Power, Hot-Plug, and Thermal
 
@@ -67,10 +67,10 @@ Generic USB-UART adapters connect only TX/RX/GND by default, not VCC. Check cros
 
 ## Trigger and Sampling
 
-All camera entries use VIN LPWM hardware triggering, not software GPIO. The kernel IIO driver owns IMU SPI/INT1; applications must not claim them through another path. Current software provides no FSYNC association. Shared wiring does not establish sample/exposure synchronization; frame arrival and host-assigned time are not physical exposure time.
+Cameras use hardware triggering, without free-run or software GPIO triggering. Use the supplied IMU acquisition entry points without another program accessing the IMU concurrently. Current software provides no camera/IMU FSYNC sample or exposure association and no physical sampling-synchronization guarantee. Frame arrival and host-assigned time are not physical exposure time.
 
 ## Camera Application Resource Constraints
 
 - Keep the required `cam-service` running; do not stop or reconfigure it.
-- Exit the old application normally before switching between `sensor_demo`, `cam_demo`, ROS2, or custom camera applications. Do not share camera/VIO/encoding resources concurrently.
+- Exit the old application normally before switching between `sensor_demo`, `cam_demo`, ROS2, or custom camera applications. Do not share camera or encoding resources concurrently.
 - Use `cam_demo --camera-id 0/1/2/3 --diagnostics` for single-camera diagnostics, with only one camera demo running.

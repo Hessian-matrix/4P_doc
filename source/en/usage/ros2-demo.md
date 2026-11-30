@@ -1,8 +1,8 @@
 # ROS2 Demo Usage
 
-This page describes ROS2 usage for current V2 source. Before use, topics, compressed images, native IMU rates, and required camera rates still need target-board checks; build or install verification does not replace actual runtime checks.
+This page explains V2 ROS2 startup, configuration, and data checks. Before use, check topics, compressed images, native IMU rates, and required camera rates on the target board.
 
-Accepted parameters do not establish every mode/load/duration or complete DDS delivery; old compositions cannot certify the current IIO composition. See {ref}`Capability and Verification Boundaries <capability-verification-boundary>`.
+Supported parameters do not establish sustained operation for every mode, load, or duration, or guarantee complete DDS delivery. See {ref}`Capability and Verification Boundaries <capability-verification-boundary>`.
 
 ```{important}
 ROS2 and non-ROS RTSP are two independent usage paths. The ROS2 demo does not provide RTSP; do not mix directories, headers, or `.so` between the non-ROS `/root/demo` runtime package and the ROS2 `/root/ros2_demo` install package.
@@ -21,7 +21,7 @@ The ROS2 package is `robobaton_4p_ros2_demo`; software versions follow packaged 
 Exposed capabilities:
 
 - Four raw images: `sensor_msgs/msg/Image`, encoding `nv12`.
-- Four compressed images: `sensor_msgs/msg/CompressedImage`, JPEG payload; only when there is a compressed subscriber are valid NV12 rows copied into the X5 media-codec internal input buffer, and hardware single-frame compression executed with `MEDIA_CODEC_ID_JPEG`.
+- Four compressed images: `sensor_msgs/msg/CompressedImage`, JPEG payload; published only when there is a compressed subscriber.
 - Four `sensor_msgs/msg/CameraInfo`.
 - IMU: `sensor_msgs/msg/Imu`.
 - Temperature: `sensor_msgs/msg/Temperature`.
@@ -52,7 +52,7 @@ CAM1..CAM4 map respectively to software cam0..cam3 and `/robobaton/cam0..3`. See
 | `/robobaton/cam0..3/exposure` | `std_msgs/msg/String` | `robobaton_exposure_v1` per-frame ISP observation JSON | Reliable, keep last 8 |
 | `/robobaton/imu/timing` | `std_msgs/msg/String` | Per-sample `robobaton_imu_timing_v3` native-clock/output-bridge JSON | Reliable, keep last256 |
 
-Exposure `timestamp_ns` equals that camera's Image stamp, a trigger-edge time by default. `exposure.status=1` is an estimate, not certified applied exposure; `0` is unavailable. Source frame ID/opaque source time and RAW query-completion time are diagnostic only. For the opt-in {ref}`Exposure-Midpoint Test Switch <test-exposure-midpoint>`, set `SC132_TEST_EXPOSURE_MIDPOINT=1` before starting the node/launch: Image/CameraInfo/exposure use trigger time plus half exposure. Set `0` or unset it and restart to restore the original mode. No trigger-delay compensation or certified exposure midpoint; unavailable exposure stops acquisition. Only newly rebuilt libraries support the switch. See [Exposure Observations](../development/data-contracts.md#per-frame-exposure-observations).
+Exposure `timestamp_ns` equals that camera's Image stamp, a trigger-edge time by default. `exposure.status=1` is an estimate, not certified applied exposure; `0` is unavailable. Source frame ID/opaque source time and RAW query-completion time are diagnostic only. For the opt-in {ref}`Exposure-Midpoint Test Switch <test-exposure-midpoint>`, set `SC132_TEST_EXPOSURE_MIDPOINT=1` before starting the node/launch: Image/CameraInfo/exposure use trigger time plus half exposure. Set `0` or unset it and restart to restore the original mode. No trigger-delay compensation or certified exposure midpoint is provided; unavailable exposure stops acquisition. Use a complete matched runtime package supporting this switch. See [Exposure Observations](../development/data-contracts.md#per-frame-exposure-observations).
 
 ## Safe Deployment
 
@@ -62,7 +62,7 @@ Before switching, confirm the old ROS2 node has exited and keep `cam-service` ru
 
 ## Running
 
-The current image starts non-ROS `sensor_demo` at boot. Before launching ROS2, wait for any recording session to finalize, then gracefully exit non-ROS. IMU-only nodes also require capture-owner handoff. Run:
+The current image starts non-ROS `sensor_demo` at boot. Before launching ROS2, wait for any recording session to finalize, then gracefully exit non-ROS. IMU-only nodes also cannot run alongside other IMU acquisition applications. Run:
 
 ```bash
 cd /root/demo && ./start_sensor_demo.sh stop
@@ -100,7 +100,7 @@ ros2 run robobaton_4p_ros2_demo robobaton_sensors_node --ros-args \
   -p enable_camera:=false -p enable_imu:=true
 ```
 
-Single-camera smoke:
+Single-camera diagnostics:
 
 ```bash
 ros2 run robobaton_4p_ros2_demo robobaton_sensors_node --ros-args \
@@ -124,7 +124,7 @@ robobaton_sensors_node:
     imu_timestamp_mode: host
 ```
 
-`camera_timestamp_path` accepts `official` (default) or `observer`; `imu_timestamp_mode` accepts `host` (default) or `tmst`. Edit these independent keys in the installed `config/robobaton_sensors.yaml` used by launch, or use direct-node overrides. All four pairs use the same binary and the same kernel IIO reads/owner; run one at a time:
+`camera_timestamp_path` accepts `official` (default) or `observer`; `imu_timestamp_mode` accepts `host` (default) or `tmst`. Edit these independent keys in the installed `config/robobaton_sensors.yaml` used by launch, or use direct-node overrides. All four pairs use the same node; run one at a time:
 
 ```bash
 ros2 run robobaton_4p_ros2_demo robobaton_sensors_node --ros-args -p camera_timestamp_path:=observer -p imu_timestamp_mode:=host
@@ -133,9 +133,9 @@ ros2 run robobaton_4p_ros2_demo robobaton_sensors_node --ros-args -p camera_time
 ros2 run robobaton_4p_ros2_demo robobaton_sensors_node --ros-args -p camera_timestamp_path:=official -p imu_timestamp_mode:=tmst
 ```
 
-Both parameters are read-only after declaration: stop and restart the node to change them, not `ros2 param set`. Invalid values fail before hardware startup even when that sensor is disabled. Consumers explicitly set `SC132_TIMESTAMP_PATH`. Default official uses same-frame RAW IRQ `timestamps − (tv − trig_tv) × 1000`, converting the AON microsecond delta to ns, without starting the SIF MMIO observer; its `500µs` scheduling-window admission no longer terminates default capture. Per-group RAW-to-realtime conversion uses the actual measured bridge bracket even beyond observer's `200µs` projection budget, without stopping solely for width or substituting current time. Official bounded timing validity `0`/uncertainty `UINT32_MAX` mean unknown accuracy, not invalid imagery or physical synchronization. Explicit observer is a diagnostic/precision option retaining strict `500µs` SIF and `200µs` projection admission with fatal failures. Host preserves MONOTONIC without a physical bound; tmst maps kernel-owned FIFO/UI transition evidence through userspace unwrapping/bounded affine fitting to RAW. Its `200µs` computational admission and IMU output-bridge contracts are unchanged, not physical precision. Actual invalid metadata, clock-read/arithmetic, transport, ownership, and device failures still fail; arbitrary-load no-exit operation is not guaranteed. Independent FSYNC diagnostics are available, without fallback or spidev.
+Both parameters are read only at startup: stop and restart the node to change them, not `ros2 param set`. Invalid values fail before hardware startup even when that sensor is disabled. Official provides a same-frame trigger-time estimate. Bounded timing validity `0` and uncertainty `UINT32_MAX` mean unknown accuracy, not invalid imagery or physical synchronization. Observer is an explicit diagnostic/precision option retaining a `500µs` capture-window limit, `200µs` output-projection admission limit, and stop on exceeding those limits; they do not terminate official capture. Host retains a MONOTONIC host-time estimate without a physical-error bound. Tmst additionally provides mapped RAW sample times while retaining original MONOTONIC values; its `200µs` mapping-admission limit is not a physical-accuracy guarantee either. Invalid timing information, device faults, and transport failures still fail, without automatic fallback or a guarantee of arbitrary-load no-exit operation. All combinations provide independent FSYNC diagnostics, not automatic camera-frame association.
 
-Every pair requires a matching **kernel IIO V4 capture module** already bound; V2/V3 are incompatible even for host. Application deployment does not update the kernel module. See {ref}`Initial Runtime Package and Verified Scope <public-runtime-acceptance>` for default official + host ROS2 four-camera, IMU/timing, rate, and start/stop acceptance. The other three pairs, cross-machine DDS, and all encoding paths remain unverified; see also [Data Contracts](../development/data-contracts.md).
+Every pair requires a delivered system compatible with the application; updating the application does not upgrade the system. Check the package and configuration before startup and confirm fresh images and IMU data afterward. Consult [Compatibility](../getting-started/product-and-compatibility.md) for compatibility errors. Supported combinations do not establish every load, duration, or cross-machine DDS setup as verified; see {ref}`Initial Runtime Package and Verified Scope <public-runtime-acceptance>` and [Data Contracts](../development/data-contracts.md).
 
 ## Quick Check
 
@@ -153,7 +153,7 @@ If plain `ros2 topic list` must be used, first restart the daemon under the load
 /root/ros2_demo/install/robobaton_ros2_env.bash ros2 topic list --include-hidden-topics
 ```
 
-For IMU frequency, prefer the in-package C++ monitor:
+For IMU frequency, prefer the in-package monitor:
 
 ```bash
 /root/ros2_demo/install/robobaton_ros2_env.bash ros2 run robobaton_4p_ros2_demo robobaton_imu_rate_monitor
@@ -184,9 +184,9 @@ FastDDS SHM and environment variable checks:
 /root/ros2_demo/install/robobaton_ros2_env.bash --check
 ```
 
-The current-source profile reserves `256 MiB` per participant; the node, monitor, and each separate subscriber process own a segment each. Three participants require at least `768 MiB` plus DDS metadata and port resources. Check `/dev/shm` and available RAM before starting, leaving headroom for other processes. This budget does not guarantee arbitrary participant counts or loads; other processes must load the same SHM profile. Budget hardening does not establish that every historical initialization error is resolved.
+The default profile reserves `256 MiB` per participant; the node, monitor, and each separate subscriber process use one allocation each. Three participants require at least `768 MiB` plus DDS metadata and port resources. Check `/dev/shm` and available RAM before starting, leaving headroom for other processes. Other processes must load the same SHM profile; this budget does not guarantee arbitrary participant counts or loads.
 
-The historical SHM initialization root cause remains unresolved and specialized investigation is paused. Larger segments, stale-file cleanup, or one successful start do not establish a root-cause repair.
+For SHM initialization errors, run `--check` above and retain the complete error. Increasing capacity or cleaning leftover files may not resolve the problem. Never clean SHM while ROS2 processes still use it.
 
 Only when the launch has been stopped, `ros2 daemon stop` has run, and you have confirmed there are no `robobaton_sensors_node`, `ros2 launch`, or `ros2 run` processes, may you clean up leftover FastDDS SHM files:
 
@@ -194,7 +194,7 @@ Only when the launch has been stopped, `ros2 daemon stop` has run, and you have 
 /root/ros2_demo/install/robobaton_ros2_env.bash --clean-shm
 ```
 
-`ros2 topic hz` can be used for interactive diagnosis; formal evidence uniformly uses the in-package C++ monitor to avoid statistics drift between different client implementations.
+`ros2 topic hz` can be used for interactive diagnosis. When comparing IMU rates, prefer the in-package monitor with the same parameters and consecutive statistics windows.
 
 ## YAML Parameters
 
@@ -203,7 +203,7 @@ Only when the launch has been stopped, `ros2 daemon stop` has run, and you have 
 | `enable_camera` | `true` | Whether to start the camera publishers. |
 | `enable_imu` | `true` | Whether to start the IMU publisher. |
 | `camera_timestamp_path` | `official` | Top-level startup-only/read-only: `official` or `observer`; stop/restart to change. |
-| `imu_timestamp_mode` | `host` | Top-level startup-only/read-only: `host` or `tmst`; same IIO capture in both modes. |
+| `imu_timestamp_mode` | `host` | Top-level startup-only/read-only: `host` or `tmst`; both modes use the same acquired data. |
 | `camera.camera_mask` | `15` | bit0..bit3 map respectively to CAM1..CAM4 / software cam0..cam3; only single or full four-channel is supported, not 2/3 channels. |
 | `camera.fps` | `30` | Supports `25/30/40/50/60fps`; other values are rejected before the camera starts. |
 | `camera.rotate_degrees` | `0` | Supports `0/90/180/270`; `180` only allows `30fps`, `25/40/50/60fps` rejected; `0/180` output `1280x1088`, `90/270` output `1088x1280`. |
@@ -218,25 +218,25 @@ Only when the launch has been stopped, `ros2 daemon stop` has run, and you have 
 | `camera.frame_id_prefix` | `robobaton_cam` | Generates frame_ids such as `robobaton_cam0_optical_frame`. |
 | `camera.trigger_mode` | `vin_lpwm` | Only VIN LPWM hardware triggering is supported; other values are rejected. |
 | `imu.sample_rate_hz` | `800` | Only native `25/50/100/200/400/800/1600`; other values are explicitly rejected. |
-| `imu.buffer_capacity` | `4096` | Power of two in256..8192; IIO scan buffer capacity. |
+| `imu.buffer_capacity` | `4096` | IMU buffer capacity; accepts powers of two from `256..8192`. |
 | `imu.fifo_watermark_samples` | `1` | Currently fixed to `1`. |
 | `imu.sample_drop_policy` | `allow_counted` | Invalid six-axis payload policy: `allow_counted` or `strict`, not timestamp precision. |
 | `imu.frame_id` | `robobaton_imu_link` | Message-source identifier; V2 physical axes pending confirmation, see [Data Contracts](../development/data-contracts.md#imu). |
 | `imu.publish_temperature` | `true` | Whether to publish `/robobaton/imu/temperature`. |
 
-Default stable monitor windows should approach configured800Hz; camera and IMU rates are independent. Discover the unique IIO device by name, not a fixed number. Old `imu.read_mode` and FSYNC association parameters remain unsupported; the independent diagnostic parameter is `imu.fsync_diagnostics`.
+Default stable monitor windows should approach the configured `800Hz`; camera and IMU rates are independent. Old `imu.read_mode` and FSYNC association parameters remain unsupported; the independent diagnostic parameter is `imu.fsync_diagnostics`.
 
-The node requires camera `observer` FIFO/60 (not started in `official`), IMU owner FIFO/20, and publication RR/3 scheduling permission. Failure rejects startup without automatic system changes. STOP retains callback admission and drains consumers before finalization. Final health includes failed-stop diagnostics, scans, records/ACK, fatal/tail status. Topic presence or send counts do not prove DDS delivery.
+The node needs device-access and realtime-scheduling permissions from the matched system. Insufficient permissions fail startup without automatic system changes or bypassing checks. Retain the complete error and check the system and runtime permissions. Topic presence or increasing send counts do not prove DDS delivery; inspect subscriber data and the final health summary.
 
-`diagnostics.rate_metrics_enabled` defaults to false: final `IMU_RUNTIME_HEALTH` reports `imu_published_samples=unavailable imu_publish_count_valid=no`, rather than treating an unmeasured count as zero. When enabled, the field counts successful IMU `publish()` calls and `imu_publish_count_valid=yes`; it is not a DDS delivery acknowledgment. `published_samples` is the separate producer health count, not a substitute for sink or subscriber counts. Disabled diagnostics add no clock reads or metrics updates.
+`diagnostics.rate_metrics_enabled` defaults to false: final `IMU_RUNTIME_HEALTH` reports `imu_published_samples=unavailable imu_publish_count_valid=no`, rather than treating an unmeasured count as zero. When enabled, the field counts IMU messages successfully submitted for publication and `imu_publish_count_valid=yes`; it is not a DDS delivery acknowledgment. `published_samples` is the separate acquisition-side health count, not a substitute for publisher or subscriber counts.
 
-Normal SIGINT/SIGTERM only requests owner-thread exit: stop the producer while keeping admission open until acquisition is quiescent, drain IMU publication, destroy the node, then shut down the ROS context. This order avoids counting a normal `publish()` return on an already-shut-down context as a valid send during normal finalization; it does not guarantee best-effort DDS delivery. Fatal errors may still close the context early and must be judged by failure status and actual received payloads, not the normal-drain contract.
+Use `Ctrl+C`, `SIGINT`, or `SIGTERM` for normal shutdown and wait for exit and the final health summary. Normal finalization does not guarantee best-effort DDS delivery. For fatal errors, judge the failure state, logs, and actual received payloads; send counts are not a completeness guarantee.
 
 ## Data Semantics
 
-raw `Image` uses NV12. `Image.step` keeps the underlying DMA buffer's stride; `data.size()` uses the underlying Y/UV buffer size, which may be larger than the compact `width * height * 3 / 2`. Subscribers must handle alignment per `step` and `data.size()` and must not assume a compact layout.
+raw `Image` uses NV12 with possible alignment padding. `Image.step` gives the row stride; `data.size()` may exceed the compact `width * height * 3 / 2`. Subscribers must follow `step` and `data.size()` rather than assume a compact layout.
 
-The compressed topic is a standard `CompressedImage` JPEG payload. The plugin only performs compression when there is an `/image_raw/compressed` subscriber: it validates the NV12 layout per `Image.step` and `data.size()`, copies valid Y/UV rows into the X5 media-codec input buffer, and generates JPEG via `MEDIA_CODEC_ID_JPEG`, preserving the original message `header`.
+The compressed topic is a standard `CompressedImage` JPEG payload, preserving the original message `header`. It is published only when an `/image_raw/compressed` subscriber exists and can be used by general visualization tools that do not support raw NV12.
 
 
 `header.stamp` is not publication time. Cameras use the selected realtime trigger estimate or opt-in exposure-midpoint estimate. IMU/Temperature use the output adapter's per-burst MONOTONIC→REALTIME bridge in host mode or RAW→REALTIME bridge in tmst mode. `/robobaton/imu/timing` uses `robobaton_imu_timing_v3`, retaining the original MONOTONIC host estimate even in tmst, independent RAW burst time, mode/FIFO TMST/RAW sample/uncertainty, identity, and correctly labeled bridge bases/half-width. The bridge bound and tmst `200µs` computational admission are not physical precision. Backward wall-clock steps remain visible without monotonic clamping or simulation `/clock` conversion. See [Data Contracts](../development/data-contracts.md#imu) for fields/lossless parsing.

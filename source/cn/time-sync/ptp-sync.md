@@ -12,11 +12,11 @@
 
 Mid-360 官方支持 PTP、gPTP、GPS 三种同步方式；这里采用官方 PTP 流程。X5 作为唯一 master，Mid-360 作为 slave，链路需要支持硬件时间戳。
 
-X5 板端实测满足这个方案的基本条件：
+请使用适配 X5 的配套系统，并确认以下接口与工具可用：
 
-| 项目 | 观测值 |
+| 项目 | 配置要求 |
 |---|---|
-| 系统 | Buildroot 2022.08，kernel `6.1.83-DR-PL5.1_V1.1.2` |
+| 系统 | 适配本板硬件、提供 LinuxPTP 和硬件时间戳支持的配套系统 |
 | 网口 | `eth0` |
 | PTP 硬件时钟 | `/dev/ptp0` |
 | 硬件时间戳 | `SOF_TIMESTAMPING_TX_HARDWARE`、`SOF_TIMESTAMPING_RX_HARDWARE`、`SOF_TIMESTAMPING_RAW_HARDWARE` |
@@ -115,7 +115,7 @@ step_threshold          1.0
 - `network_transport UDPv4`：对应 Mid-360 官方 PTP UDP/IP。
 - `delay_mechanism E2E`：对应官方 Delay request-response 机制。
 - `time_stamping hardware`：使用 X5 `eth0` 的硬件时间戳。
-- `hwts_filter full`：X5 的 event-only RX filter 会漏掉 Delay_Req 的硬件接收时间戳；full 模式仍使用硬件时间戳，确保 master 能返回 Delay_Resp。
+- `hwts_filter full`：保持配套配置的 `full` 设置，使 master 可完成 Delay request-response 交互。
 
 ### 5.2 `/etc/default/ptp4l`
 
@@ -136,18 +136,16 @@ PHC2SYS_ARGS="-c eth0 -s CLOCK_REALTIME -w -S 1.0"
 - `-w`：等待 `ptp4l` 就绪，并从其 `currentUtcOffset` 自动维护系统 UTC 与 PHC PTP/TAI 的偏移和方向；不能使用 `-O 0` 把两个时间尺度混为一谈。
 - `-S 1.0`：偏差超过 1 秒时允许 step，目标是 PHC，不是系统时钟。
 
-硬件 timestamp 模式下，PHC 应为系统 UTC 加当前 TAI−UTC（当前 `37 s`），与 `pmc` 的 `currentUtcOffset` 一致。`utc_offset` 不是永久常数，闰秒政策变化时须同步更新。`phc_ctl eth0 cmp` 在此工具版本输出的是 REALTIME−PHC，正确情况下约为 `-37000000000 ns`；不要把负号误解为 PHC 落后。master 与报文通过不能证明 UTC 已校准：先校准系统时间，再启动此链路。相机库独立把启动时所选触发估计映射为 realtime：`observer` 使用有界 SIF 捕获历史，`official` 使用同帧 RAW IRQ/AON 元数据且绝不启动 SIF observer，物理误差未知（validity0/uncertainty `UINT32_MAX`）。IMU 保存/ROS2 则独立将 host MONOTONIC 或 tmst RAW sample 桥接到 realtime。PTP 不执行这些映射，也不建立 IMU 物理采样或曝光同步；见[时间同步](system-time-sync.md)。
+硬件 timestamp 模式下，PHC 应为系统 UTC 加当前 TAI−UTC（当前 `37 s`），与 `pmc` 的 `currentUtcOffset` 一致。`utc_offset` 不是永久常数，闰秒政策变化时须同步更新。`phc_ctl eth0 cmp` 在此工具版本输出的是 REALTIME−PHC，正确情况下约为 `-37000000000 ns`；不要把负号误解为 PHC 落后。master 与报文通过不能证明 UTC 已校准：先校准系统时间，再启动此链路。相机时间戳独立按启动选择的 `observer` 或 `official`（默认）估计触发时间，并不代表实际曝光时刻或已知物理误差上界；IMU 保存与 ROS2 独立将 `host` MONOTONIC 或 `tmst` RAW 采样时间转换为 realtime。PTP 不执行这些转换，也不建立 IMU 物理采样或曝光同步；见[时间同步](system-time-sync.md)。
 
-### 5.4 ifupdown 地址钩子
+### 5.4 PTP 网段地址
 
-脚本会写入：
+配置后，PTP 网段地址 `192.168.1.12/24` 随网口启停添加或删除；原有 `/etc/network/interfaces`、其他地址、网关和 metric 保持不变。回滚时除恢复配置外，还须按第 8 节移除本次添加的地址及以下开机网络入口：
 
 ```text
 /etc/network/if-up.d/mid360-ptp-alias
 /etc/network/if-down.d/mid360-ptp-alias
 ```
-
-用途：网卡 up/down 时自动添加/删除 `192.168.1.12/24` 的 PTP 网段地址。脚本不重写 `/etc/network/interfaces`，避免误伤其他地址、网关和 metric。
 
 ## 6. 手工验证命令
 

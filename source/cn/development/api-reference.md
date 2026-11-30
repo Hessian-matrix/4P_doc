@@ -2,7 +2,7 @@
 
 本页覆盖当前公开头文件的C ABI/API。版本getter无需硬件初始化；运行健康getter在采集终态可查询，包括已取得的失败stop诊断。示例仅展示集成生命周期，应用负责业务消费与运行等待。
 
-头文件合同与目标环境验证是不同层次：当前能力、已知吞吐/压力/长录限制见{ref}`能力与验证边界 <capability-verification-boundary>`，不因 API 可调用或包校验通过而视为整机验收。
+公开接口的支持范围、吞吐和持续录制限制见{ref}`能力与验证边界 <capability-verification-boundary>`；编译或包校验通过不代表所有运行条件下的数据完整性。
 
 ## 发布版本查询
 
@@ -38,9 +38,9 @@ const char *rtsp_version = prrtsp_get_version();
 | `sc132_frame_set_t` | 同一组四路帧、`group_id`、`group_timestamp_ns` 和实际观测到的 `max_skew_ns`。 |
 | `sc132_frame_set_config_t` | frame-set callback、相机数量、尺寸、超时和配组放行 skew 上限。 |
 
-公开相机 `timestamp_ns` 与 `group_timestamp_ns` 使用 `CLOCK_REALTIME` Unix 纳秒，跟随系统校时并允许回拨。启动 `SC132_TIMESTAMP_PATH=official`（未设置时也为默认）选择同帧 RAW IRQ `timestamps − (tv − trig_tv) × 1000`，AON `tv`/`trig_tv` 单位为微秒；按组桥接到 realtime，不启动 SIF MMIO observer，因此其 `500µs` 窗口准入不再终止默认采集，物理误差上界仍未知。`observer` 是显式诊断／精度选择，使用原有有界 SIF 映射，需要 X5 `/dev/mem` 只读权限，保留 `500µs` 严格窗口 admission 与失败停止。consumer 按启动 selector 设置环境；非法值启动失败，切换须停止/重启，无热切换或失败回退。official 的有界 timing validity 为 `0`、uncertainty 为 `UINT32_MAX`，只表示没有有界时间证书，不表示图像无效或已物理同步。真实非法元数据、传输、所有权与设备故障仍失败，不承诺任意负载无退出。默认时间戳是触发估计；显式 {ref}`曝光中点测试开关 <test-exposure-midpoint>` 增加半曝光，不是已认证物理中点。详见[时间数据合同](data-contracts.md)。
+公开相机 `timestamp_ns` 与 `group_timestamp_ns` 使用 `CLOCK_REALTIME` Unix 纳秒，跟随系统校时并允许回拨。启动前设置 `SC132_TIMESTAMP_PATH=official|observer`，未设置时默认 `official`；非法值启动失败，切换须停止并重启，无热切换或失败回退。`official` 根据同帧时间元数据估计触发时刻，物理误差上界未知，`SC132_GROUP_TIMING_VALID` 为 `0`、`SC132_GROUP_UNCERTAINTY_NS` 为 `UINT32_MAX`，不表示图像无效。`observer` 提供有界映射，要求匹配的 X5 系统、实时调度权限及 `/dev/mem` 只读权限，捕获观测窗口超过 `500µs` 或匹配失败时停止。默认时间戳是触发估计；显式 {ref}`曝光中点测试开关 <test-exposure-midpoint>` 增加半曝光，不是已认证物理中点。详见[时间数据合同](data-contracts.md)。
 
-相机按组 RAW→realtime 投影时，observer 保留 `200µs` 桥括号严格准入，三次尝试仍超预算即失败；official 使用实际测得的桥括号，即使更宽也不因该调度窗口退出，不以当前时刻替代触发时间或认证有限精度。真实时钟读取、非法时钟值及算术错误仍失败。IMU 输出桥与 TMST `200µs` 合同不变。
+相机按组 RAW→realtime 转换时，observer 的时钟桥观测窗口上限为 `200µs`，三次尝试仍超限即失败；official 使用实际测得的时钟桥，不因该窗口过宽而退出，也不以当前时刻替代触发时间或宣称有限精度。真实时钟读取、非法时钟值及算术错误仍失败。IMU 输出桥与 TMST 的 `200µs` 限制不变。
 
 ABI 3.0 在 `sc132_frame_info_t` 尾部增加 `exposure`（`sc132_exposure_info_t`）。`sc132_frame_get_info()` 接受当前 `sizeof(info)` 或不含 `exposure` 的旧前缀尺寸，只写调用方声明的尺寸并原样返回 `struct_size`；新 consumer 必须与新头文件/SO 成套使用。
 
@@ -110,8 +110,8 @@ typedef void (*sc132_frame_set_callback_t)(
 |---|---|
 | `struct_size` | 调用前设置为 `sizeof(sc132_frame_info_t)`；控制库可写范围，返回值保持调用方声明的尺寸。旧前缀兼容范围见上文。 |
 | `camera_id` | 软件相机 ID，`0..3` 对应 CAM1..CAM4，不是 callback 数组下标。 |
-| `sequence` | 每路软件采集序号；当前实现启动时清零，在 warmup/配组之前推进。首个交付值不保证为零，可能有缺口，各路不必相同。 |
-| `frame_id` | 配组后的归一化帧号，以各路原始帧号基准配组；同一输出组内一致。不是保存文件的帧索引。 |
+| `sequence` | 每路软件采集序号，启动时清零；首个交付值不保证为零，可能有缺口，各路不必相同。 |
+| `frame_id` | 归一化后的帧号，同一输出组内一致。不是保存文件的帧索引。 |
 | `raw_frame_id` | SDK 输出图像元数据中的原始帧号；此处 raw 不表示 RAW10 像素。 |
 | `timestamp_ns` | 默认是该路 LPWM 触发沿映射后的 realtime Unix 时间，单位 ns，允许校时回拨；测试模式增加该帧半曝光时长，不是到帧、callback 或 IRQ 时间。 |
 | `y_data` | Y 亮度平面的只读 CPU 虚拟地址。 |
@@ -203,20 +203,20 @@ callback 内同步读取无需额外 retain，也不能释放库持有的借用�
 | 函数 | 合同 |
 |---|---|
 | `sc132_set_fps(uint32_t fps)` | 在启动前设置相机帧率；当前公开值为 `25/30/40/50/60`。运行中或停止未完成时不得重新配置。 |
-| `sc132_set_output_rotation(uint32_t rotate_clockwise_degrees)` | 在启动前设置顺时针旋转，接受 `0/90/180/270`；`0/180` 交付画布不交换宽高，`90/270` 交换宽高。软件旋转（180/270）在缩放之后由 Nano2D 完成。产品 demo 还限制 `180` 仅用于 `30fps`。 |
+| `sc132_set_output_rotation(uint32_t rotate_clockwise_degrees)` | 在启动前设置顺时针旋转，接受 `0/90/180/270`；`0/180` 交付画布不交换宽高，`90/270` 交换宽高。产品 demo 还限制 `180` 仅用于 `30fps`。 |
 
-`sc132_frame_set_config_t.width/height` 声明交付画布尺寸；公开支持原生 `1280x1088` 与 VSE 硬件整幅缩放的 `640x480`、`720x480`、`1280x720`，两种轴向写法均合法，其余组合拒绝。缩放不改变 FOV：整幅拉伸到目标尺寸，横纵比相对原生画布改变。交付帧尺寸恒等于 frame-set config。
+`sc132_frame_set_config_t.width/height` 声明交付画布尺寸；公开支持原生 `1280x1088` 与整幅缩放的 `640x480`、`720x480`、`1280x720`，两种轴向写法均合法，其余组合拒绝。缩放不改变 FOV：整幅拉伸到目标尺寸，横纵比相对原生画布改变。交付帧尺寸恒等于 frame-set config。
 
 生命周期和所有权：
 
 - `sc132_start_frame_set()` 启动 frame-set callback。
 - callback 中的 `frame_set`、`items[]` 和 `items[i].frame` 都是借用引用，仅在 callback 期间有效。
 - 需要跨 callback 保存帧时，必须先 `sc132_frame_retain()`，使用完成后 `sc132_frame_release()`。
-- `sc132_request_stop()` 只线性化停止、禁止新的采集/callback admission 并唤醒等待者；它不 drain frame、不调用 vendor API、不 join 线程，也不表示 callback 已退出。
-- idle 状态调用 `sc132_request_stop()` 也会进入 STOPPING；必须再由非 callback 线程调用 blocking `sc132_stop()` 完成本次 stop generation，之后才能重新配置或启动。
-- `sc132_start_frame_set()` 返回 `SC132_STATUS_STARTUP_FAILED` 后，也必须由外部非 callback 线程调用 `sc132_stop()` 完成 quiescence；在此之前不得重新 start/config 或卸载库。
-- `sc132_stop()` 负责 drain pending/queued frame、等待 inflight callback、join 库线程并关闭 I2C，不能当作立即返回 API。若 internal join 失败，它会保持 STOPPING 和资源所有权；外部非 callback 线程必须重试，成功前禁止 restart 或 `dlclose`。
-- 从 dispatcher callback 线程调用 `sc132_stop()` 时只会发布 stop request 并立即返回；必须由外部非 callback owner 再调用一次完成 drain/join，避免 self-deadlock。
+- `sc132_request_stop()` 发出停止请求并禁止新的采集/callback 接纳，不等待正在执行的 callback 退出，也不表示停止已完成。
+- idle 状态调用 `sc132_request_stop()` 也会进入 STOPPING；必须再由非 callback 线程调用 blocking `sc132_stop()` 完成停止，之后才能重新配置或启动。
+- `sc132_start_frame_set()` 返回 `SC132_STATUS_STARTUP_FAILED` 后，也必须由外部非 callback 线程调用 `sc132_stop()` 完成清理；在此之前不得重新 start/config 或卸载库。
+- `sc132_stop()` 等待正在执行的 callback 并完成关闭，可能阻塞。若停止失败，状态保持 STOPPING，资源仍由库持有；外部非 callback 线程必须重试，成功前禁止 restart 或 `dlclose`。
+- 从 callback 线程调用 `sc132_stop()` 时只会发出停止请求并立即返回；必须由外部非 callback 线程再调用一次完成停止。
 
 最小骨架：
 
@@ -258,15 +258,15 @@ int run_camera(void) {
 
 ## `libicm42670.so`
 
-non-ROS 头文件：`include/icm42670_driver.h`；ROS2：`include/robobaton_4p_ros2_demo/icm42670_driver.h`。ABI `6.0`，实体 `libicm42670.so.6.0.0`，SONAME `libicm42670.so.6`，所有九个 C 导出仅使用 `ICM42670_X5_6.0`。相对 ABI5 是布局与语义不兼容的完整切换；同步头文件、库及所有重建 consumer，删除旧 major 库，不建立跨 major 链接或旧符号别名。要求匹配的内核 IIO V4 capture 模块；V2/V3 即使 host 模式也不兼容。软件 VERSION 独立。
+non-ROS 头文件：`include/icm42670_driver.h`；ROS2：`include/robobaton_4p_ros2_demo/icm42670_driver.h`。ABI `6.0`，实体 `libicm42670.so.6.0.0`，SONAME `libicm42670.so.6`，所有九个 C 导出仅使用 `ICM42670_X5_6.0`。相对 ABI5 是布局与语义不兼容的完整切换；同步头文件、库及所有重建 consumer，删除旧 major 库，不建立跨 major 链接或旧符号别名。设备还须运行与应用配套的官方系统版本；仅更新应用不会更新系统，见[系统烧录说明](../ops/system-flashing.md)。软件 VERSION 独立。
 
 | 导出 | 合同 |
 |---|---|
 | `icm42670_create` | 验证 config，创建 opaque handle |
-| `icm42670_set_callback` | 启动前注册串行 sample callback 与 user_data；采集／STOP 排空至 join 完成前（包括 callback 内调用）返回 `INVALID_STATE` |
-| `icm42670_start` | 必须已注册非空 callback，否则返回 `INVALID_STATE`；枚举唯一 IIO 实例，核验 scan/控制节点并启动采集 |
-| `icm42670_stop` | 保持 callback 接纳，排空 STOP 集合并 join；重复调用保留终态 |
-| `icm42670_is_running` | 查询 running，不替代 stop/join |
+| `icm42670_set_callback` | 启动前注册串行 sample callback 与 user_data；正在采集或停止时（包括 callback 内调用）返回 `INVALID_STATE` |
+| `icm42670_start` | 必须已注册非空 callback，否则返回 `INVALID_STATE`；启动采集 |
+| `icm42670_stop` | 阻塞停止，期间仍可交付 sample callback；重复调用保留终态，调用方须检查返回值 |
+| `icm42670_is_running` | 查询 running，不替代 `icm42670_stop` |
 | `icm42670_get_runtime_health` | 查询终态，包括已取得的失败 stop 诊断；检查返回值与 generation |
 | `icm42670_destroy` | 停止并释放 handle；不得从 callback 调用 |
 | `icm42670_get_version` | 无硬件初始化的静态只读产品版本，不得修改或释放 |
@@ -274,17 +274,24 @@ non-ROS 头文件：`include/icm42670_driver.h`；ROS2：`include/robobaton_4p_r
 
 状态为 `OK=0`、`INVALID_ARGUMENT=-1`、`INVALID_STATE=-2`、`IO_ERROR=-3`、`INTERNAL_ERROR=-4`（宏前缀 `ICM42670_STATUS_`）。
 
-`icm42670_config_t` 全为 u32：`struct_size, sample_rate_hz, fifo_watermark_samples, buffer_capacity, sample_drop_policy, timestamp_mode, fsync_diagnostics, reserved[1]`。使用 `ICM42670_CONFIG_INIT`：默认 `800Hz`、watermark `1`、buffer `4096`、`ALLOW_COUNTED`、`ICM42670_TIMESTAMP_MODE_HOST=0`；`ICM42670_TIMESTAMP_MODE_TMST=1` 选择 TMST。ODR 仅 `25/50/100/200/400/800/1600`；watermark 必须1，buffer 为256..8192的2次幂，reserved 为0。非法 mode 拒绝；创建 handle 时设置，切换需 stop/重建 handle/restart。`ALLOW_COUNTED`/`STRICT` 仅控制无效六轴 payload，不控制时间精度。两模式共用同一 IIO 读取/owner，无用户态 SPI/spidev、模块装载、DT 修改或回退。
+`icm42670_config_t` 全为 u32：`struct_size, sample_rate_hz, fifo_watermark_samples, buffer_capacity, sample_drop_policy, timestamp_mode, fsync_diagnostics, reserved[1]`。使用 `ICM42670_CONFIG_INIT`：默认 `800Hz`、watermark `1`、buffer `4096`、`ALLOW_COUNTED`、`ICM42670_TIMESTAMP_MODE_HOST=0`；`ICM42670_TIMESTAMP_MODE_TMST=1` 选择 TMST。ODR 仅 `25/50/100/200/400/800/1600`；watermark 必须为 `1`，buffer 为 `256..8192` 的 2 次幂，reserved 为 `0`。非法 mode 拒绝；创建 handle 时设置，切换需停止、重建 handle 并重启采集，不自动回退到另一模式。`ALLOW_COUNTED`/`STRICT` 仅控制无效六轴载荷，不控制时间精度。同一运行库支持两种模式。
 
-`icm42670_sample_t` 包含 u32 `struct_size/session_generation`，u64 `sample_monotonic_ns/sample_sequence`，u32 `burst_flags/fifo_tmst`，u64 `evidence_id/burst_complete_raw_ns/observation_monotonic_ns/estimated_period_ns`，u32 `timestamp_source/packet_flags`，double `temperature_c/accel_mps2[3]/gyro_rps[3]`，16-byte `raw`（int16 温度、accel[3]、gyro[3]、reserved），随后为 u64 `sample_raw_ns` 与 u32 `timestamp_uncertainty_ns/timestamp_mode`；ABI6 尾部新增 u32 `fifo_header/fsync_flags`、u64 `fsync_sequence/fsync_raw_ns`、u32 `fsync_uncertainty_ns/fsync_delta_us`，sample 共 192 bytes。`fifo_tmst` 在普通包中是原始 u16 FIFO TMST，在 FSYNC 标记包中是 delta（µs），均零扩展为 u32。两模式均保留原始 MONOTONIC 主机估计和独立 RAW burst 完成值，禁止跨时钟直接作差。host 的 `sample_raw_ns=0`、uncertainty 为 `UINT32_MAX`。TMST 依据内核拥有的 FIFO/UI 跳变证据，由用户态解绕并作有界仿射 RAW 映射，`200µs` 为计算 admission 而非物理精度。输出适配层将所选原生 sample 时钟桥接到 realtime，分开保留 MONOTONIC/RAW 桥基点。字段、flags、schema v3 及全部 health 字段见[IMU 数据合同](data-contracts.md#imu)；FSYNC 诊断字段见下节，不提供触发—相机帧关联。
+`icm42670_sample_t` 包含 u32 `struct_size/session_generation`，u64 `sample_monotonic_ns/sample_sequence`，u32 `burst_flags/fifo_tmst`，u64 `evidence_id/burst_complete_raw_ns/observation_monotonic_ns/estimated_period_ns`，u32 `timestamp_source/packet_flags`，double `temperature_c/accel_mps2[3]/gyro_rps[3]`，16-byte `raw`（int16 温度、accel[3]、gyro[3]、reserved），随后为 u64 `sample_raw_ns` 与 u32 `timestamp_uncertainty_ns/timestamp_mode`；ABI6 尾部新增 u32 `fifo_header/fsync_flags`、u64 `fsync_sequence/fsync_raw_ns`、u32 `fsync_uncertainty_ns/fsync_delta_us`，sample 共 `192 bytes`。`fifo_tmst` 在普通包中是原始 u16 FIFO TMST，在 FSYNC 标记包中是 delta（µs），均零扩展为 u32。两模式均保留原始 MONOTONIC 主机估计和独立 RAW burst 完成值，禁止跨时钟直接作差。host 的 `sample_raw_ns=0`，`timestamp_uncertainty_ns=UINT32_MAX`；TMST 提供映射后的 RAW 样本时间及计算不确定度，`200µs` 映射准入上限不代表物理精度。公开库不转换为 Unix 时间；输出应用另行桥接所选原生时钟并保留对应桥基点。字段、flags 和输出 schema v3 见[IMU 数据合同](data-contracts.md#imu)，最终健康字段见下文；FSYNC 不提供触发—相机帧关联。
 
 config 为 32 bytes，`fsync_diagnostics=1` 默认启用独立诊断；只能取 `0/1`，`reserved[1]` 须零。六字段与 flags 的语义见[FSYNC 数据合同](data-contracts.md#fsync-独立诊断)。
 
-callback 的 sample 借用至返回，不抛异常、不调用 stop/destroy。异步消费须自行复制并保持 user_data 到 stop 返回；停止期间仍可能接收样本，应并行排空队列，不能先关接纳。所有覆盖 sample 交付后才 ACK 对应 record。`transport_complete` 只认证完整消费/ACK 的停止集合，不覆盖 fence 外物理尾部、不抵消 fatal。健康必须检查 stop 返回值、health 返回值、generation、错误与计数，不能只看最后一个样本。
+callback 的 sample 借用至返回，不抛异常、不调用 stop/destroy。异步消费须自行复制并保持 user_data 到 stop 返回；停止期间仍可能接收样本，应并行排空队列，不能先关接纳。`transport_complete` 只认证停止范围内完整交付，不认证所有物理采样、不抵消 fatal。健康必须检查 stop 返回值、health 返回值、generation、错误与计数，不能只看最后一个样本。
 
-callback 与 user_data 在一次采集生命周期内固定，避免重注册与正在交付的样本竞争。只有启动前或 stop/join 完成后才能替换或清空。内核已取得的最终 STOP／QUERY 诊断先独立保留；本地 scan／ACK 对账失败仍返回错误且 `transport_complete=0`，不会丢弃该诊断或放行未交付 record。
+callback 与 user_data 在一次采集生命周期内固定，只有启动前或 stop 完成后才能替换或清空。停止失败时仍保留已取得的最终诊断；未能确认完整交付时返回错误且 `transport_complete=0`。
 
-采集及 STOP 尾部 callback 内调用 start 或 get_runtime_health 均直接返回 `INVALID_STATE`，不等待生命周期锁；最终 health 仍须在外部 stop/join 后查询。
+采集及停止期间的 callback 内调用 start 或 get_runtime_health 均返回 `INVALID_STATE`；最终 health 须在外部 stop 完成后查询。
+
+`icm42670_runtime_health_t` 的公开诊断字段包括：
+
+- 会话与交付计数：`session_generation`、`published_samples`、`consumed_scans`、`records_consumed`、`records_acked`、`last_packet_sequence`；核对会话、样本数量和序号，`records_consumed` 应与 `records_acked` 一致，但单项计数不证明全部物理采样完整。
+- 运行统计：`irq_wakeup_count`、`timer_service_count`、`timestamp_service_burst_count`、`tail_packet_count`，仅供诊断，不是时间精度指标。
+- 错误：`fatal_reason/fatal_errno`、`fifo_overflow_count`、`invalid_payload_count`、`scan_push_failure_count`、`evidence_full_count`、`quiesce_errno`；结合返回值及所选无效载荷策略判断，不得只检查 `transport_complete`。
+- 完整性范围：`transport_complete` 和 `unknown_hardware_tail`；后者表示未经完整性认证的物理尾部，前者不抵消错误或扩展该保证范围。
 
 最小生命周期示例（业务消费和等待由调用者实现）：
 
@@ -364,14 +371,14 @@ V2.2 encoded callback：
 
 - `prrtsp_encoded_frame_v2` 描述编码后的一个 access unit，`codec` 指明 H.264/H.265，`PRRTSP_ENCODED_FRAME_FLAG_KEY_FRAME` 标识关键帧；
 - `data_address` 只借用到 callback 返回，callback 不得保存该地址、长时间阻塞或重入同一 stream；需要异步持有时必须在 callback 内复制；
-- `timestamp_ns` 保留对应输入 NV12 帧的原始 ns 值，不使用编码器微秒 PTS 反推，也不自动改变时间域。
+- `timestamp_ns` 保留对应输入 NV12 帧的原始 ns 值，不自动改变时间域。
 
 外部 NV12：
 
 - `PRRTSP_STREAM_FLAG_EXTERNAL_NV12` 需要 `struct_size >= PRRTSP_STREAM_CONFIG_V2_1_SIZE`。
 - `prrtsp_stream_send_external()` 借用调用方的 NV12 地址。
 - `release_callback` 非空时，函数在所有返回路径都会消费帧租约，并最终恰好回调一次。
-- release callback 可能在发送函数返回前执行，也可能延迟到输入槽回收或 stream close；不得重入同一 stream。
+- release callback 可能在发送函数返回前执行，也可能稍后执行，最迟在 stream close 完成前；不得重入同一 stream。
 - `prrtsp_stream_get_status()` 可在 stream 生命周期内读取状态、错误和计数。
 - `prrtsp_stream_close()` 接收 `prrtsp_stream_t **`；成功关闭后该指针应清空，调用方不得继续使用旧 stream。
 
@@ -403,4 +410,4 @@ int open_rtsp(prrtsp_stream_t **stream) {
 
 `libsc132.so`、`libicm42670.so`、`libprrtsp.so`、公开头文件和 demo 程序必须来自同一公开交付包。不要把当前 `.so` 单独替换到未迁移程序；ROS2 install 路径使用 `RoboBaton_4P_ROS2_demo` 自身携带的公开头文件、运行库和 manifest，不要与 non-ROS `/root/demo` 运行包混用。
 
-当前库集合为 `libicm42670.so.6.0.0` / `ICM42670_X5_6.0`、`libsc132.so.3.0.0` / `LIBSC132_3.0`、`libprrtsp.so.2.0.1` / `LIBPRRTSP_2.0`。移除 ICM42670 旧 `.2`/`.3`/`.4` 和 SC132 旧 `.2` 库，成套重建全部 consumer，不保留跨 major 别名；ROS2 不携带 PRRTSP。应用包不安装所需的匹配 IIO V4 内核模块。
+当前库集合为 `libicm42670.so.6.0.0` / `ICM42670_X5_6.0`、`libsc132.so.3.0.0` / `LIBSC132_3.0`、`libprrtsp.so.2.0.1` / `LIBPRRTSP_2.0`。移除 ICM42670 旧 `.2`/`.3`/`.4`/`.5` 和 SC132 旧 `.2` 库，成套重建全部 consumer，不保留跨 major 别名；ROS2 不携带 PRRTSP。应用包不替代所需的官方系统更新。

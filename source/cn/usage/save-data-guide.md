@@ -70,7 +70,7 @@
 (web-recording-details)=
 ### 1.5 展开“录制详情与使用说明”后怎么看
 
-点击录制卡片底部的 **“录制详情与使用说明”** 展开；再次点击可收起。这只改变显示，不会开始或停止录制。以下为设备真实网页的空闲界面，仅会话 ID 已遮盖；没有为截图启动录制，也不是一次录制成功的示例。
+点击录制卡片底部的 **“录制详情与使用说明”** 展开；再次点击可收起。这只改变显示，不会开始或停止录制。以下为空闲界面示例，会话 ID 已遮盖；不表示一次录制已成功完成。
 
 ```{figure} ../_static/images/recording-details.png
 :alt: 设备网页展开后的录制详情，包含八项状态字段和底部四条使用说明；会话 ID 已遮盖
@@ -85,14 +85,14 @@
 | 界面字段 | 含义与读法 | 判断边界 |
 |---|---|---|
 | 可用空间 | 设备返回的可用字节数，单位 `B`；按当前/上一次会话路径所在文件系统查询 | 首次分配路径前可显示初始 `0 B`；不是电脑剩余空间，也不是当前下拉框所选存储的预检结果。切换到 TF 后不能拿上一会话的 eMMC 数值判断 TF 容量 |
-| 已丢弃组数 | bag 会话的 recorder 丢弃图像组计数；按组而非单路帧计 | 不是浏览器预览丢帧或 IMU 丢样计数；`0` 不证明整个采集链路无损，仍须核对最终结果与载荷 |
+| 已丢弃组数 | bag 会话丢弃的图像组数；按组而非单路帧计 | 不是浏览器预览丢帧或 IMU 丢样计数；`0` 不证明整个采集链路无损，仍须核对最终结果与载荷 |
 | 已丢弃编码帧数 | MP4 会话时，上一个字段改用此名称，显示四路 H.264 编码帧的合计丢弃数 | 不是四路共同组数，也不是 IMU 计数；不要与 bag 的“组”直接比较。空闲截图尚无 MP4 会话，因此显示“已丢弃组数” |
 | 最终结果 | 停录收尾后返回的发布结果；空闲且无结果时为 `—`，活动会话未结束时为“尚未产生最终结果” | 完整发布应为 `published_complete`；`published_partial`、`aborted`、`cleanup_incomplete` 或 bag 的 `published_durability_unproven` 均不能当作完整成功。还须同时检查下方完整性/清理与实际载荷 |
-| 会话 ID | 设备录制控制使用的标识，用于区分会话并关联状态与 `SENSOR_RECORDING_RESULT` | 控制器初始化时也已有 ID，单有数字不表示录制已创建；它不是时间戳，也不是 bag 内部的 session UUID。按本次实际值记录，不照抄截图或猜路径 |
+| 会话 ID | 用于区分设备录制会话，并关联状态与 `SENSOR_RECORDING_RESULT` | 初始空闲状态也可能显示 ID，单有数字不表示录制已创建；它不是时间戳，也不同于 bag 数据中的 session UUID。按本次实际值记录，不照抄截图或猜路径 |
 | 格式 / 存储 | 设备报告的当前/上一次会话格式与存储；格式值为 `rosbag` 或 `mp4`，无会话时可为 `—` | 不是上方下拉框中准备下一次录制的选项；改下拉框不会迁移已有文件。首次空闲显示“运行目录 / eMMC”不表示已创建输出 |
 | 输出路径（设备端） | 设备分配并返回的 bag 文件或 MP4 会话目录；尚无路径时显示“设备尚未分配路径” | 不是电脑路径或下载链接；结束后记下最终值。异常路径/产物只用于恢复诊断，路径存在不证明完整，不要在录制或收尾时删除 |
-| 完整性 / 清理 | “数据完整”是 recorder 的完整性结果；“清理完成”表示内部收尾/资源清理状态 | “清理完成：是”不是文件已删除，也不等于数据完整。首次空闲的“否 / 是”表示还没有完整录制结果；录制中也不能据此提前判失败。最终应同时为“是”，清理未完成会阻止新会话 |
-| 健康状态范围 | `callback_window` 表示动态录制回调窗口的健康检查口径，不是一个“健康通过”指示灯 | 不证明窗口外、整个 producer 或物理同步无损。当前网页/API 固定显示此值，不能识别启动自动 MP4 接管后的真实范围；该场景须按{ref}`启动自动 MP4 的既有边界 <startup-mp4-web-stop>`检查 sidecar 的 `imu_health_scope` 与最终结果 |
+| 完整性 / 清理 | “数据完整”是录制完整性结果；“清理完成”表示本次录制已完成收尾 | “清理完成：是”不是文件已删除，也不等于数据完整。首次空闲的“否 / 是”表示还没有完整录制结果；录制中也不能据此提前判失败。最终应同时为“是”，清理未完成会阻止新会话 |
+| 健康状态范围 | `callback_window` 表示只检查本次动态录制窗口，不是一个“健康通过”指示灯 | 不证明窗口外、整个应用或物理同步无损。网页/API 当前固定显示此值；启动自动 MP4 请按{ref}`启动自动 MP4 的既有边界 <startup-mp4-web-stop>`检查 sidecar 的 `imu_health_scope` 与最终结果 |
 
 #### 底部四条使用说明
 
@@ -126,20 +126,20 @@ TF 录制同样使用详情中的 `/mnt/sdcard/recordings/...` 实际路径。�
 
 “高级选项”默认折叠，普通录制无需修改。bag 的图像隔帧默认 `0`（保存每组），最小丢组间隔默认 `10`；显式选择隔帧 `1`（交替保存）时，间隔必须为 `2`。MP4 不支持隔帧。间隔是丢组策略约束，不是持续无丢失保证。隐藏值无效时会自动展开并提示校验错误。
 
-展开或收起高级选项/详情不会停止录制、重置当前选项或零偏，也不重建 WebRTC、SSE 或姿态 Worker。保存使用原生 IMU，网页预览降频、滤波和姿态校准不改变保存值。
+展开或收起高级选项/详情不会停止录制、重置当前选项或零偏，也不打断视频、遥测或姿态预览。保存使用原生 IMU，网页预览降频、滤波和姿态校准不改变保存值。
 
 下面第 2–5、7 节是**部署检查、自定义参数/路径和 CLI/YAML 启动录制的进阶用法**，不是日常网页录制的前置步骤。适用于 `sensor_demo --help` 同时提供 `--record-bag <absolute-path>` 和 `--record-mp4-dir <absolute-directory>` 的完整包。已有开机自启实例时，不要重复启动另一份 `sensor_demo`；需要手动运行时按{ref}`启停与开机自启动 <non-ros-autostart>`正常停止本包实例，保持 `cam-service` 运行。
 
 (startup-mp4-web-stop)=
 ```{warning} 启动自动 MP4 的网页提前停录限制
-[INFERENCE] 根据当前实现，CLI `--record-mp4-dir` 或 YAML `save_data.save: true` 创建的 MP4 会话由网页接管后，提前点击停止时既不采用有效的动态 callback window，也尚未取得应用退出时的 producer final health。因此即使封装成功，也不能满足 complete 判据，会发布为 partial；本项未在新烧录设备上复现验证，也未在本轮修复。
+CLI `--record-mp4-dir` 或 YAML `save_data.save: true` 启动的 MP4 必须在应用正常退出后检查最终 IMU 状态。即使网页显示“停止录制”按钮，也请正常退出应用收尾，不要在网页提前停止这个会话，或把封装成功当作完整发布。
 
-需要独立起停的完整会话时，从网页创建动态 MP4；需要自定义路径的启动自动 MP4 时，保留会话直到应用正常退出，再核对最终 health、结果及载荷。网页/API 当前固定显示的 `health_scope=callback_window` 不能用于判断接管会话的真实健康范围，以 MP4 sidecar 的 `imu_health_scope` 和最终结果为准。正常退出也不保证完整，其他错误仍按 failed/partial 处理。
+需要独立起停时，从网页创建动态 MP4。使用自定义路径的启动自动 MP4，按{ref}`启停操作 <non-ros-autostart>`正常停止应用后，检查 sidecar 的 `imu_health_scope=producer_session`、最终结果和实际载荷。网页/API 固定的 `health_scope=callback_window` 标签不能识别该场景的真实范围。正常退出不保证完整，其他错误仍按 failed/partial 处理。
 ```
 
-动态 MP4 用 `imu_health_scope=callback_window` 检查本次窗口的原生样本、序号、计数差值与队列写入，等待首个有效 IDR，停止时有界等待共同编码组；这不证明窗口外或整个 producer 无丢失。进程退出后的 producer final health 仅用于仍活跃的启动自动会话。支持的帧率是参数范围，不是零丢失保证，负载边界见第 9 节。
+网页动态 MP4 的 `imu_health_scope=callback_window` 只覆盖本次录制窗口，不证明窗口外或整个应用运行期间无丢失。启动自动 MP4 在应用退出后检查 `imu_health_scope=producer_session` 的最终结果。开始和停止都可能需要等待，请以设备确认的状态和最终结果为准。支持的帧率是参数范围，不是零丢失保证，负载边界见第 9 节。
 
-高压 bag 在严格丢组策略耗尽时合法结束为 partial，不是持续压力通过。应用退出的正常收尾保持 IMU 输入直到 producer STOP 排空、consumer 排空后再关闭 writer；动态停录以本次 callback window 为边界，不停止 producer。历史 DDS 发布/接收差额仍未精确归因，不能仅凭保存序列连续证明所有路径头尾无损。当前默认 official + host 已通过烧录后短 bag/MP4 及相同冻结组成重刷前 30 分钟 MP4 全量读回；两者范围分开记录，见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`，不认证任意时长或全部压力模式。
+写盘积压且无法满足丢组策略时，bag 会停止并保留 partial 数据。正常退出后仍须等待保存完成；网页动态会话停止时不会关闭传感器采集。已验证范围见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`，不保证任意时长或负载下均可完整保存。
 
 | 模式 | 入口 | 主要输出 | 完整保存判据 |
 |---|---|---|---|
@@ -148,25 +148,19 @@ TF 录制同样使用详情中的 `/mnt/sdcard/recordings/...` 实际路径。�
 
 启动命令行录制在进程退出时，还须检查退出码为 0 且对应 `SENSOR_*_RESULT` 明确完整。网页动态会话按上面的会话最终结果判断；`.partial`、`data_complete=no` 或相关错误只能作为恢复或诊断数据。
 
-complete 首先是 recorder 发布结果，不证明所有物理样本或曝光观测均已保存。默认 `allow-counted` 只对无效六轴 payload 计数，strict 遇此失败。bag 检查会话/队列/写入错误；动态 MP4 按 `imu_health_scope=callback_window` 核对窗口内样本、序号、计数差值与队列写入，不等待 producer STOP 或认证窗口外完整性。仍活跃的启动自动会话使用 `imu_health_scope=producer_session`，应用退出后另要求有效最终 health、published=observed=admitted=written>0、scan=published、record=ACK、序号连续及零 fatal/overflow/invalid/push/evidence/quiesce 异常。旧 mapper-health 字段已移除；tmst 仍独立执行 `200µs` 计算 admission，不是物理精度。`transport_complete` 仅认证 STOP 集合，不覆盖 fence 外物理尾部；两种保存模式均须按实际健康范围与载荷核对。
+`complete` 表示本次录制产出已完整发布，不证明所有物理样本或曝光观测均被保存。默认 `allow-counted` 对无效六轴载荷计数后继续，`strict` 遇到即失败。检查会话、丢弃和写入错误；MP4 按 `imu_health_scope` 判断本次窗口（`callback_window`）或完整应用会话（`producer_session`）。启动自动会话还须核对最终健康摘要、保存计数、序号连续性及错误计数，具体见下文。`transport_complete` 只反映其报告的数据范围，不证明所有物理采样均已保存。tmst 的 `200µs` 时间映射准入上限不是物理精度保证。
 
 相机图像/metadata 使用所选 observer/official realtime 触发估计或显式曝光中点估计。保存按启动 `imu_timestamp_mode` 每 burst 桥接 host MONOTONIC→REALTIME 或 tmst RAW→REALTIME；tmst 下也不覆盖原始 MONOTONIC 主机估计。bag `/imu/data` Header 与 MP4 `imu.csv` 的 `sample_realtime_ns` 是输出值。bag `/robobaton/imu/timing` JSON 和 CSV 保留模式、原始 FIFO low16 `fifo_tmst`、`sample_raw_ns`、`timestamp_uncertainty_ns`、原生 host/burst 证据、身份/来源，以及正确标注且独立的 MONOTONIC/RAW 桥基点与半宽。host 的 RAW sample 为零、样本不确定度 `UINT32_MAX`；桥不确定度与 tmst `200µs` 计算 admission 均不是物理精度。图像 CSV 仍为微秒量化组时间，exposure sidecar 保留逐路输入值。bag record time 独立读取 realtime 并保留回拨；MP4 播放仍相对/名义。共同 epoch 不代表物理同步，录制前先校时。
 
-bag timing schema `robobaton_imu_timing_v3` 与 ROS2 `/robobaton/imu/timing` 一致；bag `/robobaton/session_config` 记录 `camera_timestamp_path`、`imu_timestamp_mode`。当前默认相机 official + IMU host，可通过 [non-ROS YAML/CLI](non-ros-demo.md) 选择任一四组合，停止/重启后切换，无热切换或失败回退，均使用相同二进制与 IIO 采集/owner。每种组合均要求匹配的内核 IIO V4 capture 模块，V2/V3 不兼容，应用部署不升级模块。FSYNC 诊断通过既有 timing topic/IMU CSV 输出，无独立 sidecar 或 spidev。official 不启动 SIF MMIO observer，因此其 `500µs` 捕获窗口不再终止默认采集；按组使用实际测量的 RAW→realtime 桥括号，即使超过 observer 的 `200µs` 投影预算也不因宽度停止，不以当前时刻替代触发。有界 timing validity `0`、uncertainty `UINT32_MAX` 表示无有限精度证书，不表示图像无效或已物理同步。显式 observer 仍有严格准入和失败停止，IMU 输出桥与 TMST 合同不变。真实非法元数据、时钟读取／算术、传输、所有权及设备故障仍失败；既有 `max_skew_ns`、配组与保存准入不因此取消，不能宣称无时间相关丢组或任意负载无退出。当前默认组合保存读回与未验收范围见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`；其余三组合保存未认证，另见[数据合同](../development/data-contracts.md#imu)。
+bag timing schema `robobaton_imu_timing_v3` 与 ROS2 `/robobaton/imu/timing` 一致；bag `/robobaton/session_config` 记录 `camera_timestamp_path`、`imu_timestamp_mode`。当前默认相机 official + IMU host，可通过 [non-ROS YAML/CLI](non-ros-demo.md) 选择 observer/official 与 host/tmst 的任一组合；停止/重启后切换，无热切换或失败回退。所有组合均需兼容的配套交付系统，升级应用不会升级系统。FSYNC 诊断保存在 timing topic/IMU CSV，不生成独立 sidecar。时间戳选项不取消 `max_skew_ns`、帧组及保存完整性限制，也不提供物理同步保证。模式差异、`500µs`/`200µs` 准入上限和字段见[数据合同](../development/data-contracts.md)；已验证范围见{ref}`初版运行包与验证范围 <public-runtime-acceptance>`。
 
-bag `/cameraN/frame_metadata`、tee `camN/frames.jsonl` 和 MP4 `exposure.jsonl` 保存逐帧冻结的 `exposure`。`status=1` 是最新 ISP 观测估计，不是已证实的该帧实际曝光；`0` 是不可用，不沿用上一帧。MP4 sidecar 描述输入帧，可能多于实际编码帧，按相机及微秒量化的组触发时间对照 timestamp CSV。字段、关联键与误差边界见[逐帧曝光观测](../development/data-contracts.md#逐帧曝光观测)。
+bag `/cameraN/frame_metadata`、tee `camN/frames.jsonl` 和 MP4 `exposure.jsonl` 保存逐帧 `exposure`。`status=1` 是最新 ISP 观测估计，不是已证实的该帧实际曝光；`0` 是不可用，不沿用上一帧。MP4 sidecar 描述输入帧，可能多于实际编码帧，按相机及微秒量化的组触发时间对照 timestamp CSV。字段、关联键与误差边界见[逐帧曝光观测](../development/data-contracts.md#逐帧曝光观测)。
 
 ## 2. 进阶：版本与运行包一致性
 
 每次部署都必须复制完整 `demo/` 运行包，不能只替换 `sensor_demo` 或某一个 `.so`。
 
-在开发机的公开 non-ROS 仓库中验证运行包：
-
-```bash
-NON_ROS_ROOT="$HOME/RoboBaton_4p_demo"  # 改成实际仓库目录
-cd ${NON_ROS_ROOT}
-python3 scripts/verify_runtime_package.py demo
-```
+在开发机上，按{ref}`发布说明 <public-runtime-acceptance>`从配套源码校验公开预编译包；自行构建的包见[源码编译](../development/open-source-build.md)。
 
 在板端进入本次部署目录后验证：
 
@@ -189,7 +183,7 @@ cat VERSION
 当前四路保存路径要求：
 
 - 四颗相机全部连接；
-- ICM-42670-P SPI/FIFO 采集链路可用；INT1 仅唤醒，无通知时仍有界检查 FIFO；
+- IMU 数据持续更新，使用与应用兼容的配套交付系统；升级应用不会升级系统；
 - `cam-service` 正常运行；
 - 同一时刻没有另一个 `cam_demo` 或 `sensor_demo` 占用相机；
 - trigger 模式仅为 `vin_lpwm`。
@@ -234,7 +228,7 @@ cd ${DEMO_DIR}
 
 ROS1 bag 保存不依赖 ROS 安装。
 
-MP4 保存要求板端 PATH 中有可执行的 `ffmpeg`。运行包带有用于录制链路 frame-count 校验的 `bin/ffprobe` helper，但它不是完整的离线 `ffprobe`：
+MP4 保存要求板端 PATH 中有可执行的 `ffmpeg` 和运行包配套的 `bin/ffprobe`。后者仅满足设备录制需要，不是完整的离线 `ffprobe`：
 
 ```bash
 command -v ffmpeg
@@ -242,9 +236,9 @@ command -v ffprobe
 ffmpeg -version | sed -n '1p'
 ```
 
-任一检查失败时，不要启动 MP4 正式录制。
+任一检查失败时，不要启动 MP4 录制。
 
-板端还需可用的 `python3` 与匹配的 `libstdc++`。当前匹配的 Buildroot 镜像提供 Python `3.10.12` 和 C++/SDK 运行库，应用包不替代系统依赖。工具可用或 manifest 通过不等于所有保存路径已验收，见[当前镜像组成](../ops/system-flashing.md)。
+板端还需可用的 Python `3.10` 或更新版本及匹配的 C++/SDK 运行库。使用与应用兼容的配套交付系统，应用包不替代这些系统依赖。工具可用或 manifest 通过不等于所有保存路径均可完整运行，见[当前镜像组成](../ops/system-flashing.md)。
 
 ## 4. 参数与 YAML 优先级
 
@@ -303,7 +297,7 @@ cd ${DEMO_DIR}
 
 不要同时添加 `--record-bag` 或 `--record-frame-skip`。
 
-若配置的 final 目录或对应 `.partial` 已存在，recorder 会选择同级的带 UTC 时间戳候选目录。必须以最终日志中的：
+若配置的 final 目录或对应 `.partial` 已存在，程序会选择同级的带 UTC 时间戳目录。必须以最终日志中的：
 
 ```text
 SENSOR_MP4_RESULT path=<实际路径> configured_path=<配置路径>
@@ -357,8 +351,8 @@ success=yes
 - 四路 selected/admitted/written 各自相等且四路 written 数量一致、非零；
 - `encoded_frames_dropped=0`；
 - `imu_samples_admitted == imu_samples_written > 0`；
-- producer final-health snapshot 有效，published samples 与 consumer observed samples 相同；
-- 最终 `transport_complete=1`、record/ACK 相等，fatal/overflow/invalid/push/evidence/quiesce 为零，且样本序号连续；
+- 最终健康摘要有效，采集端 `published_samples` 与应用观测样本数相同；
+- 最终 `transport_complete=1`，报告的 record/ACK 计数相等，fatal/overflow/invalid/push/evidence/quiesce 错误计数为零，且样本序号连续；这些诊断不证明所有物理采样已保存；
 - session 中存在匹配的 `publication_receipt.json`；
 - session 目录中不存在 `.publication_incomplete` marker。
 
@@ -408,7 +402,7 @@ python3 scripts/mp4_extract.py \
 
 默认要求四路 `0,1,2,3`。不得通过 `--expected-cameras` 只选子集来把不完整源伪装为完整；完整源必须与 status/receipt 中的四路 MP4 和 timestamp inventory 精确一致。
 
-输出目录必须不存在。最终发布使用原子 no-replace，不覆盖并发创建的目录。
+输出目录必须不存在；即使转换期间有其他程序创建了同名目录，也不会覆盖。
 
 ## 7. 进阶：CLI/YAML 保存 ROS1 bag
 
@@ -436,7 +430,7 @@ cd ${DEMO_DIR}
   --record-frame-skip 1 --record-drop-min-interval 2
 ```
 
-`record-frame-skip=1` 按 recorder 收到完整 frame-set 的连续序号保存一组、跳过一组，四颗相机共享同一个决策；它不会改变 RTSP 输出帧率。主动隔组保存必须显式配合 `--record-drop-min-interval 2`；默认间隔 10 与隔组保存不兼容，启动时会拒绝冲突配置。
+`record-frame-skip=1` 按完整 frame-set 到达的连续序号保存一组、跳过一组，四颗相机共享同一个决策；它不会改变 RTSP 输出帧率。主动隔组保存必须显式配合 `--record-drop-min-interval 2`；默认间隔 10 与隔组保存不兼容，启动时会拒绝冲突配置。
 
 ### 7.2 YAML 配置启动
 
@@ -481,7 +475,7 @@ test -n "$SENSOR_DEMO_PID"
 kill -INT "${SENSOR_DEMO_PID}"
 ```
 
-发送信号后必须等待程序完成：相机 admission 关闭、consumer join、RTSP close、SC132 blocking stop、IMU stop/join、队列 drain、writer close、文件 fsync 和原子 publication。不要立即发送 `SIGKILL`，也不要在未看到最终结果前关闭电源。
+发送信号后必须等待程序完成保存并输出最终结果。不要立即发送 `SIGKILL`，也不要在未看到最终结果前关闭电源。
 
 ### 7.4 结果验收
 
@@ -499,28 +493,26 @@ success=yes
 并检查：
 
 - `image_frames_by_camera=cam0:N,cam1:N,cam2:N,cam3:N` 四路相等且 `N > 0`；
-- stop后保留最终 `IMU_RUNTIME_HEALTH`（包括失败诊断），检查状态/非零generation，核对published、consumer observed、recorder admitted/written及实际消息数；
-- 核对sequence、无效payload、overflow、fatal/push/evidence/quiesce、STOP transport及record/ACK，再比对producer/consumer/保存实际载荷；MONOTONIC与RAW不可直接相减，realtime桥允许校时回拨，不合成递增值。
+- 正常退出后保留最终 `IMU_RUNTIME_HEALTH`；有失败诊断时也应保留。检查状态、非零 `generation`、采集/观测/录制接收/写入计数，并与实际消息数对照；
+- 核对样本序号连续性、无效 payload、overflow、fatal/push/evidence/quiesce 错误，以及 `transport_complete` 和报告的 record/ACK 计数。健康摘要不能代替实际载荷检查。MONOTONIC 与 RAW 不可直接相减，realtime 允许校时回拨，不应人为改成递增值。
 - 最终路径来自 `SENSOR_BAG_RESULT path=`，不要只依赖配置路径猜测。
 
 非零退出、`published_partial`、`.partial.bag` 或 quarantine 都不是正式完整数据，但应保留用于诊断，不要自动覆盖或删除。
 
 ### 7.5 队列与写盘诊断
 
-`SENSOR_BAG_RESULT` 的 `frame_queue_*`、`encoded_queue_*`、`imu_queue_*` 给出各级容量、峰值、满队列停留时间及拒收；`encoded_queue_oldest_evicted_*` 统计为接收新帧组而淘汰的完整组。默认严格策略为 `--record-drop-min-interval 10`（YAML：`save_data.drop_min_interval`）：只在已编码、未被 writer 领取的完整组中，从旧到新选择与所有已丢组至少相距 10 组的合法候选；没有合法候选时，当前组也必须满足同一间隔才能丢弃。仍无法满足则显式停止并排空已接收数据，发布 `*.partial.bag`、记录原因并以非零退出，不放宽间隔继续丢。该保证只约束 recorder 丢组，不覆盖采集源、硬件或 IMU 丢样，也不保证高压下持续达到目标帧率。任何淘汰或拒收都不能按 complete 验收。
+`SENSOR_BAG_RESULT` 的 `frame_queue_*`、`encoded_queue_*`、`imu_queue_*` 给出容量、峰值、满队列停留时间及拒收；`encoded_queue_oldest_evicted_*` 统计为接收新帧组而丢弃的旧完整组。默认 `--record-drop-min-interval 10`（YAML：`save_data.drop_min_interval`）要求任意两次录制丢组至少相距 10 个到达序号；积压时无法满足该间隔，会停止录制并完成已接收数据的保存，输出 `*.partial.bag`、记录原因并以非零退出，不放宽间隔继续丢。该约束不覆盖采集源、硬件或 IMU 丢样，也不保证高负载下持续达到目标帧率。任何丢弃或拒收都不能按 complete 验收。
 
-每路 `/cameraN/frame_metadata` 的 `source_group_order` 是从 0 开始的 recorder frame-set 到达序号，用于比较四路保留组和计算丢组间隔；producer `group_id` 保留原值，不能用其跳号扩大间隔。`/robobaton/session_config` 记录 `drop_policy_min_group_interval`；`/robobaton/session_status` 记录 `drop_policy_stopped`、`drop_policy_stop_group_order`、`drop_policy_dropped_groups`、`drop_policy_min_observed_interval`（少于两次丢组为 0）和 `error`。策略停止时，终止序号是已录制范围的排他上界，不计为合法丢组。
-
-writer 在图像 burst 或 IMU 高水位服务点分批排空当时的 IMU backlog 快照，期间新到样本不会无限延长该轮服务。重排窗口按全部已提交顺序计界，包含尚未编码的帧；writer 已领取部分帧的组不得淘汰。
+每路 `/cameraN/frame_metadata` 的 `source_group_order` 是从 `0` 开始的录制 frame-set 到达序号，用于比较四路保留组和计算丢组间隔；源 `group_id` 保留原值，不能用其跳号扩大间隔。`/robobaton/session_config` 记录 `drop_policy_min_group_interval`；`/robobaton/session_status` 记录 `drop_policy_stopped`、`drop_policy_stop_group_order`、`drop_policy_dropped_groups`、`drop_policy_min_observed_interval`（少于两次丢组为 `0`）和 `error`。策略停止时，终止序号是已录制范围的排他上界，不计为合法丢组。
 
 丢组必须是四路整组同一决策，并记录为 `data_complete=false`。候选间隔符合策略只证明策略正确，不能将提前停止、partial 或可读回放认定为持续高压或全传感器通过。
 
-`chunk_*`、`record_*` 延迟包含 writer／缓冲写路径，不能直接等同于设备介质延迟。`dirty_kb`／`writeback_kb` 来自系统 `/proc/meminfo`；`diskstats_*_delta` 聚合 `/proc/diskstats` 全部行，可能同时包含整盘与分区重复统计，不是本次保存文件或单一挂载设备的 I/O。不要由聚合 `io_time` 推导磁盘 busy 百分比；结合实际挂载设备、最终 health 和回读载荷定位。
+`chunk_*`、`record_*` 延迟包含应用缓冲与写入耗时，不能直接等同于设备介质延迟。`dirty_kb`／`writeback_kb` 来自系统 `/proc/meminfo`；`diskstats_*_delta` 聚合 `/proc/diskstats` 全部行，可能同时包含整盘与分区重复统计，不是本次保存文件或单一挂载设备的 I/O。不要由聚合 `io_time` 推导磁盘 busy 百分比；结合实际挂载设备、最终健康摘要和回读载荷定位。
 
 
 ## 8. 查看和解包 ROS1 bag
 
-运行包包含 `bin/rosbag_info.py`（Python 标准库实现，需要板端可用的 `/usr/bin/python3`；当前匹配镜像已提供 Python `3.10.12`）。保存完成后可直接在板端查看 bag 状态：
+运行包包含 `bin/rosbag_info.py`，需要板端可用的 `/usr/bin/python3`。保存完成后可直接在板端查看 bag 状态：
 
 ```bash
 DEMO_DIR=/root/demo  # 改成实际完整运行包目录
@@ -529,7 +521,7 @@ python3 bin/rosbag_info.py /root/data/robobaton/run_30fps.bag
 python3 bin/rosbag_info.py --yaml --freq /root/data/robobaton/run_30fps.bag
 ```
 
-`--freq` 的 `frequency` 是 bag index **record time** 相邻间隔中位数的倒数，输出 `frequency_basis` 明示该基准。writer 批量写入时可远高于传感器采样率，不表示 IMU 超速或载荷损坏。当前源码新增 `--header-freq`（隐含 `--freq`）：扫描 `sensor_msgs/Imu`、`CompressedImage`、`CameraInfo` 的载荷，将 `Header.stamp` 频率另列为 `header_frequency`；同一 topic 的所有 connection 必须类型与 MD5 一致。其他类型、混合 schema 或不足两条／中位周期非正时无该数值。时间戳排序后计算相邻间隔，不能据此检查发布顺序、证明无丢样或硬件同步；扫描需要读取完整 bag，保留原 record-time 统计语义。
+`--freq` 的 `frequency` 是 bag index **record time** 相邻间隔中位数的倒数，输出 `frequency_basis` 明示该基准。批量写入时可远高于传感器采样率，不表示 IMU 超速或载荷损坏。`--header-freq`（隐含 `--freq`）读取 `sensor_msgs/Imu`、`CompressedImage`、`CameraInfo` 的 `Header.stamp`，将频率另列为 `header_frequency`；同一 topic 的所有 connection 必须类型与 MD5 一致。其他类型、混合 schema 或不足两条／中位周期非正时无该数值。时间戳排序后计算相邻间隔，不能据此检查发布顺序、证明无丢样或硬件同步；扫描需要读取完整 bag，原 record-time 统计含义不变。
 
 ```bash
 python3 bin/rosbag_info.py --yaml --header-freq /root/data/robobaton/run_30fps.bag
@@ -559,11 +551,11 @@ python3 scripts/rosbag_extract.py \
 
 两种模式的参数集合均支持 `25/30/40/50/60fps`，但不能只按帧率承诺完整保存：
 
-- H.264 MP4 复用 RTSP 编码 access unit，完整性同时受编码、存储和 IMU 最终健康约束；高负载或源端错误 可以得到 `published_partial`，即使四路 MP4 均可播放。
-- ROS1 bag 使用独立 JPEG 编码和队列，CPU、编码吞吐、存储及 RTSP 预览负载均影响丢帧；不能承诺某个帧率以下必定 complete，或高帧率只有少量丢失。
-- 改变 fps、IMU ODR、尺寸、介质或调度后，须分别核对持续四路速率、最终健康、IMU timing/桥证据及实际载荷；曝光覆盖率与容器完整性分别判断。
+- H.264 MP4 的完整性受编码、存储和 IMU 最终健康状态约束；高负载或源端错误可能得到 `published_partial`，即使四路 MP4 均可播放。
+- ROS1 bag 保存 JPEG 图像，CPU、编码吞吐、存储及 RTSP 预览负载均影响丢帧；不能承诺某个帧率以下必定 complete，或高帧率只有少量丢失。
+- 改变 fps、IMU ODR、尺寸、介质或运行负载后，须分别核对持续四路速率、最终健康、IMU timing/时钟元数据及实际载荷；曝光覆盖率与容器完整性分别判断。
 
-参数可配置或旧组成运行不认证新 IIO 组成的解码、DDS 或持续保存。原生 bag JPEG 去除私有 JPU APP9，不改变 ROS2 JPEG 插件；一种编码/保存路径不认证另一条路径。
+更换系统或运行包后，请重新检查所需的解码、DDS 和持续保存路径；一种编码或保存路径正常不保证另一条路径也正常。
 
 ## 10. 常见问题
 
@@ -583,11 +575,11 @@ python3 scripts/rosbag_extract.py \
 
 ### 输出变成 `.partial` 或退出码为 2
 
-表示 recorder 能够保留恢复数据，但完整性门未通过。保留日志、session status、receipt/marker 和数据，不要改名伪装成 complete。
+表示录制保留了恢复数据，但完整性检查未通过。保留日志、session status、receipt/marker 和数据，不要改名伪装成 complete。
 
 ### RTSP handle 三次 close 仍失败
 
-程序会以 exit 1 立即终止，避免在 SC132 callback 尚未 quiescent 时析构 callback owner。该次数据仅作恢复数据；保留日志并检查 `cam-service` 与相机应用状态，确认服务恢复后再启动下一次任务。
+程序会以退出码 `1` 终止，该次数据仅作恢复数据。保留完整错误，检查 `cam-service` 与相机应用状态；确认旧采集应用已退出、服务正常后，再启动下一次任务。不要停止 `cam-service` 或反复启动新实例来规避错误。
 
 ### 存储空间或 inode 不足
 

@@ -2,7 +2,7 @@
 
 [`RoboBaton_4p_demo`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/tree/V2_main) is the public V2 non-ROS source repository. Its combined `sensor_demo` entry provides four-camera SC132 browser preview, ICM-42670-P six-axis data/temperature, attitude preview, and ROS1 bag / H.264 MP4 recording. Standalone camera RTSP, four-channel mosaic RTSP, IMU, UART, and SocketCAN CAN examples are also included.
 
-Accepted parameters do not guarantee sustained throughput or zero loss for every path/load. Evaluate current contracts, terminal health, and actual payloads separately; old compositions do not certify IIO. See {ref}`Capability and Verification Boundaries <capability-verification-boundary>`.
+Supported parameters do not guarantee sustained throughput or zero loss under arbitrary loads. Check final outcomes and actual data separately; see {ref}`Capability and Verification Boundaries <capability-verification-boundary>`.
 
 ## 1. Directory and Runtime Package
 
@@ -31,9 +31,9 @@ Common entries:
 
 Deploy the full contents of `demo/`. The top-level `cam_demo`, `sensor_demo`, `mosaic_rtsp_demo`, `imu_reader_demo`, `serial_port_demo`, and `can_demo` are launcher scripts that set the required `LD_LIBRARY_PATH`; the real ELFs are under `bin/`.
 
-The `bin/sensor_web` service and embedded page are started and reaped by `sensor_demo`, not a standalone Demo. Browser functionality requires the complete matched runtime package containing the helper, not an individual page, ELF, or library replacement.
+Browser functionality starts with `sensor_demo`; it is not a standalone Demo. Deploy the complete matched runtime package, not an individual webpage, executable, or library.
 
-The system's `sensor_web` uses Rust/str0m and static musl `1.2.5` / mallocng; the device needs neither Rust nor Go. It provides four-camera video, IMU SSE, recording control, and application lifecycle management. Closing the page does not stop cameras, native IMU, or device recording, and guarantees neither zero process RSS nor a return to its initial value. When customizing the service implementation, follow [Deployment](../development/deployment-and-upgrade.md) to rebuild, verify, and replace the complete matched runtime package and restart the application normally. See [Source Builds](../development/open-source-build.md) for toolchain and license requirements.
+The page provides four-camera video, six-axis telemetry, recording control, and application start/stop. Closing it does not stop cameras, native IMU, or device recording, and does not guarantee zero process memory usage. For updates, follow [Deployment](../development/deployment-and-upgrade.md) to verify and replace the complete matched runtime package, then restart the application normally. For custom builds, see [Source Builds](../development/open-source-build.md).
 
 ## 2. Run the Combined Entry `sensor_demo`
 
@@ -53,14 +53,14 @@ The release system pre-flashed on the supplied board starts `sensor_demo` automa
 The non-ROS combined-entry browser workspace (English interface example). Images, values, source parameters, and recording state depend on the current device.
 ```
 
-Page assets are embedded offline, without Internet, plugins, or camera/microphone permission. Web defaults on and RTSP off. Browser video and optionally enabled RTSP share one hardware encoder per camera; native IMU acquisition is independent of browser preview.
+The page works offline without Internet, plugins, or camera/microphone permission. Web defaults on and RTSP off; both outputs can be enabled together. Native IMU acquisition is unaffected by browser preview being on or off.
 
 **Mobile interface preview**: connect a phone or tablet to the same LAN with access to the board, then open the device address above directly in its browser, without an app or SSH login. Narrow screens stack panels vertically for scrolling through four cameras, attitude, and six-axis data; tap “Click to play” if autoplay is blocked. Networking, WebRTC/H.264 decoding support, and mobile-device performance affect smoothness; smooth four-stream playback is not guaranteed on every phone. See {ref}`First Power-On <first-boot-web>` for connection steps. Web recording still saves on the board, not on the phone.
 
 **Choosing a preview network**: USB, Ethernet, and Wi-Fi clients each open the board IPv4 address for their connection. After joining the board hotspot, use `ip -4 addr show wlan0` on the board to find its address. The default `0.0.0.0` bind supports addresses configured after startup. Updated Web runtime packages offer WebRTC UDP and passive TCP candidates only on the board address that received the HTTP request; sessions do not switch interfaces automatically. After changing networks or board addresses, reopen the page at the new address. An explicit single-address bind serves only that address. Allow TCP `80` and UDP/TCP `8189`, and use only a trusted isolated network.
 UDP media leaves through the interface that owns the board address; HTTP and passive TCP still use system routing. The default limit is eight WebRTC video sessions, with up to two per camera, so three pages cannot each show all four cameras concurrently.
 
-The top-right language button shows the target language: `EN` on the Chinese page and `CH` on the English page. Chinese is the default, and the browser remembers the choice when local storage is available; switching still works within the current page when storage is blocked. It updates static text, dynamic status, and accessibility labels without reloading, recreating WebRTC/SSE/the attitude Worker, or resetting recording options, device recording, or accepted gyro bias. Reloading still restores options and clears calibration as described below, but retains a storable language preference. “在线文档 / Online Docs” opens the matching [Chinese documentation](https://4p-docs.readthedocs.io/zh-cn/4pv2.main/) or [English documentation](https://4p-doc-en.readthedocs.io/en/4pv2.main/) in a new tab. Online documentation requires Internet access; the device page and language toggle do not. Session IDs, output paths, API status codes, and raw device errors retain their original values.
+The top-right language button shows the target language: `EN` on the Chinese page and `CH` on the English page. Chinese is the default, and the browser remembers the choice when local storage is available; switching still works within the current page when storage is blocked. It updates text, dynamic status, and accessibility labels without reloading, interrupting video or telemetry, or resetting recording options, device recording, or accepted gyro bias. Reloading still restores options and clears calibration as described below, but retains a storable language preference. “在线文档 / Online Docs” opens the matching [Chinese documentation](https://4p-docs.readthedocs.io/zh-cn/4pv2.main/) or [English documentation](https://4p-doc-en.readthedocs.io/en/4pv2.main/) in a new tab. Online documentation requires Internet access; the device page and language toggle do not. Session IDs, output paths, API status codes, and raw device errors retain their original values.
 
 ### Homepage Features and Operation
 
@@ -71,15 +71,15 @@ All functionality is on **one homepage**, without switching between camera, IMU,
 | Live summary | Camera connection count, source capture state, native/preview rates, and sensor temperature; assess connection and capture states separately. |
 | Cameras | CAM1–CAM4 in a 2×2 grid, with source resolution, frame rate, and codec beside the heading; double-click an image to expand/restore it. |
 | Inertial Attitude | Coordinate-model illustration, Roll/Pitch/relative Yaw, and automatic stationary bias-estimation status; Calibrate Gyro Bias and Reset Relative Heading affect browser preview only. |
-| Raw Six-Axis Telemetry | X/Y/Z acceleration (`m/s²`), angular rate (`rad/s`), and last-second trends; native/preview rates, sample sequence, and temperature below. No GPIO/mapper counters absent from ABI6 are displayed. |
+| Raw Six-Axis Telemetry | X/Y/Z acceleration (`m/s²`), angular rate (`rad/s`), and last-second trends; native/preview rates, sample sequence, and temperature below. |
 | Recording and Saving | ROS bag or MP4, runtime/eMMC or TF; start/stop/query, device-timed duration, and written size. Expand details for the output path and final outcome. |
 | Diagnostics | Expand below the workspace for source state, per-camera browser reception/decoding, fps, and packet loss. Browser fields not reported show `unknown`. |
 
 At **≥1440px** wide (CSS pixels), cameras, attitude, six-axis telemetry, and recording form four equal-height columns. At **1100–1439px**, recording sits below the first three columns; at **768–1099px**, cameras/recording each span a row while attitude/telemetry sit side by side; below **768px**, all cards stack. Only viewports both **≥1440px** wide and **≥680px** high use a compact viewport-filling workspace with panel-internal scrolling; other windows use normal page scrolling.
 
-The video grid and expanded camera preserve the complete source aspect ratio without cropping/stretching, retaining source-image bars. Focus an image and press Enter/Space to expand/restore; `Esc` only returns to the grid, without stopping recording. If autoplay is blocked, use Click to Play on the image. CAM1–CAM4 correspond to internal `camera_id` 0–3; APIs, recording filenames, and indices still use internal IDs. Side-by-side images do not establish display synchronization or FSYNC accuracy.
+The video grid and expanded camera preserve the complete source aspect ratio without cropping/stretching, retaining source-image bars. Focus an image and press Enter/Space to expand/restore; `Esc` only returns to the grid, without stopping recording. If autoplay is blocked, use Click to Play on the image. CAM1–CAM4 correspond to `camera_id` 0–3; APIs, recording filenames, and indices use those IDs. Side-by-side images do not establish display synchronization or FSYNC accuracy.
 
-Switching languages, expanding video, or expanding/collapsing advanced options, details, or diagnostics does not recreate WebRTC, SSE, or the attitude Worker, change device recording, or clear accepted bias in the current page. **Refreshing restores browser-local recording defaults and clears attitude bias, but does not stop device recording**; query actual state after reopening. The page does not control camera resolution, frame rate, exposure, or native IMU rate; configure these startup parameters through YAML/CLI and restart the application. Current IIO V4/ABI6 provides independent FSYNC diagnostics configuration without camera-frame association.
+Switching languages, expanding video, or expanding/collapsing advanced options, details, or diagnostics does not interrupt video, telemetry, or attitude preview, change device recording, or clear accepted bias in the current page. **Refreshing restores browser-local recording defaults and clears attitude bias, but does not stop device recording**; query actual state after reopening. The page does not control camera resolution, frame rate, exposure, or native IMU rate; configure these startup parameters through YAML/CLI and restart the application. Independent FSYNC diagnostics can be configured at startup without camera-frame association.
 
 ### Web Recording Control
 
@@ -92,7 +92,7 @@ Use the homepage's always-visible Recording and Saving card to record successive
 
 The written-size counter uses decimal MB and automatically switches to GB at 1 GB, with two decimal places (1 MB = 1,000,000 B; 1 GB = 1,000,000,000 B). This only changes display units; device statistics and raw byte counts in the API remain unchanged.
 
-The native `<details>` “高级选项” (Advanced Options) section is initially closed and contains frame skipping and minimum drop interval (defaults 0 and 10 respectively); expand it when adjustments are needed. A second, initially closed “录制详情与使用说明” (Recording Details and Usage) section contains free space, dropped groups/encoded frames, final outcome, session ID, actual format/storage, device output path, integrity/cleanup, health scope, and use boundaries. **Actual errors, uncertain-command messages, and stopping/drain/remux messages always remain outside the folds** and are visible without expanding them. Invalid hidden advanced values open Advanced Options before browser `reportValidity()` displays validation feedback. Collapsing does not reset options. Choices remain local to the current page; **refresh resets them to page defaults, without persistence**.
+The “高级选项” (Advanced Options) section is initially closed and contains frame skipping and minimum drop interval (defaults 0 and 10 respectively); expand it when adjustments are needed. A second, initially closed “录制详情与使用说明” (Recording Details and Usage) section contains free space, dropped groups/encoded frames, final outcome, session ID, actual format/storage, device output path, integrity/cleanup, health scope, and use boundaries. **Actual errors, uncertain-command messages, and stopping/drain/remux messages always remain outside the folds** and are visible without expanding them. Invalid hidden advanced values open Advanced Options and display validation feedback. Collapsing does not reset options. Choices remain local to the current page; **refresh resets them to page defaults, without persistence**.
 
 To stop recording, use “停止录制” (Stop Recording) in the always-visible card, then wait for device drain and remux. Only the device's final `published_complete`, `data_complete=true`, and `cleanup_complete=true` establish complete publication for that session; expand Recording Details and Usage to inspect the final outcome and integrity fields. Cameras, IMU, and preview continue after recording stops, allowing another session.
 
@@ -102,7 +102,7 @@ TF must actually be mounted at `/mnt/sdcard`. A missing/unmounted card explicitl
 
 CLI/YAML `save_data.save_path` and its default `/root/demo/save_mp4/` are unchanged. Existing data stays in its original directory, without automatic moves or deletion. Fixed directories retain the existing symlink security checks; symlinks cannot bypass path constraints.
 
-Closing the browser or losing the network does not stop recording; reopen the page and query actual state. A command timeout does not establish nonexecution: do not blindly retry. Recording/storage failures end that session with failure or partial status; source failures still stop through the failure path. Saving consumes native IMU, not browser-decimated/attitude-filtered data. Dynamic MP4 health is scoped to `callback_window`, not whole-producer final health after shutdown. Startup `--record-bag`, `--record-mp4-dir`, and YAML `save_data` automatic recording remain available. Web can request a stop, but see {ref}`Saving Data <startup-mp4-web-stop>` for the complete-publication limit when stopping startup-auto MP4 early.
+Closing the browser or losing the network does not stop recording; reopen the page and query actual state. A command timeout does not establish nonexecution: do not blindly retry. Recording/storage failures end that session with failure or partial status; source failures can still stop acquisition. Saving uses native IMU, not browser-decimated/attitude-filtered data. Dynamic MP4 health scope `callback_window` covers only that recording, not losslessness across the whole application session. Startup `--record-bag`, `--record-mp4-dir`, and YAML `save_data` automatic recording remain available. Finalize startup-auto MP4 by normal application shutdown, not early Web stop; see {ref}`Saving Data <startup-mp4-web-stop>`.
 
 **There is no authentication.** LAN users who can reach the device can start disk writes or stop recording; Origin checks are not user authentication. Use only a trusted isolated LAN, never the Internet or an untrusted network. Updates require a matched runtime rebuild and normal application restart, not a standalone webpage or ELF replacement.
 
@@ -112,20 +112,20 @@ Observe cameras, IMU telemetry, and saving separately. If the page opens without
 
 - Axes are device-frame X/Y/Z in `m/s²` and `rad/s`, not attitude angles. Preview is limited to `50Hz` without changing native sampling/saving; deliberate extraction is not source loss. No fresh telemetry for `500ms` marks stale; preview sequence gaps alone cannot establish source loss. Side-by-side playback does not establish display or camera/IMU synchronization; trends are not for spectra/calibration.
 - Trends show a fixed **1-second** window without a window selector. Acceleration and angular rate have separate charts; X/Y/Z share the time axis and vertical scale within each chart. Vertical limits automatically follow all three axes in the current window, with labeled numeric ticks and absolute raw values in the title's acceleration `m/s²` / angular-rate `rad/s` units. Horizontal ticks show seconds relative to browser now. There is no averaging or gravity/bias subtraction. Receive gaps over `250ms` break the trace without extrapolation. Only the bounded preview changes, not sampling, saving, attitude, or connections. Compact desktop overflow scrolls inside the telemetry panel.
-- The trend explanation row below the telemetry heading is removed. Charts reduce left-side panel whitespace and reserve vertical-axis space from measured tick-label widths, keeping complete labels without cropping video or traces.
-- The attitude card fuses dedicated ≤50Hz six-axis inputs into a quaternion in a browser Web Worker, showing Roll/Pitch/relative Yaw and positive device axes. The device only filters before decimation, without computing attitude or bias. SSE adds `attitude_accel_mps2` / `attitude_gyro_rps`; raw six-axis fields, native sampling, telemetry rate, saving, and public ABI are unchanged. Worker failure shows an explicit state while six-axis/video continue. See below for stationary gyro-bias calibration and accuracy limits.
-- Hardware decoding depends on the browser, OS, drivers, and concurrent decoder resources. Missing diagnostics show `unknown`; a GPU or capability hint does not replace observed Video Decode evidence. This feature is included in the initial runtime package; default-mode board acceptance does not cover every browser, two-computer steady state, or GPU.
+- Trend charts retain complete tick labels; when space is limited, scroll inside the telemetry panel without cropping video or traces.
+- The attitude card uses filtered six-axis inputs at up to `50Hz`, showing Roll/Pitch/relative Yaw and positive device axes. Raw six-axis displays, native sampling, and saved data are unchanged. Unavailable attitude shows an explicit state while six-axis/video can continue. See below for stationary gyro-bias calibration and accuracy limits, and [Data Contracts](../development/data-contracts.md#web-attitude-preview-inputs) for preview input fields.
+- Hardware decoding depends on the browser, OS, drivers, and available decoder resources. `unknown` means the browser has not reported the decoding method; compatibility with every browser or client load is not guaranteed.
 - There is no authentication; any reachable user may view video/IMU. Use only a trusted isolated LAN. HTTP assets, signaling, and telemetry lack transport authenticity, and SRTP does not protect HTTP signaling. Internet/untrusted-network use requires a separate HTTPS/authentication/access-control setup.
 
 ### Attitude Preview and Stationary Gyro-Bias Calibration
 
-The device processes every native sample before decimation through four cascaded one-pole low-pass stages on all six axes. Each pole is `min(10Hz, telemetry limit×0.2, source rate×0.2)`, with about 64ms low-frequency group delay at the default 800→50Hz. This reduces high-frequency vibration aliasing, not an angular-rate deadband. Integration and bias means use filtered inputs; stationary-quality checks still use raw axes so filtering cannot conceal strong vibration. Raw values and traces are unchanged. Non-increasing time, a sequence reset, or a native-sample gap over 100ms reseeds the filter; invalid input makes attitude fields unavailable, without extrapolating missing samples. See [Data Contracts](../development/data-contracts.md#web-attitude-preview-inputs).
+Attitude preview uses low-pass filtering to reduce high-frequency vibration aliasing. At the default `800→50Hz`, low-frequency delay is about `64ms`, so motion response is not the native sampling response. Raw values and traces are unchanged, stationary checks still reject strong vibration or invalid data, and missing samples are not extrapolated. See [Data Contracts](../development/data-contracts.md#web-attitude-preview-inputs) for fields and time-continuity semantics.
 
-World +Z is up, and attitude initializes from current gravity. Both raw and filtered acceleration must pass the gravity band for tilt correction; otherwise only gyros integrate. On first use, after a new source session, or after a page reload, keep the **actual device completely stationary**. The Worker automatically initializes three-axis gyro bias after about **3 seconds** of continuous low-motion, gravity-consistent telemetry, without requiring a button click. It checks a minimum sample count, continuous timestamps, gravity/angular-rate magnitude, accelerometer/gyro variance, and first-versus-last segment changes in both accelerometer and gyro means. Detected motion, strong vibration, sparse data, or timestamp gaps reset the candidate window; no learning occurs during detected motion.
+World +Z is up, and attitude initializes from current gravity. Tilt correction is limited when motion acceleration falls outside the gravity range. On first use, after a new source session, or after a page reload, keep the **actual device completely stationary**. The page automatically initializes three-axis gyro bias after about **3 seconds** of continuous stable telemetry, without requiring a button click. Detected motion, strong vibration, sparse data, or timestamp gaps restart the stationary wait; no learning occurs during detected motion.
 
 Once bias is known, automatic updates require a complete approximately 3-second stationary window whose **mean residual angular-rate vector magnitude is ≤0.002 rad/s (about 0.11°/s)**, with the same quality checks. Exponential tracking with a **6-second time constant** follows gradual bias changes; accepting an automatic estimate does not re-zero heading or jump attitude. After temperature changes, stationary dwell allows tracking, or you can manually re-estimate bias.
 
-With known bias, raw mean residual angular rates are also checked over approximately 1-second sections and the final partial section, so filter latency cannot hide a turn beginning near the end. Excessive noise defers tracking updates rather than freezing heading. Invalid six-axis, attitude-input, or time fields discard partial automatic windows and interrupt manual calibration while retaining accepted bias within the same session.
+Excessive noise defers automatic tracking updates rather than freezing heading. Invalid six-axis, attitude-input, or time fields interrupt unfinished automatic estimation and manual calibration while retaining accepted bias within the same session.
 
 Attitude status text indicates waiting/collection progress for automatic stationary estimation and estimated/tracking states. These states describe the checks, not proof of actual stillness or absolute-heading accuracy. Yaw remains relative only; see the accuracy limits below.
 
@@ -135,13 +135,13 @@ The “静置校准零偏” (Calibrate gyro bias while stationary) button remai
 2. Click “静置校准零偏” (Calibrate gyro bias while stationary), then keep the device stationary for about **3 seconds**, until the page reports success or rejection.
 3. If motion, instability, or sparse data rejects the attempt, keep the device still, wait for stable telemetry, and retry. Strong vibration can also cause rejection. Failure does not replace any previously accepted bias.
 
-Manual calibration likewise checks gravity/angular-rate magnitude, a minimum sample count, continuous timestamps, accelerometer/gyro variance, and first-versus-last segment mean changes. A rejected manual attempt preserves known bias. **Every quaternion integration step subtracts accepted three-axis bias first; there is no stationary Yaw freeze, hard angular-rate deadband, or display-only damping.** Automatic tracking adjusts bias only after a complete qualifying window, rather than directly zeroing small angular rates.
+Manual re-estimation likewise requires continuous stable stationary data; a rejected attempt preserves known bias. **Attitude compensates for accepted three-axis bias, but does not freeze stationary Yaw or directly zero small angular rates.** Automatic tracking updates bias only after a complete qualifying stationary window.
 
 “Reset relative heading” reinitializes attitude from current gravity without zeroing tilt and retains accepted bias in the same application session. After `500ms` without valid attitude, the model freezes; reconnection, non-increasing timestamps, or gaps over `250ms` realign it. Time discontinuities cancel incomplete candidate windows/manual calibration and reinitialize attitude, but preserve accepted bias within the same source session. A new source session or page reload clears bias, which is automatically re-estimated after another approximately 3-second stationary dwell.
 
 Six-axis data cannot fully distinguish bias from steady slow rotation: automatic tracking may absorb slow residual rotation below the threshold above. Initial estimation and manual calibration likewise require actual stillness; quality checks alone cannot establish it, and neither perfect motion detection nor preservation of arbitrarily slow motion is guaranteed. After calibration, genuine rotation ≥0.005 rad/s (about 0.29°/s) must remain measurable rather than being removed as bias. Without an external heading reference such as a magnetometer, Yaw is unobservable and still drifts. No absolute or drift-free heading is provided. This is not for navigation or a replacement for full sensor calibration. Motion acceleration, vibration, residual bias, and telemetry extraction affect accuracy; this is preview only.
 
-The system includes the Web dashboard and attitude preview. Developers changing this implementation should rebuild `sensor_demo`, the `sensor_web` helper containing the embedded page/Worker, and the full runtime package, then replace the package as a matched set and restart the application normally. See {ref}`Initial Runtime Package and Verified Scope <public-runtime-acceptance>` for accepted board scope, without extending it to every browser or client load.
+After modifying Web or attitude-preview sources, follow [Source Builds](../development/open-source-build.md) to rebuild and update the complete matched runtime package, then restart the application normally.
 
 After an application update, verify versions and configuration against the runtime inventory.
 
@@ -166,25 +166,25 @@ The following are independent startup examples. First exit the previous foregrou
 
 ```bash
 ./sensor_demo --no-web --rtsp    # RTSP only, preserving ports/path
-./sensor_demo --web --rtsp       # both outputs, still one encoder per camera
+./sensor_demo --web --rtsp       # enable Web and RTSP together
 ./sensor_demo --no-web --no-rtsp  # no network outputs; saving remains independent
 ./sensor_demo --web-port 8080    # explicit alternate HTTP port, use IP:8080
 ```
 
-- Default HTTP uses TCP `80`; WebRTC media uses UDP/TCP `8189`. Allowing HTTP alone does not establish media reachability. Disabled RTSP creates no internal/loopback RTSP service; enabled RTSP retains its ports/path. Defaults for `cam_demo`, mosaic demo, and ROS2 do not change.
-- `rtsp.bps/codec` are shared encoding parameters. Web video supports H.264 only: H.265 shows unsupported without transcoding, while HTTP/IMU may continue. MP4, bag, and tee are independent of network switches. With both off and no encoded-save consumer, VENC is not started; camera and IMU acquisition remain active.
+- Default HTTP uses TCP `80`; WebRTC media uses UDP/TCP `8189`. Allowing HTTP alone does not establish media reachability. Enabled RTSP retains its ports/path. Defaults for `cam_demo`, mosaic demo, and ROS2 do not change.
+- `rtsp.bps/codec` apply to both Web and RTSP. Web video supports H.264 only: H.265 shows unsupported without transcoding, while HTTP/IMU may continue. MP4, bag, and tee are independent of network switches. Camera and IMU acquisition remain active with both network outputs off.
 - Port conflicts, Web exit, and slow clients degrade only Web without taking over services, using hidden RTSP fallbacks, or relaxing save integrity. Source failures retain the existing failure policy. Network recovery creates a new session and waits for a real keyframe; a frozen picture alone does not establish source failure.
-- If the UDP send buffer is temporarily unavailable, only the encrypted packet not yet submitted is retried, within the original frame deadline. On expiry, only the affected session drops the frame and waits for the next real IDR; persistent network loss can still trigger reconnection.
-- Closing a spare passive TCP ICE connection does not terminate another selected media connection; closing the active connection can still trigger reconnection. Each RTC admits at most 64 distinct remote protocol/address endpoints over its lifetime. The limit rejects only new endpoints without evicting admitted endpoints or other sessions. This is not a capacity promise for 64 browser pages or a guarantee of reconnect-free, indefinitely lossless playback.
+- Network congestion can drop affected preview frames while waiting for the next keyframe; persistent unreachability can trigger reconnection without changing device recording.
+- Closing a spare connection does not affect a media connection still in use; closing the active connection can trigger reconnection. Each WebRTC session accepts at most 64 distinct remote protocol/address endpoints. At the limit it rejects new endpoints without evicting accepted endpoints or other sessions. This does not mean 64 browser pages are supported or guarantee reconnect-free, indefinitely lossless playback.
 
 On exit it prints an IMU summary:
 
 ```text
 SENSOR_IMU_RESULT samples=... invalid=... timestamp_duplicates=... timestamp_regressions=... set_odr_hz=... timestamp_hz=... acquisition_hz=... acquisition_valid=...
 ```
-Camera realtime and saving/ROS2 bridges follow wall-clock steps; standalone IMU CLI statistics use native MONOTONIC. Do not mix these contracts. Inspect sequences, final IIO health, and actual payloads; assigned-timestamp frequency is not acquisition/integrity proof.
+Camera realtime and saving/ROS2 output times follow wall-clock steps; standalone IMU CLI statistics use native MONOTONIC. Do not mix these contracts. Inspect sequences, final health summaries, and actual payloads; assigned-timestamp frequency is not acquisition/integrity proof.
 
-`--imu-sample-drop-policy allow-counted` is the default: invalid six-axis payloads are counted and dropped while acquisition continues; `strict` fails on invalid payloads. Inconsistent identity, scan, timing evidence, or hardware errors stop both policies. Host has no physical-error bound; tmst applies a `200µs` computational mapping-admission limit, not a physical-accuracy guarantee. `--imu-start-order camera-first|imu-first` controls startup order, default `camera-first`, without changing the timestamp contract.
+`--imu-sample-drop-policy allow-counted` is the default: invalid six-axis payloads are counted and dropped while acquisition continues; `strict` fails on invalid payloads. Inconsistent device, data-format, or timing diagnostics and hardware errors stop both policies. Host has no physical-error bound; tmst's `200µs` time-mapping admission limit is not a physical-accuracy guarantee. `--imu-start-order camera-first|imu-first` only controls startup order, default `camera-first`, without changing the timestamp contract.
 
 (non-ros-yaml)=
 ## 3. YAML Configuration
@@ -236,8 +236,8 @@ Boundaries:
 - `camera.width` / `camera.height` support `1280x1088` (default), `640x480`, `720x480`, `1280x720`, either axial orientation; other values are rejected before the camera starts.
 - The full four-camera path is fixed to four channels; single-sensor diagnostics use `cam_demo --camera-id`.
 - The non-ROS public frame-rate set is 25/30/40/50/60fps; default `30`, other values rejected before the camera starts.
-- `camera.auto_exposure` is a boolean, default `true`: ignore the exposure duration and preserve the SDK tuning's automatic-exposure policy. Set `false` to use `camera.exposure_time_us` (default `2000`): each enabled camera enters ISP `HBN_ISP_MODE_MANUAL`, with analog, sensor digital, and ISP gains fixed to `1x` for repeatable calibration.
-- `camera.exposure_time_us` must be an integer in `1..4294967295` microseconds; zero, negatives, fractions, overflow, and trailing text are rejected. Divide by `1000000` for SDK seconds; the SDK/profile limits the usable range, and configuration failure fails startup without silently reverting to auto. Settings are startup-only: stop and restart after changes.
+- `camera.auto_exposure` is a boolean, default `true`: ignore the exposure duration and use automatic exposure. Set `false` to use `camera.exposure_time_us` (default `2000`), with gains fixed to `1x` on each camera for capture requiring fixed exposure settings.
+- `camera.exposure_time_us` must be an integer in `1..4294967295` microseconds; zero, negatives, fractions, overflow, and trailing text are rejected. The matched system limits the usable range, and configuration failure fails startup without silently reverting to auto. Settings are startup-only: stop and restart after changes.
 - `camera.test_exposure_midpoint` defaults to `false`; set `true` and restart `sensor_demo` to use estimated exposure-midpoint image timestamps: trigger time plus half exposure duration. An explicit YAML value overrides `SC132_TEST_EXPOSURE_MIDPOINT`; files omitting the field preserve the environment setting (off when unset). IMU stamps and bag record time are unchanged. Use the image `header.stamp` for ROS1 bag alignment; do not add half exposure again. Unavailable exposure stops acquisition; this is not a calibrated actual midpoint. See {ref}`Data Contracts <test-exposure-midpoint>`.
 - `rtsp.codec` supports `h264` and `h265`.
 - `web.enabled` and `rtsp.enabled` are independent; CLI `--web/--no-web` and `--rtsp/--no-rtsp` take precedence. Limits are 2 video readers per camera, 8 globally, and 2 SSE subscriptions. `imu_push_hz` is `1..50`, without inventing samples at low ODR. Settings apply at application restart; there are no browser hardware controls.
@@ -256,11 +256,11 @@ camera:
   exposure_time_us: 2000
 ```
 
-The library reads `SC132_AUTO_EXPOSURE=1|0` and decimal `SC132_EXPOSURE_TIME_US` at frame-set startup. Explicit or default `sensor_demo` YAML options always override inherited environment values. Manual exposure is independent of `camera.test_exposure_midpoint`: timestamp formulas and the C ABI are unchanged, without certifying applied-frame identity or a physical exposure midpoint. See the {ref}`Manual Exposure Contract <manual-exposure>`.
+Camera acquisition supports startup environment variables `SC132_AUTO_EXPOSURE=1|0` and decimal `SC132_EXPOSURE_TIME_US`. Explicit or default `sensor_demo` YAML options always override inherited environment values. Manual exposure is independent of `camera.test_exposure_midpoint`, without changing the timestamp mode or certifying applied-frame identity or a physical exposure midpoint. See the {ref}`Manual Exposure Contract <manual-exposure>`.
 
 ### Four Timestamp Combinations
 
-The same binary and the same kernel IIO reads/owner serve all four combinations; only the timestamp axes change. Run one command at a time and exit normally before selecting another:
+All four combinations use the same application, changing only the camera and IMU timestamp selections. Run one command at a time and exit normally before selecting another:
 
 ```bash
 ./sensor_demo --camera-timestamp-path observer --imu-timestamp-mode host
@@ -278,9 +278,9 @@ For YAML use, choose one row and set the two top-level keys in `config/sensor_co
 | Observer + host (explicit diagnostic/precision) | `observer` | `host` |
 | Observer + sensor TMST (explicit diagnostic/precision) | `observer` | `tmst` |
 
-Camera consumers set `SC132_TIMESTAMP_PATH` explicitly before startup; direct library use also defaults to `official` when unset. Official uses same-frame RAW IRQ `timestamps − (tv − trig_tv) × 1000` (AON microsecond delta converted to ns), never starting the SIF MMIO observer, so scheduling overruns of its `500µs` window no longer terminate default capture. Each group uses the actually measured RAW-to-realtime bridge bracket even when wider than observer's `200µs` projection-admission budget, without stopping solely for bracket width or substituting current time for the trigger. Official bounded timing validity `0`/uncertainty `UINT32_MAX` certify no finite accuracy; they mean neither invalid imagery nor physical synchronization. Explicit observer is a diagnostic/precision option retaining strict `500µs` SIF capture admission, `200µs` output-projection admission, and fatal failures. Host preserves MONOTONIC with unknown physical error; tmst unwraps kernel-owned FIFO/UI transition evidence into bounded affine RAW sample time with unchanged `200µs` computational admission, not physical accuracy. IMU output-bridge contracts are unchanged. Actual invalid metadata, clock-read/arithmetic, transport, ownership, and device failures still fail. Availability-first does not guarantee arbitrary-load no-exit operation. Independent FSYNC diagnostics are available; no mode restores spidev or automatic fallback. See [Data Contracts](../development/data-contracts.md).
+For direct camera-library use, select `SC132_TIMESTAMP_PATH=official|observer` before startup; the default when unset is `official`. Official provides a same-frame trigger-time estimate. Bounded timing validity `0` and uncertainty `UINT32_MAX` mean unknown accuracy, not invalid imagery or physical synchronization. Explicit observer is a diagnostic/precision option with a `500µs` capture-window limit and `200µs` output-projection admission limit; exceeding them stops capture. These limits do not terminate official capture. Host retains a MONOTONIC host-time estimate with unknown physical error. Tmst additionally provides mapped RAW sample times while retaining the original MONOTONIC values; its `200µs` mapping-admission limit is not a physical-accuracy guarantee either. Invalid timing information, device faults, and transport failures still fail, without automatic fallback or a guarantee of arbitrary-load no-exit operation. All combinations provide independent FSYNC diagnostics, not automatic camera-frame association. See [Data Contracts](../development/data-contracts.md) for fields and clock domains.
 
-**Prerequisite for every pair:** a matching kernel IIO V4 capture module must already be bound. V2/V3 are incompatible even for host; app deployment does not upgrade it. See {ref}`Initial Runtime Package and Verified Scope <public-runtime-acceptance>` for current default official + host capture, recording, stress, and reboot acceptance. The other three pairs and arbitrary-duration operation remain unverified.
+**System prerequisite for every pair:** use a delivered system compatible with this runtime package; updating the application does not upgrade the system. Check the runtime package and configuration before startup and confirm fresh IMU data afterward. For reported incompatibility, retain the complete error and consult [Compatibility](../getting-started/product-and-compatibility.md). Supported combinations do not establish every load or duration as verified; see {ref}`Initial Runtime Package and Verified Scope <public-runtime-acceptance>`.
 
 (non-ros-save)=
 
@@ -296,7 +296,7 @@ cd /root/demo
 ./sensor_demo --record-bag /root/save_demo/record.bag
 ```
 
-MP4 saving reuses each camera's hardware-encoded H.264 access units, without requiring RTSP network output, and saves four videos plus IMU CSV:
+MP4 saves four H.264 videos and IMU CSV without requiring RTSP network output:
 
 ```bash
 cd /root/demo
@@ -348,7 +348,7 @@ Trigger mode status:
 |---|---|
 | `vin_lpwm` | The only supported mode, VIN LPWM hardware triggering; other values are rejected. |
 
-Limits: `--width/--height` accepts `1280x1088` (default), `640x480`, `720x480`, `1280x720`, either axial orientation; other combinations are rejected; scaling is performed by `libsc132` VSE hardware full-frame stretch and does not change the FOV. `--rotate 180` supports only `30fps`, not `25fps`, `40fps`, `50fps`, or `60fps`. The external NV12/RTSP canvas keeps width/height unchanged under rotation `0/180` (e.g. `1280x1088`, `640x480`) and swaps them under `90/270` (e.g. `1088x1280`, `480x640`). Camera, RTSP, ROS1 bag, and H.264 MP4 share the same `25/30/40/50/60fps` public frame-rate set.
+Limits: `--width/--height` accepts `1280x1088` (default), `640x480`, `720x480`, `1280x720`, either axial orientation; other combinations are rejected. Scaling covers the full image without changing the FOV. `--rotate 180` supports only `30fps`, not `25fps`, `40fps`, `50fps`, or `60fps`. The external NV12/RTSP canvas keeps width/height unchanged under rotation `0/180` (e.g. `1280x1088`, `640x480`) and swaps them under `90/270` (e.g. `1088x1280`, `480x640`). Camera, RTSP, ROS1 bag, and H.264 MP4 share the same `25/30/40/50/60fps` public frame-rate set.
 
 Default four-channel RTSP:
 
@@ -379,7 +379,7 @@ Run only one `cam_demo` at a time. This mode is for isolating a single sensor, F
 
 ## 6. Four-Channel Mosaic RTSP (mosaic_rtsp_demo)
 
-`mosaic_rtsp_demo` composites four SC132 `1280x1088` NV12 frame-sets in CPU into one `2560x2176` hbmem NV12 DMA output buffer and outputs fixed H.264 RTSP through `libprrtsp.so`'s external-NV12 input, avoiding a full-frame copy by PRRTSP.
+`mosaic_rtsp_demo` combines four SC132 `1280x1088` images into one `2560x2176` image and outputs a fixed H.264 RTSP stream.
 
 ```bash
 cd /root/demo
@@ -406,7 +406,7 @@ queue_full_drop=... invalid_group=... copy_failure=... send_failure=...
 retain_release_balance=... copy_duration_avg_ms=... send_duration_avg_ms=...
 ```
 
-- `retain_release_balance=0` means all cross-thread retained SC132 frames were returned, with no frame leak.
+- `retain_release_balance=0` means no frames remain unreturned at exit; retain logs for investigation if nonzero.
 - `queue_full_drop`, `invalid_group`, `copy_failure`, `send_failure` equal to `0` means no queue drops, no invalid frame groups, and no compositing or send failures during the run.
 - `copy_duration_avg_ms`, `send_duration_avg_ms` are the per-frame average times for compositing and RTSP sending, used to judge headroom at a given fps.
 
@@ -429,11 +429,11 @@ It prints sampled records at `10Hz` by default; the program still consumes all I
 ./imu_reader_demo --print-metrics
 ```
 
-After normal stop, `imu_reader_demo` emits one `IMU_RUNTIME_HEALTH final=yes` record with session validity, producer/consumer sample counts, output drops, and final acquisition diagnostics. Samples and the final record use best-effort nonblocking output; a missing summary does not establish healthy completion. `--print-rate-hz 0` disables sample printing, not the final record. See [Data Contracts](../development/data-contracts.md#imu) for field interpretation.
+After normal stop, `imu_reader_demo` emits one `IMU_RUNTIME_HEALTH final=yes` record with session validity, acquired and application-received sample counts, output drops, and final acquisition diagnostics. Log output is best-effort; a missing summary does not establish healthy completion. `--print-rate-hz 0` disables sample printing, not the final record. See [Data Contracts](../development/data-contracts.md#imu) for field interpretation.
 
 Key fields:
 
-- `sample_monotonic_ns`: kernel-assigned MONOTONIC host estimate, retained without Unix conversion by standalone CLI; `sample_seq` is the sequence. `TIME_BASE domain=monotonic` declares the native clock.
+- `sample_monotonic_ns`: MONOTONIC host-time estimate, retained without Unix conversion by standalone CLI; `sample_seq` is the sequence. `TIME_BASE domain=monotonic` declares the native clock.
 - `timestamp_mode`, `fifo_tmst`, `sample_raw_ns`, `timestamp_uncertainty_ns`: mode and raw FIFO low16; host leaves RAW sample zero and uncertainty `UINT32_MAX`, tmst adds mapped RAW sample and computational uncertainty without replacing MONOTONIC. Standalone output never converts either mode to Unix time.
 - `accel_mps2`: acceleration in `m/s^2`.
 - `gyro_rps`: angular velocity in `rad/s`.
@@ -443,10 +443,10 @@ V2 `accel_mps2` outputs `[X, Y, Z]`; PCB orientation and signs still need six-fa
 
 The library, standalone demos, and checked-in default YAML all use `800Hz`; explicit CLI values can override YAML. Distinguish supported rates, defaults, and the actual configuration after site-specific changes.
 
-The kernel IIO V4 driver owns IMU SPI/INT1; the older V2/V3 modules are incompatible. Discover the unique `icm42670-capture` instance and validate its control node without fixed device numbers. Buffer defaults to4096, API accepts powers of two in256..8192; watermark1 and seven native ODRs. Both modes use this same capture path, with independent FSYNC diagnostics and without userspace SPI/spidev or automatic fallback.
+IMU buffer capacity defaults to `4096` and accepts powers of two from `256..8192`; watermark is fixed at `1`. Both timestamp modes support the seven native rates above and independent FSYNC diagnostics. Use a delivered system compatible with the application, without mixing system components from other sources.
 
 
-Realtime scheduling requires camera `observer` `SCHED_FIFO/60` (not started in `official`), IMU owner `SCHED_FIFO/20`, and consumers `SCHED_RR/3`. Failure rejects startup without automatic IRQ/debug/realtime-quota changes. The observer window remains `500µs`; official has unknown physical error. Neither IMU mode guarantees physical accuracy or zero loss.
+If permissions or system configuration prevent startup, retain the complete error and check the matched system and runtime permissions. Do not change interrupt or system scheduling settings yourself. Timestamps guarantee neither physical accuracy nor zero sample loss.
 
 ## 8. Serial Demo
 
@@ -467,7 +467,7 @@ The default configuration is `/dev/ttyS1`, `115200`, `txrx`. Common examples:
 ./serial_port_demo --port /dev/ttyS7 --mode echo --baud 115200
 ```
 
-The UART signal-exit fix covers RX waits only: `SIGINT`/`SIGTERM` exits normally and restores serial settings, other signals do not extend the RX deadline, and genuine I/O errors remain failures. This does not establish every UART mode or hardware reliability.
+While waiting for serial reception, `SIGINT` or `SIGTERM` exits normally and restores serial settings. Other signals do not extend the receive timeout, and I/O errors report failure.
 
 ## 9. Verification Suggestions
 
@@ -496,11 +496,11 @@ cd /root/demo
 ./start_sensor_demo.sh status     # view autostart and running status
 ```
 
-The system entry `/etc/init.d/S98sensor_demo_autostart` calls this package's `--boot` directly. It reads `enabled`/`disabled` from system-partition `/etc/4p/sensor-demo-autostart`, defaulting to enabled when absent; malformed state, symlinks, or unsafe permissions refuse startup. `enable`/`disable` write the policy atomically, without editing `/userdata/startup.sh` or reading old registration markers. Legacy calls to this script's `--boot` obey the new policy too, without modifying other application commands. Normal reboot retains choices; reflashing system restores image defaults. Boot uses package `config/sensor_config.yaml`; edits apply at next startup. Wi-Fi has an independent entry.
+`enable`/`disable` manage boot autostart without affecting other applications. Normal reboot retains the choice; reflashing the system restores image defaults. Boot uses package `config/sensor_config.yaml`; edits apply at next startup. Wi-Fi has independent configuration. If damaged configuration or unsafe permissions prevent startup, retain the error and inspect the configuration rather than bypassing safety checks.
 
-`stop`/`restart` identify this package's `bin/sensor_demo` and `bin/sensor_web` through `/proc/<pid>/exe`, using Linux pidfds to bind process identity; same-named processes from other directories are outside their scope. `stop` sends `SIGINT` only to the main process, which finalizes recordings, releases resources, and reaps the Web child. Stopping an already stopped program succeeds. The default wait is at most 1800 seconds; set `SENSOR_DEMO_STOP_TIMEOUT_S` to a positive number of seconds to adjust it. A timeout returns nonzero without force-killing; `restart` does not launch a replacement after stop failure. Runtime management requires Linux with pidfd support and Python 3.10 or newer.
+`stop`/`restart` manage only this runtime package's applications; same-named processes from other directories are outside their scope. `stop` shuts down normally and waits for recording finalization, resource release, and the Web service to exit. Stopping an already stopped program succeeds. The default wait is at most `1800` seconds; set `SENSOR_DEMO_STOP_TIMEOUT_S` to a positive number of seconds to adjust it. A timeout returns nonzero without force-killing; `restart` does not launch a replacement after stop failure. Use the matched delivered system and Python `3.10` or newer.
 
-`restart` uses the package's `config/sensor_config.yaml`, not the previous command-line arguments. Background output defaults to `/userdata/sensor_demo_autostart.log`; override it with `SENSOR_DEMO_LOG_FILE`. Success requires all selected cameras and IMU data counters to advance continuously for at least 5 seconds. The startup health deadline defaults to 30 seconds; change it with `SENSOR_DEMO_START_TIMEOUT_S`. A private process channel reports progress independently of Web and log files; it does not certify WebRTC connectivity or long-term stability. On startup failure the launcher requests a normal stop of its new child and waits for cleanup without force-killing it. `stop`/`restart` do not change autostart registration or stop/restart `cam-service`; do not run them concurrently with manually launched camera applications.
+`restart` uses the package's `config/sensor_config.yaml`, not the previous command-line arguments. Background output defaults to `/userdata/sensor_demo_autostart.log`; override it with `SENSOR_DEMO_LOG_FILE`. Success requires all selected cameras and IMU data counters to advance continuously for at least `5` seconds. The startup health deadline defaults to `30` seconds; change it with `SENSOR_DEMO_START_TIMEOUT_S`. This does not certify WebRTC connectivity or long-term stability; still check the page and actual data. On startup failure the launcher requests a normal stop of its new process and waits for cleanup without force-killing it. `stop`/`restart` do not change autostart settings or stop/restart `cam-service`; do not run them concurrently with manually launched camera applications.
 
 Boot autostart and `restart` override YAML with `--print-rate-hz 0`, disabling high-rate IMU sample blocks, including their metrics, while retaining startup information, errors, recording results, and final health summaries. Native IMU sampling, browser telemetry, and saved data are unchanged. Foreground `./sensor_demo` and argument-free `./start_sensor_demo.sh` still use YAML print settings. For detailed output, first stop the background instance gracefully, then run `./sensor_demo --print-rate-hz 10 --print-metrics` in the foreground. Logs remain append-only: existing logs are not cleared and no size limit is imposed.
 
@@ -508,11 +508,11 @@ Boot autostart and `restart` override YAML with `--print-rate-hz 0`, disabling h
 
 ## 11. CAN Demo
 
-`can_demo` uses Linux SocketCAN `CAN_RAW` on network devices registered by the TCAN4550 driver. Classical CAN is the default (`0..8` payload bytes); `--fd` explicitly enables CAN FD transmission (up to `64` bytes) or mixed classical/FD reception. Both formats support 11-bit standard and 29-bit extended IDs. Classical CAN can receive remote frames; FD has no remote frames. Error-frame subscriptions and automatic replies are not supported. The program does not directly access SPI or change device tree, GPIO, bitrate, or interface state, and does not depend on camera/IMU runtime libraries or `cam-service`.
+`can_demo` uses configured CAN interfaces through Linux SocketCAN. Classical CAN is the default (`0..8` payload bytes); `--fd` explicitly enables CAN FD transmission (up to `64` bytes) or mixed classical/FD reception. Both formats support 11-bit standard and 29-bit extended IDs. Classical CAN can receive remote frames; FD has no remote frames. Error-frame subscriptions and automatic replies are not supported. The program does not change bitrate or interface state and does not depend on camera/IMU runtime libraries or `cam-service`.
 
 ### Prerequisites and Interface Setup
 
-- The BSP must enable CAN, CAN_RAW, and M_CAN/TCAN4550 drivers, with correct SPI, IRQ, clock, power, and pinmux configuration. If `can0` is absent, fix the BSP; the application does not create it.
+- Use a delivered system supporting CAN and confirm the CAN interface is available. If `can0` is absent, consult [Compatibility](../getting-started/product-and-compatibility.md) first; the application does not create the interface.
 - With power off, connect CAN_H, CAN_L, and reference ground according to official V2 labels, not UART/TTL wiring. Use appropriate `120Ω` termination at both bus ends after checking existing terminators. Do not guess connector pin order or onboard termination state.
 - The peer must use the same bitrate and be able to receive/ACK. `500000` below is an example, not a fixed board default. Use the interface name actually enumerated on your system.
 
@@ -537,7 +537,7 @@ ip -details -statistics link show can0
 
 An FD interface must have MTU `72`. `--fd` fails on a classical interface with MTU `16` rather than reconfiguring it. `--brs` selects whether transmitted frames switch bitrate in the data phase; the peer must accept that frame format. The default classical mode also works on an FD interface but does not receive FD frames.
 
-If CAN parameters are unsupported, install CAN-capable iproute2. For probe failures, absent interfaces, or BUS-OFF, check the BSP, wiring, terminators, peer, and bitrate first; do not stop or reconfigure `cam-service`. The program explicitly fails on absent, non-CAN, or non-UP interfaces.
+If CAN parameters are unsupported, install CAN-capable iproute2. For absent interfaces or BUS-OFF, check the matched system, wiring, terminators, peer, and bitrate first; do not stop or reconfigure `cam-service`. The program explicitly fails on absent, non-CAN, or non-UP interfaces.
 
 ### Receive and Transmit Examples
 
@@ -588,9 +588,9 @@ TX-only options require `--mode tx`; `--fd` applies to TX or RX, and `--brs` als
 
 ### Verification and Limits
 
-`tx_queued=N` means only that the kernel accepted N frames, not that the peer received them or each transmission completed on the bus. Default SocketCAN local loopback may let another receiver on the same host see transmitted frames; this does not prove external wiring, transceiver, or ACK operation. External acceptance requires a second physical node to verify ID, format, payload, and count, then reverse transmission to verify reception on this board. Also inspect errors, drops, and BUS-OFF with `ip -details -statistics link show can0`. Host datagram logic tests, vcan, and `--help` do not replace this step.
+`tx_queued=N` means only that the system accepted N frames, not that the peer received them or each transmission completed on the bus. Local SocketCAN loopback does not prove external wiring, transceiver, or ACK operation. At a second physical node, verify ID, format, payload, and count, then reverse transmission to confirm reception on this board. Also inspect errors, drops, and BUS-OFF with `ip -details -statistics link show can0`.
 
-Application FD support is not board-level BSP integrity or sustained-throughput acceptance. Long FD payloads may be corrupted on affected BSPs; complete frame counts, no bus errors, or passing short frames do not establish reliability. Use the matching repaired BSP first, then verify long payloads byte-for-byte, FD/BRS flags, and bidirectional counts at a second physical node. Combined-load, latency, and error recovery are not fully closed; no throughput is promised for the current system composition. See {ref}`Capability and Verification Boundaries <capability-verification-boundary>`.
+CAN FD requires a compatible delivered system containing the necessary fixes; incompatible systems can corrupt long FD payloads. At a second physical node, verify long payloads byte-for-byte, FD/BRS flags, and bidirectional counts. Complete frame counts, no bus errors, or working short frames do not establish reliability. Application FD support does not guarantee throughput, latency, or error recovery under every combined load; see {ref}`Capability and Verification Boundaries <capability-verification-boundary>`.
 
 Use `scripts/build_can_demo.sh` for a standalone build and `scripts/package_runtime.sh` for a full package; see [Building the Public Demo Source](../development/open-source-build.md).
 
