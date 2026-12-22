@@ -5,8 +5,14 @@
 A TF card can serve as a data disk on an already flashed system; this does not require reflashing or change the system boot medium.
 
 ```{warning}
-Do not remove the card or cut power during recording or writes. Before removal, finish every application writing to the card normally, wait for finalization, sync, and successfully unmount. Back up existing data first. Never partition, format, repair, or write raw data to an unidentified device, especially the system eMMC. This guide does not provide automatic formatting or boot-time mounting scripts.
+Do not remove the card or cut power during recording or writes. Before removal, finish every application writing to the card normally, wait for finalization, sync, and successfully unmount. Back up existing data first. Never partition, format, repair, or write raw data to an unidentified device, especially the system eMMC.
 ```
+
+**No manual mount is needed with the matching system and Web UI.** At boot or on insertion, the system checks one SD card (whole-disk filesystem or single partition) and mounts it at `/mnt/sdcard` if it passes. It never formats or repairs the card automatically. Prefer exFAT for large files. Wait for the Web UI to report ready and check the filesystem and available capacity before selecting TF. Capture works without a card; TF recording never falls back to eMMC.
+
+**Removal:** Stop recording, wait for finalization, and check the outcome. Close applications using the card and confirm safe ejection in the Web UI. Remove the card only when explicitly told it is safe, not on request acceptance, timeout, or a busy indication. Reinsert the card to mount it automatically again.
+
+The terminal steps below are for troubleshooting or systems without automount. Skip manual mounting and unmounting in sections 4 and 6 for a managed card. Use the actual mountpoint in section 5 and do not run a second capture application concurrently.
 
 “Inserted,” “controller present,” “SD block device present,” “filesystem mounted,” and “successful I/O and recording” are separate states. Creating a directory or seeing `/media` does not establish a TF mount: `/media` itself may be tmpfs. Continuing after a failed mount can write into RAM or the system disk.
 

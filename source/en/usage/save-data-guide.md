@@ -44,7 +44,9 @@ Choose device-side storage under **Storage location**:
 
 With Runtime / eMMC selected, the device allocates a bag file at `/root/demo/save_data/session-<id>.bag` or an MP4 session directory at `/root/demo/save_data/session-<id>`. The device generates `<id>`; use the actual output path in the details. Existing data remains in its original directory, without automatic moves or deletion. Fixed directories retain the existing symlink security checks; symlinks cannot bypass path constraints.
 
-At start, the device checks that the target storage has at least `64 MiB` free; this does not guarantee enough space for the whole session. Free space in the details belongs to an assigned session path. Before the first recording it may remain at the initial `0 B`, and changing the storage selector does not immediately query that disk. See {ref}`Recording Details Explained <web-recording-details>`. Web does not accept custom paths, and YAML `save_data.save_path` does not change its fixed paths. CLI/YAML save-path semantics and the default `/root/demo/save_mp4/` are unchanged; use the advanced CLI/YAML startup instructions below for custom paths.
+Check live capacity in the TF panel, not the {ref}`previous recording details <web-recording-details>`. The TF panel warns below `256 MiB`; recording cannot start below `64 MiB` free on the target. Web recording reserves `64 MiB` for bag. Live fragmented MP4 also reserves space for queued video and the frame being written, not the entire video already saved. The device attempts to stop and finalize early when free space falls below the reserve. This cannot guarantee successful writes. Even if TF shows as ready, check the final outcome and wait for finalization and [safe ejection](../getting-started/tf-card.md) before removal.
+
+Web does not accept custom paths, and YAML `save_data.save_path` does not change its fixed paths. CLI/YAML save-path semantics and the default `/root/demo/save_mp4/` are unchanged; use the advanced CLI/YAML startup instructions below for custom paths.
 
 ### 1.3 Start and Observe Recording
 

@@ -55,7 +55,12 @@ The non-ROS combined-entry browser workspace (English interface example). Images
 
 The page works offline without Internet, plugins, or camera/microphone permission. Web defaults on and RTSP off; both outputs can be enabled together. Native IMU acquisition is unaffected by browser preview being on or off.
 
-**Mobile interface preview**: connect a phone or tablet to the same LAN with access to the board, then open the device address above directly in its browser, without an app or SSH login. Narrow screens stack panels vertically for scrolling through four cameras, attitude, and six-axis data; tap “Click to play” if autoplay is blocked. Networking, WebRTC/H.264 decoding support, and mobile-device performance affect smoothness; smooth four-stream playback is not guaranteed on every phone. See {ref}`First Power-On <first-boot-web>` for connection steps. Web recording still saves on the board, not on the phone.
+**Mobile preview**: connect a phone or tablet to the same LAN with access to the board, then open the device address above in its browser. No app or SSH login is required. See {ref}`First Power-On <first-boot-web>` for connection steps.
+
+- In landscape on a phone, the four cameras appear in one row or a 2×2 grid depending on the window and video aspect ratios. The full image is shown by default. Tap “Fill” in the header to enlarge the previews and crop the edges around the center. Tap again to restore the full images. Recordings are unaffected.
+- Tap any camera to see its full image enlarged and tap again to return to the grid. If autoplay is blocked, tap “Click to play” first.
+- In portrait the grid stays 2×2. Scroll down for attitude and six-axis data. Tap “Record” in the header to jump to the recording panel and “Back to grid” to return. Navigation does not start or stop recording. Files are saved on the board, not the phone.
+- Networking, WebRTC/H.264 decoding support, and mobile-device performance affect smoothness; smooth four-stream playback is not guaranteed on every phone.
 
 **Choosing a preview network**: for USB, Ethernet, or Wi-Fi, open the board IPv4 address for that connection. After joining the board hotspot, run `ip -4 addr show wlan0` on the board to find its Wi-Fi address. The default limit is eight WebRTC video sessions, with up to two per camera. Preview requires TCP `80` and UDP/TCP `8189`; use only a trusted isolated network.
 
@@ -68,7 +73,7 @@ All functionality is on **one homepage**, without switching between camera, IMU,
 | Homepage area | Features and operation |
 | --- | --- |
 | Live summary | Camera connection count, source capture state, native/preview rates, and sensor temperature; assess connection and capture states separately. |
-| Cameras | CAM1–CAM4 in a 2×2 grid, with source resolution, frame rate, and codec beside the heading; double-click an image to expand/restore it. |
+| Cameras | CAM1–CAM4 use a 2×2 grid by default. On desktop, the heading shows source resolution, frame rate, and codec. Double-click with a mouse or tap on a phone to expand/restore an image. |
 | Inertial Attitude | Coordinate-model illustration, Roll/Pitch/relative Yaw, and automatic stationary bias-estimation status; Calibrate Gyro Bias and Reset Relative Heading affect browser preview only. |
 | Raw Six-Axis Telemetry | X/Y/Z acceleration (`m/s²`), angular rate (`rad/s`), and last-second trends; native/preview rates, sample sequence, and temperature below. |
 | Recording and Saving | ROS bag or MP4, runtime/eMMC or TF; start/stop/query, device-timed duration, and written size. Expand details for the output path and final outcome. |
@@ -76,7 +81,7 @@ All functionality is on **one homepage**, without switching between camera, IMU,
 
 At **≥1440px** wide (CSS pixels), cameras, attitude, six-axis telemetry, and recording form four equal-height columns. At **1100–1439px**, recording sits below the first three columns; at **768–1099px**, cameras/recording each span a row while attitude/telemetry sit side by side; below **768px**, all cards stack. Only viewports both **≥1440px** wide and **≥680px** high use a compact viewport-filling workspace with panel-internal scrolling; other windows use normal page scrolling.
 
-The video grid and expanded camera preserve the complete source aspect ratio without cropping/stretching, retaining source-image bars. Focus an image and press Enter/Space to expand/restore; `Esc` only returns to the grid, without stopping recording. If autoplay is blocked, use Click to Play on the image. CAM1–CAM4 correspond to `camera_id` 0–3; APIs, recording filenames, and indices use those IDs. Side-by-side images do not establish display synchronization or FSYNC accuracy.
+Full images retain any bars in the source. Only “Fill” in the phone landscape grid crops the preview. Images are never stretched. Focus an image and press Enter/Space to expand/restore; `Esc` only returns to the grid, without stopping recording. If autoplay is blocked, use Click to Play on the image. CAM1–CAM4 correspond to `camera_id` 0–3; APIs, recording filenames, and indices use those IDs. Side-by-side images do not establish display synchronization or FSYNC accuracy.
 
 Switching languages, expanding video, or expanding/collapsing advanced options, details, or diagnostics does not interrupt video, telemetry, or attitude preview, change device recording, or clear accepted bias in the current page. **Refreshing restores browser-local recording defaults and clears attitude bias, but does not stop device recording**; query actual state after reopening. The page does not control camera resolution, frame rate, exposure, or native IMU rate; configure these startup parameters through YAML/CLI and restart the application. Independent FSYNC diagnostics can be configured at startup without camera-frame association.
 
@@ -97,7 +102,7 @@ To stop recording, use “停止录制” (Stop Recording) in the always-visible
 
 The browser cannot supply arbitrary paths. Runtime / eMMC uses the fixed absolute root `/root/demo/save_data`, not a path derived from the executable location: bag files use `/root/demo/save_data/session-<id>.bag`, and MP4 sessions use `/root/demo/save_data/session-<id>`. TF storage remains `/mnt/sdcard/recordings` on a mounted card. The device allocates session names. MP4 requires four-camera H.264 encoding and does not support frame skipping. Bag retains strict drop spacing; skip 1 requires interval 2. Only one bag or MP4 session may run at a time.
 
-TF must actually be mounted at `/mnt/sdcard`. A missing/unmounted card explicitly fails, **without falling back to eMMC**. Starting requires at least 64 MiB free, not a guarantee of sufficient space throughout recording; inspect free space in details first. YAML `save_data.save_path` does not override browser fixed paths. Use CLI or YAML startup recording for a custom path.
+The system mount service must mount TF at `/mnt/sdcard`. Recording to a missing or unmounted card is blocked **without falling back to eMMC**. Check readiness and free capacity in the TF panel; starting requires at least 64 MiB free. Stop, wait for finalization, then follow the [safe removal instructions](../getting-started/tf-card.md). YAML `save_data.save_path` does not override browser fixed paths. Use CLI or YAML startup recording for a custom path.
 
 CLI/YAML `save_data.save_path` and its default `/root/demo/save_mp4/` are unchanged. Existing data stays in its original directory, without automatic moves or deletion. Fixed directories retain the existing symlink security checks; symlinks cannot bypass path constraints.
 
