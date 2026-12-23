@@ -107,6 +107,7 @@
 }
 
 /* Wrapped code keeps its original text when copied. */
+.bd-article code.literal:not(table *) .pre,
 .bd-article table.configuration-table code.literal,
 .bd-article table.configuration-table code.literal .pre {
   white-space: normal;
