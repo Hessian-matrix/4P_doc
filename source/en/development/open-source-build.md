@@ -7,7 +7,14 @@ Scope:
 - [`RoboBaton_4p_demo`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/tree/V2_main): non-ROS four-camera RTSP, IMU, UART, and SocketCAN CAN examples.
 - [`RoboBaton_4P_ROS2_demo`](https://github.com/Hessian-matrix/RoboBaton_4P_ROS2_demo/tree/V2_main): ROS2 four-camera NV12/raw+compressed images, CameraInfo, exposure observations, IMU, temperature, and IMU timing metadata topic examples.
 
-V2 source and documentation use the `V2_main` main branch. The clone commands below select it explicitly; switch existing checkouts to `V2_main` before building too.
+**Choose what to build first.** Select `V2_main` explicitly in both repositories rather than downloading the default branch. To use the preinstalled applications without compiling anything, see [Quick Start](../quick-start.md).
+
+| Goal | Steps in order | Deployable directory |
+|---|---|---|
+| Browser preview, recording, RTSP and other non-ROS examples | Common steps in section 2 → prepare Web dependencies in section 3 → package in section 4. No ROS installation required. | `RoboBaton_4p_demo/demo/` |
+| ROS2 nodes and image plugin | Section 2 including ROS2 host tools → section 5. No Rust or Zig required. | `RoboBaton_4P_ROS2_demo/1.ros2_build/install/` |
+
+The initial dependency installation, toolchain download and repository clones require Internet access. After the dependency checks, you can build offline on the same host under the same user account. If a command fails, stop and see section 6.
 
 ## 1. Build Boundary
 
@@ -47,14 +54,33 @@ The current matching Buildroot image supplies `/usr/bin/python3`, C++/SDK runtim
 
 ## 2. Prepare the Cross-Compilation Environment
 
-The host environment is **Ubuntu 22.04 x86_64**; the target is **X5 AArch64**. The bundle always selects its Arm GNU 11.3.Rel1 compiler. A system AArch64 cross compiler is not required.
+### Host setup for both repositories
+
+Start a fresh Bash shell on **Ubuntu 22.04 x86_64**. The target is **X5 AArch64**. Use a regular account and reserve `sudo` for system packages. Do not load another cross-compilation environment first. The bundle includes Arm GNU 11.3.Rel1; no system cross compiler is required.
+
+```bash
+. /etc/os-release
+printf '%s %s\n' "$PRETTY_NAME" "$(uname -m)"
+sudo apt-get update
+sudo apt-get install -y build-essential cmake git python3 file binutils \
+  pkg-config curl ca-certificates xz-utils
+mkdir -p "$HOME/4p-v2"
+cd "$HOME/4p-v2"
+df -h .
+```
+
+The examples place the toolchain and both repositories side by side under `$HOME/4p-v2`. Use a case-sensitive Linux filesystem that supports symbolic links and executable permissions. On WSL, use your Linux home directory. Allow about 1.92 GiB for the archive, 6.4 GiB for the extracted toolchain and additional space for dependencies and build outputs.
+
+### ROS2 only: install host tools
+
+Follow the [official ROS Humble Ubuntu instructions](https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debs.html) to check the UTF-8 locale, enable Universe and install `ros2-apt-source`. Use the Ubuntu 22.04 (`jammy`) repositories. Refresh the package index and check that neither candidate is `(none)`:
 
 ```bash
 sudo apt-get update
-sudo apt-get install -y build-essential cmake git python3 file binutils pkg-config curl
+apt-cache policy ros-humble-ros-base python3-colcon-common-extensions
 ```
 
-For ROS2 builds, configure the repositories using the [official ROS Humble Ubuntu installation instructions](https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debs.html), then install host tools:
+Install and check the host tools. The Python import command should exit without errors.
 
 ```bash
 sudo apt-get install -y ros-humble-ros-base python3-colcon-common-extensions
@@ -68,9 +94,10 @@ Host ROS supplies Python/ament/colcon build tools; the cross bundle supplies AAr
 
 Download [x5_4cam_cross_toolchain_20261009.tar.gz](https://www.hessian-matrix.com/wp-content/uploads/2026/automaticupdates/x5_4cam_cross_toolchain_20261009.tar.gz): `2,058,709,673 bytes` (about `1.92 GiB`), SHA-256 `f708547c8936dddc0ce32e0d4a6dfbb605ff7bfc9d711b036ffd0ed982e6b035`. The bundle contains target ROS Humble (including image_transport/pluginlib), cross-environment scripts, sysroot linker entries, and relocatable CMake exports. Use it to build the two public demo repositories on this page.
 
-Download into a new working directory. If the transfer stops, rerun the download command in the same directory to resume the same file. Never resume from a renamed copy of another version.
+Use the working directory created above. If the transfer stops, rerun the download command in the same directory to resume the same file. Never resume from a renamed copy of another version.
 
 ```bash
+cd "$HOME/4p-v2"
 curl -fL --retry 3 -C - -O \
   "https://www.hessian-matrix.com/wp-content/uploads/2026/automaticupdates/x5_4cam_cross_toolchain_20261009.tar.gz"
 ```
@@ -90,41 +117,80 @@ echo 'Toolchain OK'
 )
 ```
 
-Once you see `Toolchain OK`, load the environment in the current terminal:
+Once you see `Toolchain OK`, check the toolchain in the current terminal. The parentheses limit the cross-compilation variables to this check so that host tools do not pick up the target compiler. Sections 3 and 5 load the environment again before building.
 
 ```bash
-export X5_TOOLCHAIN_ROOT="$PWD/cross_compile_toolchain/x5_4cam_cross_toolchain_20261009"
+export X5_TOOLCHAIN_ROOT="$HOME/4p-v2/cross_compile_toolchain/x5_4cam_cross_toolchain_20261009"
+(
+set -e
 source "$X5_TOOLCHAIN_ROOT/setup_4cam_cross_env.sh"
 test -f "$TOOLCHAIN_FILE"
 test -f "$TARGET_ROS_PREFIX/share/image_transport/cmake/image_transportConfig.cmake"
 file -L "$TARGET_ROS_PREFIX/lib/librclcpp.so"
+"$CC" -dumpmachine
 "$CC" --version
+)
 ```
 
 `file` should report `ARM aarch64`. The environment script sets `X5_CROSS_ROOT` to the bundled `cross_compile/new`; both named CMake toolchains use the same compiler and search rules. Source the environment again and use a new build directory after moving the bundle.
 
 ## 3. Build the non-ROS Demo
 
-Get the source:
+### Online setup: clone the repository and install Web tools
+
+Use a Bash shell without the X5 cross environment. For an existing checkout, skip `git clone` and confirm that `git branch --show-current` prints `V2_main`. Keep the `.git` directory; packaging reads the source commit.
 
 ```bash
+cd "$HOME/4p-v2"
 git clone --branch V2_main https://github.com/Hessian-matrix/RoboBaton_4p_demo.git
 cd RoboBaton_4p_demo
+git branch --show-current
+sudo apt-get install -y python3-pip libssl-dev
 ```
 
-Building all six demos and `sensor_web` additionally requires exact Rust `1.95.0`, cargo-zigbuild `0.23.0`, Zig `0.16.0`, and the `aarch64-unknown-linux-musl` target on the host; the device needs no compiler. Install these tools and fetch Cargo.lock dependencies during a network-enabled provisioning step. Actual builds are frozen/offline and do not automatically install toolchains or dependencies.
-
-With rustup, select the toolchain as shown below without changing your global default. Include Cargo's installation directory in `PATH`. Use either a standalone Zig installation or Zig provided by `python3 -m ziglang`.
+If Rust is not installed, follow the [official Rust installation instructions](https://www.rust-lang.org/tools/install) to install `rustup`. These commands assume the default installation path. Do not run `rustup`, Cargo or pip with `sudo`. Skip the pip command if you already have standalone Zig `0.16.0`.
 
 ```bash
+source "$HOME/.cargo/env"
 rustup toolchain install 1.95.0 --profile minimal
 rustup target add --toolchain 1.95.0 aarch64-unknown-linux-musl
+rustup run 1.95.0 cargo install cargo-zigbuild --version '=0.23.0' --locked
+python3 -m pip install --user 'ziglang==0.16.0'
+```
+
+### Check versions and fetch dependencies
+
+Run the following in each new terminal. Adjust `X5_TOOLCHAIN_ROOT` if you extracted the bundle elsewhere. Expect Rust `1.95.0 (59807616e 2026-04-14)`, target `aarch64-unknown-linux-musl`, `cargo-zigbuild v0.23.0` and Zig `0.16.0`. The build script uses `zig` on `PATH` first and falls back to the Python module only when no executable is found.
+
+```bash
+cd "$HOME/4p-v2/RoboBaton_4p_demo"
+export X5_TOOLCHAIN_ROOT="$HOME/4p-v2/cross_compile_toolchain/x5_4cam_cross_toolchain_20261009"
+source "$HOME/.cargo/env"
 export CARGO="$(rustup which --toolchain 1.95.0 cargo)"
 export PATH="$(dirname "$CARGO"):$PATH"
-cargo install cargo-zigbuild --version '=0.23.0' --locked
+rustc --version
+rustup target list --installed --toolchain 1.95.0
+cargo install --list
 if command -v zig >/dev/null; then zig version; else python3 -m ziglang version; fi
-rustc --version # must be rustc 1.95.0 (59807616e 2026-04-14)
+```
+
+Before the first build or after `Cargo.lock` changes, run the first command online. The second uses only the local cache. Disconnect only after it succeeds. Do not delete the lockfile or run `cargo update` instead.
+
+```bash
 "$CARGO" fetch --locked --manifest-path web/server/Cargo.toml
+"$CARGO" fetch --locked --offline --manifest-path web/server/Cargo.toml
+```
+
+### Build or go straight to packaging
+
+```bash
+source "$X5_TOOLCHAIN_ROOT/setup_4cam_cross_env.sh"
+"$CC" -dumpmachine
+```
+
+Confirm that the output is `aarch64-none-linux-gnu`. **For a deployable directory, skip directly to section 4**; the packaging script rebuilds the programs. To check the build alone, run:
+
+```bash
 cmake -S . -B build_x5 \
   -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN_FILE" \
   -DSENSOR_WEB_CARGO_EXECUTABLE="$CARGO"
@@ -185,7 +251,7 @@ The expected output contains `ARM aarch64`. If the output is `x86-64`, the X5 cr
 
 ## 4. Regenerate the non-ROS Runtime Package
 
-After recompiling, use the packaging script to generate a deployable `demo/` runtime package:
+Run this in the non-ROS repository root in the terminal configured in section 3. By default the script rebuilds `build_x5/` and replaces the repository's `demo/` directory. Back up any files you need to keep. This command does not change files on the device.
 
 ```bash
 scripts/package_runtime.sh --toolchain-file "$TOOLCHAIN_FILE" --cargo "$CARGO"
@@ -199,9 +265,10 @@ The script:
 4. Writes and verifies `manifest.sha256` and `runtime-provenance.json`, recording the corresponding source version and file checksums.
 5. Outputs `Runtime package generated and verified: <demo-dir>`.
 
-Manually verify the generated runtime package:
+Run the first command on the original build host for full verification. On another host without the original toolchain, use the second command:
 
 ```bash
+python3 scripts/verify_runtime_package.py demo
 python3 scripts/verify_runtime_package.py demo --portable
 ```
 
@@ -215,16 +282,19 @@ When deploying to the X5, do not delete `/root/demo` directly, and do not copy t
 
 ## 5. Build the ROS2 Demo
 
-Get the source:
+After section 2, start a fresh Bash shell rather than reusing the non-ROS build terminal. Clone online the first time; skip `git clone` for an existing checkout.
 
 ```bash
+cd "$HOME/4p-v2"
 git clone --branch V2_main https://github.com/Hessian-matrix/RoboBaton_4P_ROS2_demo.git
 cd RoboBaton_4P_ROS2_demo
+git branch --show-current
 ```
 
-Build in a terminal where the host preparation and bundle extraction in section 2 are complete:
+Confirm that the branch is `V2_main`. From the ROS2 repository root, load host ROS first, then the target toolchain, and build:
 
 ```bash
+export X5_TOOLCHAIN_ROOT="$HOME/4p-v2/cross_compile_toolchain/x5_4cam_cross_toolchain_20261009"
 source /opt/ros/humble/setup.bash
 source "$X5_TOOLCHAIN_ROOT/setup_4cam_cross_env.sh"
 CMAKE_BUILD_PARALLEL_LEVEL=4 script/build_x5_ros2.sh \
@@ -268,7 +338,11 @@ When deploying to the X5, do not stream a tar directly, and do not rely only on 
 | Symptom | Handling |
 |---|---|
 | `Missing ... libicm42670/libsc132/libprrtsp` | Confirm the public demo repository's `lib/` is complete; these runtime libraries use the supplied precompiled versions and are not generated by the demo build. |
-| `Missing consumer toolchain file` | Check whether `TOOLCHAIN_FILE` points at the real `aarch64_x5_host_toolchain.cmake`. |
+| Transfer interrupted, wrong size or SHA-256 mismatch | Resume only an incomplete copy of the same file. If a complete file has the wrong digest, download again into an empty directory and verify it before extracting or running scripts. |
+| ROS repository update fails or no candidate is available | Check `jammy`, Universe and the ROS 2 binary repository. If only `Sources` returns 404, check whether the mirror carries source indexes. For binary installs, use a mirror that supports `deb`. Keep signature and TLS verification enabled. |
+| Wrong `rustup`, `cargo` or Zig version | Repeat the version checks in section 3. Use `command -v zig` to locate an older executable that may take precedence. If `cargo zigbuild --version` rejects the argument, use `cargo install --list` to check the plugin version. |
+| Cargo timeout or missing packages offline | Fetch online again under the same user and `CARGO_HOME`, then repeat the offline check. Check network, proxy and certificates. Do not overwrite the cache with one from another project. |
+| `Missing consumer toolchain file` | In the build terminal, run `source "$X5_TOOLCHAIN_ROOT/setup_4cam_cross_env.sh"` and `test -f "$TOOLCHAIN_FILE"`. The check in section 2 runs in a subshell. Use a fresh build directory after changing toolchains. |
 | `file build_x5/...` shows `x86-64` | Reconfigure CMake and ensure `-DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN_FILE"` is passed. |
 | After copying only a single executable under `build_x5/`, the device cannot find libraries | Use `scripts/package_runtime.sh` to generate the full `demo/` and deploy the complete `demo/` contents. |
 | ROS2 build cannot find `ament_package` | First `source /opt/ros/humble/setup.bash`, and confirm `/usr/bin/python3` can import `ament_package`. |

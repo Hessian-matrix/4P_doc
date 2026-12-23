@@ -7,7 +7,14 @@
 - [`RoboBaton_4p_demo`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/tree/V2_main)：non-ROS 四目 RTSP、IMU、UART 和 SocketCAN CAN 示例。
 - [`RoboBaton_4P_ROS2_demo`](https://github.com/Hessian-matrix/RoboBaton_4P_ROS2_demo/tree/V2_main)：ROS2 四目 NV12/raw+compressed 图像、CameraInfo、曝光观测、IMU、温度及IMU 时钟元数据 topic 示例。
 
-V2 源码与文档统一使用 `V2_main` 主分支，以下 clone 命令显式选择该分支；已有 checkout 也须切换到 `V2_main` 后再构建。
+**先选要构建的程序。** 两个仓库都要显式选择 `V2_main`，不要直接下载默认分支。只在设备上使用预装程序时，无需准备编译环境，见[快速开始](../quick-start.md)。
+
+| 目标 | 按顺序执行 | 可部署目录 |
+|---|---|---|
+| 网页预览、录制、RTSP 和其他 non-ROS 示例 | 第 2 节通用步骤 → 第 3 节准备 Web 依赖 → 第 4 节打包；不用安装 ROS | `RoboBaton_4p_demo/demo/` |
+| ROS2 节点和图像插件 | 第 2 节含 ROS2 主机工具 → 第 5 节；不用安装 Rust 或 Zig | `RoboBaton_4P_ROS2_demo/1.ros2_build/install/` |
+
+第一次安装依赖、下载工具链和克隆仓库需要联网。编译前完成各自的依赖检查，后续可在同一台开发机、同一用户下离线构建。命令失败时先停下，按第 6 节排查。
 
 ## 1. 编译边界
 
@@ -47,14 +54,33 @@ non-ROS `runtime-provenance.json` 使用 v3，校验运行包文件和符号链�
 
 ## 2. 准备交叉编译环境
 
-主机环境为 **Ubuntu 22.04 x86_64**，目标为 **X5 AArch64**。工具包固定使用包内 Arm GNU 11.3.Rel1 编译器；无需安装主机系统 AArch64 交叉编译器。
+### 两个仓库共用的主机环境
+
+在 **Ubuntu 22.04 x86_64** 的新 Bash 终端中操作，目标为 **X5 AArch64**。使用普通用户，只在安装系统软件包时使用 `sudo`。不要预先加载其他交叉编译环境。工具链自带 Arm GNU 11.3.Rel1，无需另装系统交叉编译器。
+
+```bash
+. /etc/os-release
+printf '%s %s\n' "$PRETTY_NAME" "$(uname -m)"
+sudo apt-get update
+sudo apt-get install -y build-essential cmake git python3 file binutils \
+  pkg-config curl ca-certificates xz-utils
+mkdir -p "$HOME/4p-v2"
+cd "$HOME/4p-v2"
+df -h .
+```
+
+示例将工具链和两个仓库并排放在 `$HOME/4p-v2`。使用支持符号链接、可执行权限和大小写区分的 Linux 文件系统；WSL 建议使用 Linux 家目录。压缩包约 1.92 GiB，解压后约 6.4 GiB，另需为依赖和构建产物预留空间。
+
+### 仅 ROS2：安装主机工具
+
+按 [ROS Humble 官方 Ubuntu 安装说明](https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debs.html) 检查 UTF-8 环境、启用 Universe 并安装 `ros2-apt-source`。使用 Ubuntu 22.04（`jammy`）对应的软件源。配置后刷新索引，确认候选版本不是 `(none)`：
 
 ```bash
 sudo apt-get update
-sudo apt-get install -y build-essential cmake git python3 file binutils pkg-config curl
+apt-cache policy ros-humble-ros-base python3-colcon-common-extensions
 ```
 
-ROS2 构建还需按照 [ROS Humble 官方 Ubuntu 安装说明](https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debs.html) 配置软件源，然后安装主机工具：
+安装并检查主机工具。Python 导入命令正常退出且无报错即可。
 
 ```bash
 sudo apt-get install -y ros-humble-ros-base python3-colcon-common-extensions
@@ -68,9 +94,10 @@ source /opt/ros/humble/setup.bash
 
 下载 [x5_4cam_cross_toolchain_20261009.tar.gz](https://www.hessian-matrix.com/wp-content/uploads/2026/automaticupdates/x5_4cam_cross_toolchain_20261009.tar.gz)：`2,058,709,673 bytes`（约 `1.92 GiB`），SHA-256 为 `f708547c8936dddc0ce32e0d4a6dfbb605ff7bfc9d711b036ffd0ed982e6b035`。包内包含目标 ROS Humble（含 image_transport/pluginlib）、交叉环境脚本、sysroot 链接入口和可搬迁 CMake 导出；可用于构建本页两个公开 demo 仓库。
 
-在新的工作目录中下载。网络中断时，可在同一目录重新执行下载命令，续传同一文件。不要将其他版本的文件改名后续传。
+在上面创建的工作目录中下载。网络中断时，可在同一目录重新执行下载命令，续传同一文件。不要将其他版本的文件改名后续传。
 
 ```bash
+cd "$HOME/4p-v2"
 curl -fL --retry 3 -C - -O \
   "https://www.hessian-matrix.com/wp-content/uploads/2026/automaticupdates/x5_4cam_cross_toolchain_20261009.tar.gz"
 ```
@@ -90,41 +117,80 @@ echo 'Toolchain OK'
 )
 ```
 
-看到 `Toolchain OK` 后，在当前终端加载环境：
+看到 `Toolchain OK` 后，在当前终端检查工具链。括号内的交叉编译变量只在检查期间生效，避免主机工具误用目标编译器。第 3、5 节会在编译前重新加载环境。
 
 ```bash
-export X5_TOOLCHAIN_ROOT="$PWD/cross_compile_toolchain/x5_4cam_cross_toolchain_20261009"
+export X5_TOOLCHAIN_ROOT="$HOME/4p-v2/cross_compile_toolchain/x5_4cam_cross_toolchain_20261009"
+(
+set -e
 source "$X5_TOOLCHAIN_ROOT/setup_4cam_cross_env.sh"
 test -f "$TOOLCHAIN_FILE"
 test -f "$TARGET_ROS_PREFIX/share/image_transport/cmake/image_transportConfig.cmake"
 file -L "$TARGET_ROS_PREFIX/lib/librclcpp.so"
+"$CC" -dumpmachine
 "$CC" --version
+)
 ```
 
 `file` 应显示 `ARM aarch64`。环境脚本统一设置 `X5_CROSS_ROOT` 为包内 `cross_compile/new`，两个命名的 CMake 工具链使用同一编译器和查找规则。移动工具包后重新 source，并使用新的构建目录。
 
 ## 3. 编译 non-ROS demo
 
-获取源码：
+### 联网准备：克隆源码并安装 Web 工具
+
+在未加载 X5 交叉环境的 Bash 终端中执行。已有仓库时跳过 `git clone`，确认 `git branch --show-current` 输出 `V2_main`。保留 `.git` 目录，打包时需要读取源码提交信息。
 
 ```bash
+cd "$HOME/4p-v2"
 git clone --branch V2_main https://github.com/Hessian-matrix/RoboBaton_4p_demo.git
 cd RoboBaton_4p_demo
+git branch --show-current
+sudo apt-get install -y python3-pip libssl-dev
 ```
 
-完整编译六个 demo 及 `sensor_web`，额外需要主机上精确的 Rust `1.95.0`、cargo-zigbuild `0.23.0`、Zig `0.16.0` 和 `aarch64-unknown-linux-musl` target；板端无需编译器。先在允许联网的依赖准备阶段安装上述工具，并预取 Cargo.lock 依赖；实际构建使用 frozen/offline，不自动安装工具链或依赖。
-
-如果使用 rustup 管理 Rust，可按以下示例选择工具链，不必切换全局默认版本。请确保 Cargo 的安装目录在 `PATH` 中。下列命令使用独立安装的 Zig，或由 `python3 -m ziglang` 提供的 Zig。
+首次安装 Rust 时，按 [Rust 官方安装说明](https://www.rust-lang.org/tools/install) 安装 `rustup`。以下命令使用默认安装路径，不要用 `sudo` 运行 `rustup`、Cargo 或 pip。已安装独立 Zig `0.16.0` 时可跳过 pip 命令。
 
 ```bash
+source "$HOME/.cargo/env"
 rustup toolchain install 1.95.0 --profile minimal
 rustup target add --toolchain 1.95.0 aarch64-unknown-linux-musl
+rustup run 1.95.0 cargo install cargo-zigbuild --version '=0.23.0' --locked
+python3 -m pip install --user 'ziglang==0.16.0'
+```
+
+### 检查版本并预取依赖
+
+每次打开新终端时先执行以下命令。若工具链解压在其他位置，请修改 `X5_TOOLCHAIN_ROOT`。预期看到 Rust `1.95.0 (59807616e 2026-04-14)`、目标 `aarch64-unknown-linux-musl`、`cargo-zigbuild v0.23.0` 和 Zig `0.16.0`。构建脚本优先使用 `PATH` 中的 `zig`，找不到时才使用 Python 模块。
+
+```bash
+cd "$HOME/4p-v2/RoboBaton_4p_demo"
+export X5_TOOLCHAIN_ROOT="$HOME/4p-v2/cross_compile_toolchain/x5_4cam_cross_toolchain_20261009"
+source "$HOME/.cargo/env"
 export CARGO="$(rustup which --toolchain 1.95.0 cargo)"
 export PATH="$(dirname "$CARGO"):$PATH"
-cargo install cargo-zigbuild --version '=0.23.0' --locked
+rustc --version
+rustup target list --installed --toolchain 1.95.0
+cargo install --list
 if command -v zig >/dev/null; then zig version; else python3 -m ziglang version; fi
-rustc --version # 必须为 rustc 1.95.0 (59807616e 2026-04-14)
+```
+
+首次构建或 `Cargo.lock` 改变后，先联网执行第一条命令。第二条命令只读本机缓存，成功后才断网。不要删除锁文件或改用 `cargo update`。
+
+```bash
 "$CARGO" fetch --locked --manifest-path web/server/Cargo.toml
+"$CARGO" fetch --locked --offline --manifest-path web/server/Cargo.toml
+```
+
+### 编译或直接打包
+
+```bash
+source "$X5_TOOLCHAIN_ROOT/setup_4cam_cross_env.sh"
+"$CC" -dumpmachine
+```
+
+确认输出 `aarch64-none-linux-gnu`。**只需要可部署目录时，直接转第 4 节**，打包脚本会重新编译。只需要检查编译结果时运行：
+
+```bash
 cmake -S . -B build_x5 \
   -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN_FILE" \
   -DSENSOR_WEB_CARGO_EXECUTABLE="$CARGO"
@@ -185,7 +251,7 @@ file build_x5/can_demo
 
 ## 4. 重新生成 non-ROS 运行包
 
-重新编译后，使用打包脚本生成可部署的 `demo/` 运行包：
+在第 3 节已加载交叉环境的终端、non-ROS 仓库根目录执行。默认会重建 `build_x5/` 并替换仓库内的 `demo/`，请先备份需要保留的文件。不会改动设备上的文件。
 
 ```bash
 scripts/package_runtime.sh --toolchain-file "$TOOLCHAIN_FILE" --cargo "$CARGO"
@@ -199,9 +265,10 @@ scripts/package_runtime.sh --toolchain-file "$TOOLCHAIN_FILE" --cargo "$CARGO"
 4. 写入并校验 `manifest.sha256` 和 `runtime-provenance.json`，记录对应源码版本及文件校验信息。
 5. 输出 `Runtime package generated and verified: <demo-dir>`。
 
-手动校验已生成运行包：
+在原构建机运行第一条命令做完整校验；在没有原工具链的另一台开发机上，使用第二条命令：
 
 ```bash
+python3 scripts/verify_runtime_package.py demo
 python3 scripts/verify_runtime_package.py demo --portable
 ```
 
@@ -215,16 +282,19 @@ python3 scripts/verify_runtime_package.py demo --portable
 
 ## 5. 编译 ROS2 demo
 
-获取源码：
+完成第 2 节后，新开 Bash 终端，不要沿用 non-ROS 编译终端。首次联网克隆；已有仓库时跳过 `git clone`。
 
 ```bash
+cd "$HOME/4p-v2"
 git clone --branch V2_main https://github.com/Hessian-matrix/RoboBaton_4P_ROS2_demo.git
 cd RoboBaton_4P_ROS2_demo
+git branch --show-current
 ```
 
-在已完成第 2 节主机准备与工具包解压的终端中构建：
+确认分支为 `V2_main`。在 ROS2 仓库根目录先加载主机 ROS，再加载目标工具链并构建：
 
 ```bash
+export X5_TOOLCHAIN_ROOT="$HOME/4p-v2/cross_compile_toolchain/x5_4cam_cross_toolchain_20261009"
 source /opt/ros/humble/setup.bash
 source "$X5_TOOLCHAIN_ROOT/setup_4cam_cross_env.sh"
 CMAKE_BUILD_PARALLEL_LEVEL=4 script/build_x5_ros2.sh \
@@ -268,7 +338,11 @@ script/build_x5_ros2.sh \
 | 现象 | 处理 |
 |---|---|
 | `Missing ... libicm42670/libsc132/libprrtsp` | 确认公开 demo 仓库的 `lib/` 完整；这些运行库使用仓库提供的预编译版本，不由 demo 构建生成。 |
-| `Missing consumer toolchain file` | 检查 `TOOLCHAIN_FILE` 是否指向真实的 `aarch64_x5_host_toolchain.cmake`。 |
+| 下载中断、大小或 SHA-256 不符 | 仅对未完成的同一文件续传。完整文件摘要不符时，换空目录重新下载并校验，不要解压或运行脚本。 |
+| ROS 软件源更新失败或没有候选版本 | 确认系统为 `jammy`，已启用 Universe 和 ROS 2 二进制源。若只有 `Sources` 返回 404，检查镜像是否提供源码索引；仅安装二进制包时可选支持 `deb` 的镜像。不要关闭签名或 TLS 校验。 |
+| `rustup`、`cargo` 或 Zig 版本不对 | 重新执行第 3 节的版本检查，用 `command -v zig` 确认是否有旧版本优先。若 `cargo zigbuild --version` 报参数错误，用 `cargo install --list` 查看插件版本。 |
+| Cargo 下载超时或离线构建缺包 | 在同一用户、同一 `CARGO_HOME` 下重试联网预取，再做离线检查。检查网络、代理和证书，不要用其他项目的缓存覆盖当前目录。 |
+| `Missing consumer toolchain file` | 在编译终端运行 `source "$X5_TOOLCHAIN_ROOT/setup_4cam_cross_env.sh"` 和 `test -f "$TOOLCHAIN_FILE"`。第 2 节的检查只在子 Shell 中生效；换工具链后使用新构建目录。 |
 | `file build_x5/...` 显示 `x86-64` | 重新配置 CMake，确保传入 `-DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN_FILE"`。 |
 | 只复制 `build_x5/` 下的单个可执行文件后板端找不到库 | 使用 `scripts/package_runtime.sh` 生成完整 `demo/`，并完整部署 `demo/` 内容。 |
 | ROS2 构建找不到 `ament_package` | 先 `source /opt/ros/humble/setup.bash`，确认 `/usr/bin/python3` 能导入 `ament_package`。 |
