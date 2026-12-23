@@ -1,4 +1,5 @@
-# USB 接口功能与切换边界
+(usb-接口功能与切换边界)=
+# USB 接口功能与切换
 
 系统已内置 `switch_usb_gadget`，用它选择 USB3 Type-C 接口的用途。出厂默认是 **CDC NCM 网卡**。每次只能选择一种功能，切到摄像头、ADB 或磁盘后，USB 网卡就不能用了。
 
@@ -10,7 +11,7 @@
 切换会断开当前 USB 连接。请通过独立以太网或调试串口操作，不要只靠即将切断的 USB SSH。
 ```
 
-先在网页停止录制，等保存完成，再按{ref}`启停说明 <non-ros-autostart>`停止采集应用。**只停止录制不够**；手动启动的相机/IMU 程序也要退出，`cam-service` 保持运行。所有手动切换和 `stop` 都会检查采集占用，不会替你关闭其他程序。
+先让当前录制完成收尾，再按{ref}`启停说明 <non-ros-autostart>`停止采集应用。网页创建的会话可在网页停录；CLI/YAML 启动的 MP4 须正常退出应用收尾，见{ref}`启动自动 MP4 <startup-mp4-web-stop>`。**只停止录制不够**：手动启动的相机/IMU 程序也要退出，`cam-service` 保持运行。手动切换和 `stop` 会检查采集占用，不会替你关闭其他程序。
 
 (usb-function-selection)=
 ## 2. 选择功能
@@ -173,15 +174,15 @@ switch_usb_gadget --help
 
 UVC 自定义构建与 `sensor_demo` 的构建分开进行。公开 non-ROS Demo 仓的 `scripts/env_setup/x5_usb/` 提供源码、构建和离线安装工具：
 
-| 公开文件 | 用途 |
+| 文件 | 用途 |
 |---|---|
 | [`uvc_mosaic.cpp`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/uvc_mosaic.cpp) | 自定义 UVC 画面输出 |
 | [`build_uvc.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/build_uvc.sh) | 独立交叉编译入口 |
 | [`switch_usb_gadget`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/switch_usb_gadget) | USB 功能切换工具 |
 | [`install.py`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/install.py) | 安装到离线系统镜像 |
-| [`S98rootfs.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/S98rootfs.sh) / [`S99usb.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/S99usb.sh) | 构建与安装时需一并暂存的运行脚本 |
+| [`S98rootfs.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/S98rootfs.sh) / [`S99usb.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/S99usb.sh) | 离线安装时须与 UVC 程序放在同一目录的运行脚本 |
 
-在线源码链接指向 `V2_main`；本地文件入口见 Demo README。重编 `sensor_demo`、网页或其他拼图示例不会更新 UVC，须使用下面的独立构建步骤。
+以上链接指向 `V2_main`，本地用法也可查阅 Demo README。重编 `sensor_demo`、网页或其他拼图示例不会更新 UVC；自定义 USB 摄像头输出时，使用下面的独立构建步骤。
 
 ### 独立构建
 
@@ -209,7 +210,7 @@ python3 "$USB_DIR/install.py" \
   --rootfs /path/to/OFFLINE-rootfs --package "$OUTPUT_DIR"
 ```
 
-将示例 rootfs 路径改为已解包的**离线 SDK rootfs**；`--package` 指向包含二进制和上述三个脚本的目录，不是二进制文件。安装器拒绝 `/`，不可用于正在运行的系统，也不自动上传、烧录或重启板卡。离线镜像须已具备 Python3、`adbd`、`dnsmasq`、完整 `/root/demo/lib` 及 SDK 运行依赖；安装器不代替这些依赖的交付。SDK hbre 分区库、SONAME 相对链接和配套依赖须保留。
+将示例 rootfs 路径改为已解包的**离线 SDK rootfs**；`--package` 指向包含二进制和上述三个脚本的目录，不是二进制文件。安装器拒绝 `/`，不可用于正在运行的系统，也不自动上传、烧录或重启板卡。离线镜像须已具备 Python3、`adbd`、`dnsmasq`、完整 `/root/demo/lib` 及 SDK 运行依赖；安装器不会安装这些依赖。SDK hbre 分区库、SONAME 相对链接和配套依赖须保留。
 
 ### 更新已有板卡
 

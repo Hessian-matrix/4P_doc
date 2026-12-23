@@ -1,4 +1,5 @@
-# USB Interface Functions and Switching Limits
+(usb-interface-functions-and-switching-limits)=
+# USB Interface Functions and Switching
 
 The system includes `switch_usb_gadget` to select the USB3 Type-C function. The factory default is a **CDC NCM NIC**. Only one function runs at a time: selecting a camera, ADB, or disk removes USB networking.
 
@@ -10,7 +11,7 @@ Run the commands below in the **board's root terminal**, not in the computer's P
 Switching disconnects the current USB connection. Use independent Ethernet or debug UART, not just the USB SSH link you are about to disconnect.
 ```
 
-Stop recording in the browser, wait for saving to finish, then stop acquisition using the {ref}`start/stop instructions <non-ros-autostart>`. **Stopping recording alone is not enough.** Exit manually started camera/IMU programs too, and keep `cam-service` running. All manual switches and `stop` check for acquisition users; they do not close other programs for you.
+Let the current recording finalize, then stop acquisition using the {ref}`start/stop instructions <non-ros-autostart>`. You can stop Web-created sessions in the browser; MP4 started through CLI/YAML requires normal application shutdown, as described in {ref}`Startup MP4 <startup-mp4-web-stop>`. **Stopping recording alone is not enough.** Exit manually started camera/IMU programs too, and keep `cam-service` running. Manual switches and `stop` check for acquisition users; they do not close other programs for you.
 
 (usb-function-selection)=
 ## 2. Select a Function
@@ -173,15 +174,15 @@ Follow the error: exit the occupying program, use independent management, check 
 
 Custom UVC builds are separate from `sensor_demo` builds. The public non-ROS Demo repository provides sources, build tools, and an offline installer under `scripts/env_setup/x5_usb/`:
 
-| Public file | Purpose |
+| File | Purpose |
 |---|---|
 | [`uvc_mosaic.cpp`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/uvc_mosaic.cpp) | Customize UVC image output |
 | [`build_uvc.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/build_uvc.sh) | Standalone cross-build entry |
 | [`switch_usb_gadget`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/switch_usb_gadget) | USB function switching tool |
 | [`install.py`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/install.py) | Install into an offline system image |
-| [`S98rootfs.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/S98rootfs.sh) / [`S99usb.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/S99usb.sh) | Runtime scripts that must be staged together for build and installation |
+| [`S98rootfs.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/S98rootfs.sh) / [`S99usb.sh`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/blob/V2_main/scripts/env_setup/x5_usb/S99usb.sh) | Runtime scripts that must accompany the UVC program in the same directory for offline installation |
 
-Online source links point to `V2_main`; see the Demo README for local file links. Rebuilding `sensor_demo`, the browser frontend, or other mosaic examples does not update UVC; use the standalone steps below.
+The links above point to `V2_main`; the Demo README also describes local usage. Rebuilding `sensor_demo`, the browser frontend, or other mosaic examples does not update UVC. Use the standalone steps below when customizing USB camera output.
 
 ### Standalone Build
 
@@ -209,7 +210,7 @@ python3 "$USB_DIR/install.py" \
   --rootfs /path/to/OFFLINE-rootfs --package "$OUTPUT_DIR"
 ```
 
-Replace the example rootfs path with an unpacked **offline SDK rootfs**. `--package` names the directory containing the binary and the three scripts, not the binary itself. The installer rejects `/`: it is not for a running system and does not upload, flash, or reboot a board. The offline image must already provide Python3, `adbd`, `dnsmasq`, complete `/root/demo/lib`, and SDK runtime dependencies; the installer does not supply these dependencies. Preserve SDK hbre partition libraries, relative SONAME links, and matching dependencies.
+Replace the example rootfs path with an unpacked **offline SDK rootfs**. `--package` names the directory containing the binary and the three scripts, not the binary itself. The installer rejects `/`: it is not for a running system and does not upload, flash, or reboot a board. The offline image must already provide Python3, `adbd`, `dnsmasq`, complete `/root/demo/lib`, and SDK runtime dependencies; the installer does not install these dependencies. Preserve SDK hbre partition libraries, relative SONAME links, and matching dependencies.
 
 ### Update an Existing Board
 

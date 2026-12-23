@@ -1,10 +1,13 @@
 # Saving Data
 
+(web-recording-workflow)=
 ## 1. Record and Save from Web (Recommended)
 
 For everyday recording, use the Web workflow: **open the device homepage → select format and storage → start → stop and wait for finalization → check results and path → copy the data**. The preflashed system starts `sensor_demo` automatically at boot; there is no need to log in over SSH or start another instance. See [non-ROS Demo Usage](non-ros-demo.md) for Web access and manual startup.
 
 Recording saves the device's four cameras and the same IMU. It is **not a screen recording and does not automatically download to your computer**. Only one ROS1 bag or H.264 MP4 session can run at a time.
+
+For [offline camera and IMU calibration](calibration-workbench.md), choose ROS1 bag, not MP4. Keep the entire file with each camera's exposure data. No image extraction is needed.
 
 ### 1.1 Open the Recording Card
 
@@ -44,7 +47,7 @@ Choose device-side storage under **Storage location**:
 
 With Runtime / eMMC selected, the device allocates a bag file at `/root/demo/save_data/session-<id>.bag` or an MP4 session directory at `/root/demo/save_data/session-<id>`. The device generates `<id>`; use the actual output path in the details. Existing data remains in its original directory, without automatic moves or deletion. Fixed directories retain the existing symlink security checks; symlinks cannot bypass path constraints.
 
-Check live capacity in the TF panel, not the {ref}`previous recording details <web-recording-details>`. The TF panel warns below `256 MiB`; recording cannot start below `64 MiB` free on the target. Web recording reserves `64 MiB` for bag. Live fragmented MP4 also reserves space for queued video and the frame being written, not the entire video already saved. The device attempts to stop and finalize early when free space falls below the reserve. This cannot guarantee successful writes. Even if TF shows as ready, check the final outcome and wait for finalization and [safe ejection](../getting-started/tf-card.md) before removal.
+Check free space on the target before starting. For TF, use the panel's live capacity, not the {ref}`previous recording details <web-recording-details>`. Free up space when warned; do not rely on automatic stopping. See section 1.7 for thresholds and reserves. Even when TF shows as ready, wait for finalization and [safe ejection](../getting-started/tf-card.md) before removal.
 
 Web does not accept custom paths, and YAML `save_data.save_path` does not change its fixed paths. CLI/YAML save-path semantics and the default `/root/demo/save_mp4/` are unchanged; use the advanced CLI/YAML startup instructions below for custom paths.
 
@@ -126,7 +129,9 @@ For TF, use the actual `/mnt/sdcard/recordings/...` path from the details. Clean
 
 ### 1.7 Advanced Options and Completeness Boundaries
 
-Advanced options is initially collapsed; ordinary recording does not require changes. For bag, frame skip defaults to `0` (save every group) and minimum drop interval to `10`. Explicit frame skip `1` (alternate groups) requires interval `2`. MP4 does not support frame skipping. The interval constrains drop policy, not sustained losslessness. Invalid hidden values automatically open the section for validation feedback.
+**Frame skipping and drop spacing**: Advanced options is initially collapsed; ordinary recording does not require changes. For bag, frame skip defaults to `0` (save every group) and minimum drop interval to `10`. Explicit frame skip `1` (alternate groups) requires interval `2`. MP4 does not support frame skipping. The interval constrains drop policy, not sustained losslessness. Invalid hidden values automatically open the section for validation feedback.
+
+**Capacity warnings and automatic stopping**: the TF panel warns below `256 MiB` free, and recording cannot start below `64 MiB` on the target. Web bag recording reserves `64 MiB`. Live fragmented MP4 additionally reserves space for queued video and the frame being written, without reserving the already-saved video size again. When space falls below the reserve, the device attempts to stop and finalize early. This guarantees neither successful writes nor complete data; check the final outcome.
 
 Expanding or collapsing advanced options/details does not stop recording, reset current options or gyro bias, or interrupt video, telemetry, or attitude preview. Saved data uses native IMU; Web preview decimation, filtering, and attitude calibration do not change saved values.
 
@@ -152,7 +157,7 @@ For startup command-line recording, also check process exit code 0 and an explic
 
 `complete` means this recording's output was published, not that every physical sample or exposure observation was saved. `allow-counted` counts and skips invalid six-axis payloads; `strict` fails on them. Check session, drop, and write errors, and use MP4 `imu_health_scope` to distinguish a recording window from the full application session. Startup sessions also require comparison of final health with saved counts, sequence continuity, and error counters as described below. `transport_complete` covers only its reported data scope; it does not prove that every physical sample was saved.
 
-Images and metadata default to trigger-time estimates mapped to realtime. The bag `/imu/data` Header and MP4 `imu.csv` field `sample_realtime_ns` use the bridged IMU output time; see [Data Contracts](../development/data-contracts.md#imu) for native clocks and bridge fields. Image CSV uses group time quantized to microseconds, and exposure sidecars retain per-camera input times. Bag record time reads realtime independently; MP4 playback time is relative. Synchronize system time before recording; a common epoch does not establish physical synchronization.
+**Timestamp meaning**: images and metadata default to trigger-time estimates converted to system realtime. The bag `/imu/data` Header and MP4 `imu.csv` field `sample_realtime_ns` are converted from native IMU MONOTONIC time; see [Data Contracts](../development/data-contracts.md#imu) for original clocks and conversion records. Image CSV uses group time quantized to microseconds, and exposure sidecars retain per-camera input times. Bag record time reads realtime independently; MP4 playback time is relative. Synchronize system time before recording; a common Unix epoch does not establish physical synchronization.
 
 Bag and ROS2 use `robobaton_imu_timing_v3`. Bag `/robobaton/session_config` should report `official` for camera timing and `host` for IMU timing. FSYNC diagnostics appear in the timing topic or IMU CSV, not a separate file; see [Data Contracts](../development/data-contracts.md#imu).
 
@@ -210,13 +215,13 @@ df -h /root/data/robobaton
 df -i /root/data/robobaton
 ```
 
-Before starting, reserve enough capacity for video, temporary staging, final publication, and failure recovery.
+Before starting, reserve enough capacity for the entire recording and finalization, including temporary files and partial data retained after faults; do not estimate from final video size alone.
 
 For TF storage, follow [TF Card Usage](../getting-started/tf-card.md) to identify the SD device, partition, and exact mount backing first. Do not create the save directory or start recording when unmounted, to avoid writing into tmpfs or the system disk.
 
-**eMMC/TF write-pressure warning:** Four-camera bag/MP4 recording is itself a sustained high-volume write workload. Keep it as the only high-throughput disk-writing task where possible, choosing either bag or MP4. Avoid concurrent recording, storage stress tools, large file copies/downloads, archive extraction, or dataset extraction/conversion, especially writes to the same target medium. Copy, extract, and convert data after recording has stopped normally and finalization has completed.
+**Avoid concurrent large writes**: four-camera bag/MP4 recording continuously writes substantial data. Select only one recording format and, where possible, keep it as the only high-throughput writing task. In particular, avoid parallel recording, large copies/downloads, archive extraction, data conversion, or storage stress on the same medium. Copy, extract, or convert after normal stop and finalization.
 
-Reducing concurrent writes lowers bandwidth contention and write-stall risk, but does not guarantee that a single recording cannot build a backlog. Actual JPEG size, bit rate, sustained media throughput, free space, and filesystem state still affect the result. After changing eMMC/TF storage or recording parameters, check final status and actual payloads. Existing whole-group drops, partial output, and explicit-stop semantics remain; this advice is not a zero-loss guarantee.
+Reducing parallel writes lowers contention and stall risk, but JPEG size, bit rate, sustained media throughput, free space, and filesystem state can still cause backlogs. After changing media or parameters, check the final outcome and actual saved data. Bag still uses whole-group drops; if minimum drop spacing cannot be maintained, it stops with partial output rather than relaxing the rule. See section 7.5.
 
 ### 3.3 Environment and External Tools
 
@@ -307,7 +312,7 @@ SENSOR_MP4_RESULT path=<actual path> configured_path=<configured path>
 
 ### 5.2 Start with YAML Configuration
 
-Configure the parameters in the YAML file, then run `sensor_demo` directly.
+Set the following parameters in `config/sensor_config.yaml`, then run `./sensor_demo`. Stop any existing instance normally first.
 
 ```yaml
 camera:
@@ -331,9 +336,10 @@ save_data:
   skip: false
 ```
 
-### 5.3 Normal Stop and Acceptance
+(53-normal-stop-and-acceptance)=
+### 5.3 Stop Normally and Check Files
 
-Stop the same way as ROS1 bag: prefer one `Ctrl+C`/`SIGINT` and wait for finalize.
+Stop the same way as ROS1 bag: prefer one `Ctrl+C`/`SIGINT` and wait for saving to finish.
 
 A complete MP4 session must satisfy:
 
@@ -400,7 +406,7 @@ python3 scripts/mp4_extract.py \
 
 But `conversion_summary.json` keeps the source outcome, with `source_data_complete=false`; successful conversion does not equal complete source data.
 
-The default requires all four channels `0,1,2,3`. Do not use `--expected-cameras` to select a subset to disguise an incomplete source as complete; a complete source must exactly match the four-channel MP4s and timestamp inventory in status/receipt.
+The default requires all four channels `0,1,2,3`. A complete source must exactly match the four-channel MP4 and timestamp-file inventory in status/receipt. Selecting a subset with `--expected-cameras` does not make an incomplete source complete.
 
 The output directory must not exist; a same-named directory created by another program during conversion is not overwritten either.
 
@@ -408,7 +414,7 @@ The output directory must not exist; a same-named directory created by another p
 
 ### 7.1 Foreground Start
 
-The following is a default `30fps` startup example, not an advance guarantee of complete saving. For `25/40/50/60fps`, replace `--fps` and check completeness in the actual target environment:
+This example uses the default `30fps`. Replace `--fps` for `25/40/50/60fps`; check the completeness of each recording regardless of the selected rate:
 
 ```bash
 DEMO_DIR=/root/demo  # change to the actual full runtime package directory
@@ -421,7 +427,7 @@ cd ${DEMO_DIR}
   --record-frame-skip 0
 ```
 
-If the business explicitly allows saving once every other complete synchronized frame-set:
+If saving one four-camera group and skipping the next is acceptable, use:
 
 ```bash
 ./sensor_demo \
@@ -434,7 +440,7 @@ If the business explicitly allows saving once every other complete synchronized 
 
 ### 7.2 Start with YAML Configuration
 
-Configure the parameters in the YAML file, then start directly.
+Set the following parameters in `config/sensor_config.yaml`, then use the startup command below. Stop any existing instance normally first.
 
 ```yaml
 camera:
@@ -477,9 +483,10 @@ kill -INT "${SENSOR_DEMO_PID}"
 
 After sending the signal, wait for the program to finish saving and report its final outcome. Do not send `SIGKILL` immediately, and do not cut power before seeing the final result.
 
-### 7.4 Result Acceptance
+(74-result-acceptance)=
+### 7.4 Check Bag Files and Completeness
 
-Accepting a complete bag requires simultaneously:
+A complete bag must satisfy all of the following:
 
 ```text
 process exit code = 0
@@ -501,7 +508,9 @@ A nonzero exit, `published_partial`, `.partial.bag`, or quarantine is not formal
 
 ### 7.5 Queue and Storage Diagnostics
 
-`SENSOR_BAG_RESULT` fields `frame_queue_*`, `encoded_queue_*`, and `imu_queue_*` report capacity, peaks, time at capacity, and rejections. `encoded_queue_oldest_evicted_*` counts older complete groups dropped to accept new groups. The default `--record-drop-min-interval 10` (YAML: `save_data.drop_min_interval`) requires at least 10 arrival ordinals between any two recording drops. If backlog makes that interval impossible, recording stops, finishes saving accepted data, outputs `*.partial.bag`, records a reason, and exits nonzero rather than relaxing the interval. This does not cover acquisition-source, hardware, or IMU losses or guarantee sustained target frame rate under load. Any drop or rejection precludes complete-data acceptance.
+**What happens during a backlog**: bag drops complete four-camera groups, not individual camera frames. The default `--record-drop-min-interval 10` (YAML: `save_data.drop_min_interval`) requires at least 10 arrival ordinals between any two recording drops. If a backlog makes this impossible, recording stops, finishes saving accepted data, outputs `*.partial.bag`, records the reason, and exits nonzero. It does not relax the interval to continue dropping. Any drop or rejection means the recording is not complete. This rule does not cover acquisition-source, hardware, or IMU losses or guarantee sustained target frame rate under load.
+
+**Inspecting backlog**: `SENSOR_BAG_RESULT` fields `frame_queue_*`, `encoded_queue_*`, and `imu_queue_*` report capacity, peaks, time at capacity, and rejections. `encoded_queue_oldest_evicted_*` counts older complete groups dropped to accept new groups.
 
 `source_group_order` in each `/cameraN/frame_metadata` is the zero-based recording frame-set arrival ordinal used to compare retained groups across cameras and calculate drop spacing. Source `group_id` remains unchanged; its gaps must not inflate the interval. `/robobaton/session_config` records `drop_policy_min_group_interval`; `/robobaton/session_status` records `drop_policy_stopped`, `drop_policy_stop_group_order`, `drop_policy_dropped_groups`, `drop_policy_min_observed_interval` (0 for fewer than two drops), and `error`. On a policy stop, the terminal ordinal is the exclusive upper bound of recorded coverage, not a legal drop.
 
@@ -535,7 +544,7 @@ cd ${NON_ROS_ROOT}
 python3 scripts/rosbag_info.py /root/data/robobaton/run_30fps.bag
 ```
 
-Unpack into IMU CSV, camera parameters, and four-channel JPEG (run on the Host using the public source-repo script):
+On your development computer, use the script in the Demo source to extract IMU CSV, camera parameters, and four-channel JPEG:
 
 ```bash
 python3 scripts/rosbag_extract.py \
@@ -547,9 +556,10 @@ The output directory must not exist. The current tool supports uncompressed, ful
 
 (persistence-fps-boundary)=
 
-## 9. Frame Rate and Stress Boundaries
+(9-frame-rate-and-stress-boundaries)=
+## 9. Frame Rate, Load, and Recording Completeness
 
-Both modes accept `25/30/40/50/60fps`, but frame rate alone cannot guarantee complete saving:
+Both modes accept `25/30/40/50/60fps`. When choosing a rate, also consider encoding, preview, and storage load; accepting a parameter does not guarantee complete recording under every workload:
 
 - H.264 MP4 completeness depends on encoding, storage, and final IMU health; high load or source errors can produce `published_partial` even when all four MP4s play.
 - ROS1 bag saves JPEG images. CPU, encoder throughput, storage, and RTSP preview load affect losses; no frame-rate threshold guarantees complete saving or only a small loss at higher rates.
@@ -573,7 +583,7 @@ Confirm you started from the complete runtime package's top-level launcher, or r
 
 ### Output Becomes `.partial` or Exit Code 2
 
-Recording retained recovery data, but completeness checks failed. Keep the logs, session status, receipt/marker, and data; do not rename them to disguise them as complete.
+Recovery data was retained, but completeness checks failed. Keep the logs, session status, receipt/marker, and data; renaming does not restore completeness.
 
 ### RTSP Handle Fails to Close Three Times
 

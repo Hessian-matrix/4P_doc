@@ -81,7 +81,7 @@ ntpq -c rv
 
 ## 自建 NTP 服务器
 
-推荐选局域网内一台有稳定时钟、固定地址的 Linux 主机提供时间，X5 仍作为客户端，不必把板卡改成服务器。以下为独立 Ubuntu 服务器上的 chrony 示例；它不是在 X5 上安装另一套时钟 owner。主机应只有一个系统时钟授时服务，服务切换在维护窗口执行。客户端子网 `192.0.2.0/24` 也是示例，按现场修改，不对整个互联网开放 UDP `123`。
+请在局域网中选择一台时钟稳定、地址固定的 Linux 主机作为时间服务器。以下 chrony 示例在独立的 Ubuntu 服务器上运行，X5 仍是客户端。每台主机只运行一个校时服务，请在停止采集后切换服务。将示例子网 `192.0.2.0/24` 替换为实际客户端网段，不要向整个互联网开放 UDP `123`。
 
 ### 有可信上游或参考时钟
 
@@ -109,7 +109,7 @@ sudo ss -lunp 'sport = :123'
 
 ### 无互联网、只统一局域网时间
 
-没有 GNSS 等可信参考而只需各设备跟随同一个本机时钟时，可在专用隔离服务器明确选择 chrony 的 local 模式。先备份旧配置、停止冲突 owner，校准服务器时间，再采用以下最小 `/etc/chrony/chrony.conf`；不要同时保留其他 `pool`／`server` 或通过 include／动态来源加载的公网配置：
+没有 GNSS 等可信时间参考，且只需统一局域网时间时，可在专用隔离服务器上使用 chrony 的 local 模式。先备份配置，停止其他校时服务并设置服务器时间，再按下例配置 `/etc/chrony/chrony.conf`。不要保留其他 `pool`、`server` 或通过 include 等方式动态加载的公网时间源：
 
 ```text
 driftfile /var/lib/chrony/chrony.drift
@@ -165,7 +165,7 @@ ntpq -c rv
 
 ### 获取脚本
 
-脚本位于公开 non-ROS Demo 仓库：
+在 non-ROS Demo 源码目录中找到以下脚本：
 
 ```text
 scripts/env_setup/x5_sync_time.sh

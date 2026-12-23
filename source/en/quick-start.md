@@ -1,10 +1,18 @@
 # Quick Start
 
-The system includes the non-ROS runtime at `/root/demo` and the ROS2 runtime at `/root/ros2_demo/install`. This page gives the shortest usage workflow. For single-sensor diagnostics, UART, detailed parameters, and error isolation, see [non-ROS Demo Usage](usage/non-ros-demo.md), [ROS2 Demo Usage](usage/ros2-demo.md), [Hardware Connection and Safety](getting-started/hardware-and-safety.md), and [Troubleshooting](troubleshooting.md). For custom application updates, see [Deployment, Upgrade, and Rollback](development/deployment-and-upgrade.md).
+## 1. Preview All Four Cameras
 
-The system starts `sensor_demo` automatically at boot. Open `http://192.168.1.12/` (adjust to the actual board address) in a browser on the same trusted LAN to view four cameras/IMU and control recording, without the manual launch commands below. See {ref}`First Power-On: Browser Use <first-boot-web>` for the illustration and steps.
+Follow [Hardware Connection and Safety](getting-started/hardware-and-safety.md) before powering on. The device starts `sensor_demo` automatically. You do not need an app or SSH. Choose a connection and open the corresponding address in your browser:
 
-## 1. Choose a Path
+| Connection | What to do | Default preview address |
+|---|---|---|
+| Hotspot on a phone or computer | Select `RoboBaton-4P` and enter the supplied password | `http://192.168.5.1/` |
+| Ethernet | Connect your computer and the device to the same trusted LAN and subnet | `http://192.168.1.12/` |
+| USB to a computer | Use a computer with CDC NCM support and automatic IP configuration | `http://192.168.7.2/` |
+
+If you changed the address or port, use the new value. Once all four views and the IMU readings update, you can [start recording](usage/save-data-guide.md). Rotate your phone to landscape to see all four views together. For illustrations, see {ref}`First Power-On <first-boot-web>`.
+
+**For browser use only, skip the commands below.** Follow the examples if you want to use a video player or ROS2.
 
 | Goal | Usage path | Suitable scenario |
 |---|---|---|
@@ -12,9 +20,9 @@ The system starts `sensor_demo` automatically at boot. Open `http://192.168.1.12
 | Four-channel RTSP, IMU, UART examples | non-ROS `/root/demo` | Not using ROS2; fastest way to confirm video streams and sensor output. |
 | ROS2 image and IMU topics | ROS2 `/root/ros2_demo/install` | Subscribe to raw/compressed images, CameraInfo, exposure observations, IMU, temperature, and IMU timing metadata. |
 
-Do not let the two paths occupy camera resources at the same time. Before running the manual or ROS2 commands below, stop the boot-started instance per [First Power-On: Stop the Application](getting-started/first-boot.md#7-stop-the-application) and confirm a graceful exit. Keep `cam-service` running. The browser's Stop Recording does not exit the application.
+Run only one camera application at a time. [Stop the running application](getting-started/first-boot.md#7-stop-the-application) before starting another one. Leave `cam-service` running. Stop Recording in the browser does not stop acquisition.
 
-## 2. Shortest non-ROS Run
+## 2. Enable RTSP Streaming (non-ROS)
 
 Only when a manual run is needed and the previous camera application has exited, run in the X5 SSH terminal. This command explicitly enables RTSP for the player checks below:
 
@@ -60,7 +68,7 @@ Expect `codec_name=h264`, `width=1280`, `height=1088`, and a frame rate close to
 
 To save four-channel images and IMU, continue reading {ref}`non-ROS Demo Usage: Saving Four-Channel Images and IMU <non-ros-save>`. The MP4 save example is `./sensor_demo --record-mp4-dir /data/robobaton/mp4_session`; the actual output directory is given by `SENSOR_MP4_RESULT path=`.
 
-## 3. Shortest ROS2 Run
+## 3. Subscribe to ROS2 Topics
 
 Wait for any existing recording to finalize, then gracefully stop boot-started non-ROS in the X5 SSH terminal. Continue only after a successful stop and exit of the old acquisition process. Do not start ROS2 after a timeout or failure; keep `cam-service` running:
 
@@ -86,13 +94,13 @@ ros2 topic echo /robobaton/cam0/camera_info --once
 ros2 run robobaton_4p_ros2_demo robobaton_imu_rate_monitor
 ```
 
-Expect four image_raw/compressed, camera_info, and exposure topics plus `/robobaton/imu/data`, `/robobaton/imu/temperature`, and `/robobaton/imu/timing`. Images/exposure use Reliable KeepLast(8), CameraInfo Reliable Transient Local KeepLast(1), timing Reliable KeepLast(256). Exposure is estimated; timing retains host estimates/output bridges, not physical precision. See [ROS2 Demo Usage](usage/ros2-demo.md).
+Each `ros2 topic hz` command runs continuously. Press `Ctrl+C` before entering the next command. Look for `image_raw`, `image_raw/compressed`, `camera_info`, and `exposure` for each camera, plus `/robobaton/imu/data`, `/robobaton/imu/temperature`, and `/robobaton/imu/timing`.
+
+`exposure` is an estimate. `timing` contains host estimates of sample times and clock conversion details. These fields do not establish that exposure and IMU sampling occurred at the same instant. See [ROS2 Demo Usage](usage/ros2-demo.md) for subscription settings and QoS.
 
 ## 4. Stop the Program
 
-Foreground `sensor_demo`, ROS2 launch, or nodes stop with `Ctrl+C`. Confirm exit:
-
-Gracefully stop the boot-started background application with `/root/demo/start_sensor_demo.sh stop` and wait for success; do not launch duplicates or force-kill it. The browser's Stop Recording only stops saving, not acquisition.
+Press `Ctrl+C` to stop a foreground program. For the background application started at boot, run `/root/demo/start_sensor_demo.sh stop` and wait for success. Do not force the process to exit. Check for remaining acquisition processes with:
 
 ```bash
 pgrep -af 'sensor_demo|cam_demo|robobaton_sensors_node|ros2 launch|ros2 run' || true

@@ -1,16 +1,17 @@
 # 产品版本与兼容性
 
-本页说明 RoboBaton 4P V2 的 non-ROS/ROS2 demo 与配套系统的匹配关系。版本与兼容性以发布说明、公开接口、配置和运行包清单为准。
+本页说明 RoboBaton 4P V2 的 non-ROS/ROS2 demo 与配套系统的匹配关系。选择或更新软件时，请核对发布说明、接口、配置和运行包清单。
 
-## 文档与软件版本
+(文档与软件版本)=
+## 软件与运行库兼容性
 
-当前文档修订号、软件发布版本和统一版本定义见 [发布、授权与支持](../release-and-support.md#文档版本政策)。文档修订不要求软件版本同步递增。
+软件发布信息见 [发布、授权与支持](../release-and-support.md)。确认兼容性时，分别核对硬件型号、已安装的软件和运行库 ABI（应用二进制接口），不能只比较软件版本号。
 
-硬件标识、软件 `2.0.0`、文档和 SO ABI 独立识别。
+IMU 库 ABI 为 6.0：库文件为 `libicm42670.so.6.0.0`，SONAME 为 `libicm42670.so.6`，符号版本为 `ICM42670_X5_6.0`。自行编译应用时，头文件、运行库和系统镜像必须配套；跨 ABI 主版本更新时须成套重新编译，不保留混用的旧库，也不能用符号链接把旧主版本伪装成新主版本。
 
-当前 IMU 公共库 ABI 为 6.0：实体 `libicm42670.so.6.0.0`、SONAME `libicm42670.so.6`，符号版本为 `ICM42670_X5_6.0`。应用、头文件、运行库与系统镜像须配套；跨 major 更新时成套重建并清除旧工件，不建立跨 major 链接。默认使用相机 `official` 与 IMU `host` 赋时：相机时间为触发时间估计，IMU 为 MONOTONIC 主机时间；这些时间戳不提供物理精度或采样同步保证。保存与 ROS2 输出保留原生时间和时钟转换元数据。使用方法及详细时间语义见 [non-ROS 使用](../usage/non-ros-demo.md)、[ROS2 使用](../usage/ros2-demo.md) 与[数据合同](../development/data-contracts.md)。
+默认使用相机 `official` 与 IMU `host` 时间戳：相机时间估计触发时刻，IMU 时间来自 MONOTONIC 主机时钟，不是传感器实际物理采样时刻。这些时间戳不保证物理精度或采样同步；需要 UTC 时应先确认系统授时。保存文件和 ROS2 输出保留原生时间及其时钟转换元数据，便于正确解释数据。使用方法及详细时间语义见 [non-ROS 使用](../usage/non-ros-demo.md)、[ROS2 使用](../usage/ros2-demo.md) 与[数据合同](../development/data-contracts.md)。
 
-| 交付物 | 用户入口 |
+| 内容 | 使用入口 |
 |---|---|
 | 文档 | 本站与 `4P_doc` 仓库。 |
 | non-ROS demo/运行包 | `/root/demo`，来自 `RoboBaton_4p_demo` 的 `demo/`。 |
@@ -24,7 +25,7 @@
 | non-ROS | 四路 RTSP、IMU、UART、互斥 bag/MP4 保存、IMU 时钟元数据 与曝光观测 | `/root/demo` | RTSP `554..557/PRR`，H.264 默认、H.265 可选；四路拼接示例为 `558/PRR`。 |
 | ROS2 | raw/compressed 图像、CameraInfo、逐帧曝光观测、IMU、温度与IMU 时钟元数据 | `/root/ros2_demo/install` | ROS2 Humble；compressed 输出 JPEG；不提供 RTSP。 |
 
-两条路径不要混用目录、头文件或 `.so`，同一时间只运行一个占用相机或编码资源的应用。
+两套示例均已预装：non-ROS 的 `sensor_demo` 开机自启，提供网页预览与录制控制；ROS2 不自启，供需要 topic 的应用使用。切换前先停止录制、等待收尾，再正常停止当前相机应用，保持 `cam-service` 运行。两条路径不要混用目录、头文件或 `.so`，同一时间只运行一个占用相机或编码资源的应用。
 
 ## 运行要求
 
@@ -39,9 +40,9 @@
 
 相机仅完整四路或单颗诊断，不支持 2/3 路；旋转 `180` 仅支持 `30fps`。
 
-ROS2 路径不提供 RTSP；需要 RTSP 时使用 non-ROS 路径。当前不提供TF、外参、相机内参或畸变标定；CameraInfo 只有宽高，IMU orientation 不可用。
+需要 RTSP 时请使用 non-ROS。ROS2 不发布 TF 或标定参数，`CameraInfo` 仅含宽高，IMU 不提供姿态。需要相机内参、畸变参数或外参时，请按[离线标定指南](../usage/calibration-workbench.md)采集数据，并在自己的程序中加载标定结果。
 
-当前相机公共库 ABI 为 3.0，支持 frame-info 前缀尺寸读取。逐帧 `exposure` 观测不证明该帧实际生效曝光；`official` 时间戳是触发估计，不是曝光时刻。软件版本相同不证明包组成相同，须核对[发布说明](../release-and-support.md)、manifest、头文件与实际库。
+相机库 ABI 为 3.0，支持按前缀尺寸读取 frame-info 结构。逐帧 `exposure` 是曝光观测值，不保证就是该帧实际生效的曝光；`official` 时间戳估计触发时刻，不是实际曝光时刻。即使软件版本相同，也须核对[发布说明](../release-and-support.md)、manifest、头文件与实际加载的库，确认包内文件配套。
 
 ## 出厂系统镜像与目标板兼容性
 
@@ -58,4 +59,4 @@ ROS2 路径不提供 RTSP；需要 RTSP 时使用 non-ROS 路径。当前不提�
   /root/ros2_demo/install/lib/robobaton_4p_ros2_demo/robobaton_imu_rate_monitor --version
 ```
 
-部署时按整包更新和校验：non-ROS使用`manifest.sha256`，ROS2 install使用archive checksum和runtime `abi_manifest.sha256`。不要只替换单个可执行文件或单个`.so`；运行包中的程序、头文件和运行库应来自同一经验证的软件包，不能根据文档修订号判断软件或 ABI 是否匹配。
+部署时按整包更新和校验：non-ROS 使用 `manifest.sha256`，ROS2 install 使用压缩包校验和与运行目录内的 `abi_manifest.sha256`。不要只替换单个可执行文件或单个 `.so`；运行包中的程序、头文件和运行库应来自同一个匹配的软件包。

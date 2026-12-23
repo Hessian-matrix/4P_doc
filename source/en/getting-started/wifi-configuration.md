@@ -9,7 +9,7 @@ This page describes how to use the `wifi_setup` command. Features:
 - Optionally save the current configuration and auto-restore it at device boot.
 
 ```{warning}
-Switching AP/STA or disabling Wi-Fi interrupts the current `wlan0` connection, including SSH over that interface. For first-time configuration and recovery, use wired-Ethernet SSH, or the product-confirmed `1.8V` DEBUG_UART if necessary.
+Switching AP/STA or disabling Wi-Fi interrupts the current `wlan0` connection, including SSH over that interface. For first-time configuration and recovery, use wired-Ethernet SSH, or `1.8V` DEBUG_UART if necessary. Before wiring the debug console, power off the board and disconnect the USB-UART adapter from the computer. Connect only TX/RX/GND, not VCC; check logic levels and prevent back-feeding. See [Hardware Connection and Safety](hardware-and-safety.md#uart).
 ```
 
 (wifi-factory-hotspot)=
@@ -153,7 +153,7 @@ After AP or STA startup succeeds, the script asks:
 Save/update the current WiFi configuration as boot autostart? [y/N]
 ```
 
-After successful configuration, mode and credentials are saved to `/etc/4p/wifi/current.conf`; the choice above separately controls boot restore. Settings survive normal reboots, but reflashing system restores image defaults without restoring old userdata configuration.
+After successful configuration, the mode, password, and other connection settings are saved to `/etc/4p/wifi/current.conf`; the choice above separately controls boot restore. Settings survive normal reboots, but reflashing system restores image defaults without restoring old userdata configuration.
 
 `wifi_setup --boot` follows the saved boot-restore choice. Disabled restore leaves the interface unchanged; enabled restore with missing configuration reports an error without creating an open default hotspot. Repeating it after successful restore in the same boot does not reset the connection, but successful restore does not establish ongoing connection health. This tool provides no background reconnection or separate DHCP renewal service.
 
@@ -206,7 +206,7 @@ After choosing "Disable Wi-Fi" in the interactive menu, it also asks whether to 
 | `/run/4p-wifi/logs/wpa_supplicant.log` | STA connection log for this boot. |
 | `/run/4p-wifi/boot.log` | Auto-restore log for this boot. |
 
-Runtime configuration and logs are cleared on reboot; old userdata logs are not deleted automatically. Read logs for troubleshooting, but remove SSIDs, passwords, IPs, and other site network information before providing them externally.
+Runtime configuration and logs are cleared on reboot; old userdata logs are not deleted automatically. Read logs for troubleshooting, but redact SSIDs, passwords, IPs, and other site network information from a copy before sharing it externally. Keep the original logs.
 
 ## 9. Troubleshooting
 

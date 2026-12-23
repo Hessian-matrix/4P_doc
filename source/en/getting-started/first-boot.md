@@ -9,8 +9,8 @@ Power, camera cables, UART, and thermal boundaries are governed by [Hardware Con
 - Camera FPC/coaxial cables are connected with power off; camera/FPC/coaxial cables do not support hot-plug and must be disconnected from power before plug/unplug.
 - The XT30 input range is `9~27V DC`: check physical polarity first. USB-C is a data interface, not a power input. Use only a power supply and system confirmed compatible by product support.
 - The fan is connected at the factory. Keep heatsink, fan, and airflow clear; check readiness from actual system status.
-- UART1 uses GH1.25 4-pin and UART7 GH1.25 5-pin connectors, retaining `3.3V` logic. DEBUG_UART uses SH1.0 3-pin, `1.8V`, `921600` baud. Check pin order against the diagram and physical labeling; leave generic USB-UART VCC disconnected and wire with power off after checking common ground.
-- Wire UART with power off. Do not hot-plug, power peripherals, or back-feed power.
+- UART1 uses GH1.25 4-pin and UART7 GH1.25 5-pin connectors with `3.3V` logic. DEBUG_UART uses SH1.0 3-pin, `1.8V`, `921600` baud. Power off the board and disconnect the USB-UART adapter from the computer before wiring. Check pin order, logic levels, and common ground against the diagram and physical labels; connect only TX/RX/GND, not adapter VCC.
+- Do not hot-plug UART or use its power pins to supply peripherals. Prevent external signals or supplies from back-feeding an unpowered board.
 
 ## 2. Connect and Power On
 
@@ -18,7 +18,9 @@ Confirm V2 power, harnesses, and actual pinout first, then complete camera, powe
 
 Boards ship with the release system pre-flashed and `sensor_demo` boot autostart configured. Once the system, network, and sensors are ready, use the browser entry below; normal use does not require reflashing, installing the runtime, or running autostart `enable` again. The default startup acquires and previews data without recording automatically; start recording from the page when needed. Do not manually launch a second `sensor_demo`, `cam_demo`, or ROS2 camera node.
 
-The system preinstalls `/root/demo`, `/root/ros2_demo/install`, and `/opt/ros/humble`. ROS2 does not autostart or need first-boot extraction. Boot defaults are four cameras at `1280x1088@30fps`, IMU `800Hz`, Web on, RTSP off, and camera official + IMU host timestamps. This prioritizes acquisition availability, not finite timing accuracy or physical synchronization; see [Data Contracts](../development/data-contracts.md). See [System Flashing](../ops/system-flashing.md) for image contents and public download status.
+Two demo packages are preinstalled: non-ROS in `/root/demo` for browser preview, recording, and RTSP/IMU/UART operations; and ROS2 in `/root/ros2_demo/install` for image, IMU, and other topics, with its Humble environment in `/opt/ros/humble`. ROS2 does not autostart or need first-boot extraction. Before switching, stop the current camera application as described in section 7; do not run both demo packages concurrently.
+
+Boot defaults are four cameras at `1280x1088@30fps`, IMU `800Hz`, Web on, and RTSP off. Camera `official` timestamps estimate trigger time; IMU `host` timestamps are estimates from the MONOTONIC host clock. These are not actual exposure or physical sampling times and do not guarantee camera/IMU physical synchronization or a specific timing accuracy. Confirm system clock synchronization before recording that requires UTC; NTP alone does not physically synchronize sensors. See [Data Contracts](../development/data-contracts.md) for time semantics and [System Flashing](../ops/system-flashing.md) for image contents and downloads.
 
 ## 3. Network and Login
 
@@ -80,7 +82,7 @@ Power-on Web interface example (English UI): four cameras, attitude, raw six-axi
 ```
 
 1. **View sensor data**: confirm that CAM1–CAM4 images keep updating, and inspect attitude, acceleration, angular rate, and temperature. Attitude is a browser six-axis fusion preview, not an absolute-heading or hardware-synchronization measurement.
-2. **Choose recording options**: in Recording and Saving, select `ROS bag` or `MP4 · Four-channel H.264`, then Runtime / eMMC or TF Card. TF must be mounted; a missing card does not fall back to eMMC. Web recording uses fixed directories, without custom paths.
+2. **Choose recording options**: in Recording and Saving, select `ROS bag` or `MP4 · Four-channel H.264`, then Runtime / eMMC or TF Card. TF must be mounted; a missing card does not fall back to eMMC. Web recording uses fixed directories, without custom paths. Before your first long TF recording, follow [TF Card Usage](tf-card.md) to make a short trial and check the storage location and final result.
 3. **Start recording**: click Start Recording, wait for device confirmation, and observe actual state, device-timed duration, and written size. If state is not ready or an error appears, inspect the message instead of clicking repeatedly.
 4. **Stop and check the result**: click Stop Recording, wait for draining and finalization, then expand Recording Details and Usage to inspect the output path and final result. Only `published_complete`, `data_complete=true`, and `cleanup_complete=true` indicate a completely published session; acknowledgment of a stop request does not mean the files are finished. Paths are on the board, not in the browser's download folder.
 
@@ -166,10 +168,10 @@ passwd
 
 `passwd` is an interactive command; enter the new password as prompted.
 
-If the user has changed the IP and needs to enter the system through the debug port to check the address, only DEBUG_UART can be used: `1.8V` logic, debug terminal baud rate `921600`, board TX to adapter RX, board RX to adapter TX, with common ground. Do not use a `3.3V` or `5V` USB-UART on DEBUG_UART.
+If you changed the IP and need the debug console to check the address, use DEBUG_UART: `1.8V` logic at `921600` baud. Power off the board and disconnect the USB-UART adapter from the computer before connecting board TX to adapter RX, board RX to adapter TX, and GND. Connect only these three wires, not adapter VCC, and check the wiring before powering on. Do not use a `3.3V` or `5V` USB-UART on DEBUG_UART, and prevent adapter signals from back-feeding the board while it is unpowered.
 
 ```{note}
-The supplied release system provides the startup workflow above without reflashing first. If reflashing is needed, download [4P_V2.0.0_image.tar.gz](https://www.hessian-matrix.com/wp-content/uploads/2026/automaticupdates/4P_V2.0.0_image.tar.gz); confirm the release archive's SHA-256 and supported hardware with Product Support before flashing. Current firmware supports holding SW1 during power-on or reset, then flashing with XBurn over USB3 Fastboot, without a debug UART connection. See [System Flashing](../ops/system-flashing.md) for the procedure and image/hardware compatibility requirements. Flashing is not a prerequisite for normal power-on use. Normal flashing of the matching image retains `/userdata`, but overwrites configuration and recordings in the system partition. See [Configuration Backup, Migration, and Reset](../ops/backup-and-restore.md) for retention conditions and backup steps.
+The preinstalled system does not need reflashing. To restore a RoboBaton 4P V2, follow [System Flashing](../ops/system-flashing.md) to download and verify the archive SHA-256 and all five files before using SW1 and USB3 Fastboot. Reflashing overwrites settings and recordings on the system partition. For `/userdata` retention conditions, see [Backup and Restore](../ops/backup-and-restore.md).
 ```
 
 ### Debug-Console Passwordless Login
@@ -182,7 +184,7 @@ uart-autologin disable   # Require username and password at the next console log
 uart-autologin enable    # Enter root without a password at the next console login
 ```
 
-The system defaults to passwordless login. Anyone with DEBUG_UART access can obtain root while enabled; use only in trusted physical environments. Normal reboot retains the choice, while reflashing system restores image defaults without restoring old userdata policy. Existing sessions, SSH, and UART1/UART7 are unaffected.
+The system defaults to passwordless login. Anyone with DEBUG_UART access can obtain root while enabled; use only in trusted physical environments. Normal reboot retains the choice. Reflashing system restores image defaults, even if userdata is retained, without restoring any old passwordless-login setting stored there. Existing sessions, SSH, and UART1/UART7 are unaffected.
 
 ## 4. Minimal System Check
 
@@ -221,7 +223,7 @@ ROS2 `/root/ros2_demo/install`:
 
 Even version queries require ROS2 underlay/overlay dependencies. Do not directly run install ELF files from an unconfigured shell. If `libimage_transport.so` or another library is missing, first use the wrapper above rather than copying a single SO from another package.
 
-Software version queries identify the deployed package and may omit the `v` prefix; see [Release, License, and Support](../release-and-support.md) for current software releases. Documentation revisions follow that page's independent [Documentation Version Policy](../release-and-support.md#documentation-version-policy) and need not equal the software query results.
+Software version queries identify the installed package and may omit the `v` prefix. Use the result to check compatibility or identify your software when contacting product support. See [Release, License, and Support](../release-and-support.md) for release information.
 
 ## 6. Choose non-ROS or ROS2
 

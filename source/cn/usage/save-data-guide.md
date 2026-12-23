@@ -1,10 +1,13 @@
 # 数据保存
 
+(web-recording-workflow)=
 ## 1. 使用网页录制与保存（推荐）
 
 日常录制直接在网页完成：**打开设备首页 → 选择格式和存储 → 开始录制 → 停止并等待收尾 → 核对结果和路径 → 取回数据**。随板预烧录系统已配置 `sensor_demo` 开机自启，不需要先 SSH 登录或重复启动程序。网页与手动启动说明见 [non-ROS Demo 使用](non-ros-demo.md)。
 
 保存的是设备采集的四路相机与同一 IMU 数据，**不是网页屏幕录像，也不会自动下载到电脑**。同一时间只能运行一个 ROS1 bag 或 H.264 MP4 会话。
+
+用于[相机与 IMU 离线标定](calibration-workbench.md)时，选择 ROS1 bag，保留完整文件和各路曝光信息。无需提取图片，也不要选择 MP4。
 
 ### 1.1 打开录制卡片
 
@@ -44,7 +47,7 @@
 
 选择“运行目录 / eMMC”时，设备分配 bag 文件 `/root/demo/save_data/session-<id>.bag` 或 MP4 会话目录 `/root/demo/save_data/session-<id>`，其中 `<id>` 由设备生成，以详情中的实际输出路径为准。已有数据仍在原目录，不会自动移动或删除。固定目录沿用既有符号链接安全检查，不能用符号链接绕过路径约束。
 
-开始前看网页 TF 卡区域的实时容量，不要用{ref}`上次录制详情 <web-recording-details>`判断。低于 `256 MiB` 时会提醒；目标盘低于 `64 MiB` 不能开始。网页录制时，bag 预留 `64 MiB`，实时分片 MP4 在此基础上另计排队和正在写入的码流，不重复预留已封装的视频大小。剩余容量低于预留值时，设备会尝试提前停止并收尾。该保护不保证写入成功，仍须核对最终结果。即使 TF 显示可用，也要等封装完成并[安全弹出](../getting-started/tf-card.md)后再拔卡。
+开始前查看目标盘可用空间。使用 TF 时看网页 TF 卡区域的实时容量，不要用{ref}`上次录制详情 <web-recording-details>`判断；出现容量不足提示时先腾出空间，不要依赖设备自动停录。容量门限和预留规则见第 1.7 节。即使 TF 显示可用，也要等封装完成并[安全弹出](../getting-started/tf-card.md)后再拔卡。
 
 网页不接受自定义路径，YAML `save_data.save_path` 不改写网页固定路径；CLI/YAML 保存路径语义及默认 `/root/demo/save_mp4/` 不变，自定义路径用下文进阶的 CLI/YAML 启动方式。
 
@@ -126,7 +129,9 @@ TF 录制同样使用详情中的 `/mnt/sdcard/recordings/...` 实际路径。�
 
 ### 1.7 高级选项与完整性边界
 
-“高级选项”默认折叠，普通录制无需修改。bag 的图像隔帧默认 `0`（保存每组），最小丢组间隔默认 `10`；显式选择隔帧 `1`（交替保存）时，间隔必须为 `2`。MP4 不支持隔帧。间隔是丢组策略约束，不是持续无丢失保证。隐藏值无效时会自动展开并提示校验错误。
+**图像隔帧与丢组间隔**：“高级选项”默认折叠，普通录制无需修改。bag 的图像隔帧默认 `0`（保存每组），最小丢组间隔默认 `10`；显式选择隔帧 `1`（交替保存）时，间隔必须为 `2`。MP4 不支持隔帧。间隔是丢组策略约束，不是持续无丢失保证。隐藏值无效时会自动展开并提示校验错误。
+
+**容量提醒与自动停录**：TF 卡区域在可用空间低于 `256 MiB` 时提醒；目标盘低于 `64 MiB` 不能开始。网页 bag 录制预留 `64 MiB`；实时分片 MP4 在此基础上另计排队和正在写入的码流，不重复预留已封装的视频大小。剩余空间低于预留值时，设备会尝试提前停止并收尾，但这不保证写入成功或数据完整，仍须检查最终结果。
 
 展开或收起高级选项/详情不会停止录制、重置当前选项或零偏，也不打断视频、遥测或姿态预览。保存使用原生 IMU，网页预览降频、滤波和姿态校准不改变保存值。
 
@@ -152,7 +157,7 @@ CLI `--record-mp4-dir` 或 YAML `save_data.save: true` 启动的 MP4 必须在�
 
 `complete` 表示本次录制产出已发布，不证明所有物理样本或曝光观测均被保存。`allow-counted` 对无效六轴载荷计数后继续；`strict` 遇到即失败。检查会话、丢弃和写入错误；MP4 按 `imu_health_scope` 判断本次窗口或完整应用会话。启动自动会话还须核对最终健康摘要与保存计数、序号连续性及错误计数，具体见下文。`transport_complete` 只反映其报告的数据范围，不证明所有物理采样均已保存。
 
-图像和 metadata 默认使用映射至 realtime 的触发时间估计。bag `/imu/data` 的 Header 与 MP4 `imu.csv` 的 `sample_realtime_ns` 使用桥接后的 IMU 输出时间；原生时钟和桥字段见[数据合同](../development/data-contracts.md#imu)。图像 CSV 使用微秒量化的组时间，exposure sidecar 保留逐路输入时间。bag record time 独立读取 realtime；MP4 播放时间为相对时间。录制前先校时；共同 epoch 不表示物理同步。
+**时间戳含义**：图像和 metadata 默认使用转换到 realtime 系统时间的触发时间估计。bag `/imu/data` 的 Header 与 MP4 `imu.csv` 的 `sample_realtime_ns` 由 IMU 原生 MONOTONIC 时间转换而来；原生时钟和转换记录见[数据合同](../development/data-contracts.md#imu)。图像 CSV 使用微秒量化的组时间，exposure sidecar 保留逐路输入时间。bag record time 独立读取 realtime；MP4 播放时间为相对时间。录制前先校时；共同 Unix 时间起点不表示物理同步。
 
 bag 和 ROS2 使用 `robobaton_imu_timing_v3`。bag `/robobaton/session_config` 中相机与 IMU 赋时应分别为 `official` 和 `host`。FSYNC 诊断记录在 timing topic 或 IMU CSV，不是独立文件；见[数据合同](../development/data-contracts.md#imu)。
 
@@ -210,13 +215,13 @@ df -h /root/data/robobaton
 df -i /root/data/robobaton
 ```
 
-开始前应为视频、临时 staging、最终 publication 和故障保留空间预留足够容量。
+开始前为完整录制和收尾预留足够容量，还要考虑临时文件与故障后保留的部分数据；不能只按最终视频大小估算。
 
 保存到 TF 卡时，先按[TF 卡使用](../getting-started/tf-card.md)确认 SD 设备、分区与精确挂载身份；未挂载时不要创建保存目录或启动录制，避免误写 tmpfs 或系统盘。
 
-**eMMC／TF 写入压力提醒：** 四目 bag／MP4 本身就是大数据量持续写入。录制期间尽量只保留一个大吞吐写盘任务，bag 与 MP4 二选一；避免同时运行其他录制、存储压测、大文件复制／下载、解压或数据解包／转换，尤其不要向同一目标介质并行写入。数据复制、解包和转换应在录制正常停止并完成 finalize 后进行。
+**避免并行大文件写入**：四目 bag／MP4 会持续写入大量数据。同一时间只选择一种录制格式，尽量让它成为唯一的大吞吐写盘任务，尤其不要向同一介质并行录制、复制／下载大文件、解压、转换数据或运行存储压测。等录制正常停止并完成收尾后，再复制、解包或转换。
 
-减少并行写入可以降低带宽竞争和写盘停顿风险，但不保证单个录制任务永不积压：实际 JPEG 字节量、码率、介质持续写入能力、剩余空间与文件系统状态仍会影响结果。更换 eMMC／TF 或录制参数后仍须检查最终状态和实际载荷；保留既有整组丢弃、partial 与显式停止语义，不将此建议视为零丢失保证。
+减少并行写入能降低带宽竞争和写盘停顿风险，但 JPEG 大小、码率、介质持续写入能力、剩余空间和文件系统状态仍可能造成积压。更换介质或参数后，应检查最终结果和实际保存的数据。bag 积压时仍按整组丢弃规则处理；无法满足最小丢组间隔时停止并保留 partial，不会为继续录制而放宽规则，详见第 7.5 节。
 
 ### 3.3 环境与外部工具
 
@@ -309,7 +314,7 @@ SENSOR_MP4_RESULT path=<实际路径> configured_path=<配置路径>
 
 ### 5.2 YAML 配置启动
 
-配置好yaml文件里面的参数，直接运行`sensor_demo`即可。
+在 `config/sensor_config.yaml` 中配置以下参数，再运行 `./sensor_demo`。如有已有实例，须先正常停止。
 
 ```yaml
 camera:
@@ -333,9 +338,10 @@ save_data:
   skip: false
 ```
 
-### 5.3 正常停止与验收
+(53-正常停止与验收)=
+### 5.3 正常停止并检查文件
 
-停止方式与 ROS1 bag 相同，优先一次 `Ctrl+C`/`SIGINT`，并等待 finalize。
+停止方式与 ROS1 bag 相同，优先一次 `Ctrl+C`/`SIGINT`，并等待保存收尾。
 
 完整 MP4 session 必须满足：
 
@@ -402,7 +408,7 @@ python3 scripts/mp4_extract.py \
 
 但 `conversion_summary.json` 会保留源 outcome，且 `source_data_complete=false`；转换成功不等于源数据完整。
 
-默认要求四路 `0,1,2,3`。不得通过 `--expected-cameras` 只选子集来把不完整源伪装为完整；完整源必须与 status/receipt 中的四路 MP4 和 timestamp inventory 精确一致。
+默认要求四路 `0,1,2,3`。完整源必须与 status/receipt 中记录的四路 MP4 和时间戳文件清单精确一致；使用 `--expected-cameras` 只选子集，不能使不完整源成为完整数据。
 
 输出目录必须不存在；即使转换期间有其他程序创建了同名目录，也不会覆盖。
 
@@ -410,7 +416,7 @@ python3 scripts/mp4_extract.py \
 
 ### 7.1 前台启动
 
-以下为默认 `30fps` 的启动示例，不预先保证 complete；使用 `25/40/50/60fps` 时替换 `--fps`，并在实际目标环境检查完整性：
+以下示例使用默认 `30fps`；需要 `25/40/50/60fps` 时替换 `--fps`。无论选择哪个帧率，都须检查本次录制的完整性：
 
 ```bash
 DEMO_DIR=/root/demo  # 改成实际完整运行包目录
@@ -423,7 +429,7 @@ cd ${DEMO_DIR}
   --record-frame-skip 0
 ```
 
-若业务明确允许每隔一个完整同步 frame-set 保存一次：
+若允许四路图像每组保存一次、下一组跳过，可使用：
 
 ```bash
 ./sensor_demo \
@@ -436,7 +442,7 @@ cd ${DEMO_DIR}
 
 ### 7.2 YAML 配置启动
 
-配置好yaml文件里面的参数，直接启动即可。
+在 `config/sensor_config.yaml` 中配置以下参数，再按下方命令启动。如有已有实例，须先正常停止。
 
 ```yaml
 camera:
@@ -479,9 +485,10 @@ kill -INT "${SENSOR_DEMO_PID}"
 
 发送信号后必须等待程序完成保存并输出最终结果。不要立即发送 `SIGKILL`，也不要在未看到最终结果前关闭电源。
 
-### 7.4 结果验收
+(74-结果验收)=
+### 7.4 检查 bag 文件与完整性
 
-接受完整 bag 时应同时满足：
+完整 bag 应同时满足：
 
 ```text
 process exit code = 0
@@ -503,7 +510,9 @@ success=yes
 
 ### 7.5 队列与写盘诊断
 
-`SENSOR_BAG_RESULT` 的 `frame_queue_*`、`encoded_queue_*`、`imu_queue_*` 给出容量、峰值、满队列停留时间及拒收；`encoded_queue_oldest_evicted_*` 统计为接收新帧组而丢弃的旧完整组。默认 `--record-drop-min-interval 10`（YAML：`save_data.drop_min_interval`）要求任意两次录制丢组至少相距 10 个到达序号；积压时无法满足该间隔，会停止录制并完成已接收数据的保存，输出 `*.partial.bag`、记录原因并以非零退出，不放宽间隔继续丢。该约束不覆盖采集源、硬件或 IMU 丢样，也不保证高负载下持续达到目标帧率。任何丢弃或拒收都不能按 complete 验收。
+**积压时会怎样**：bag 按四路完整帧组丢弃，不单独丢掉某一路。默认 `--record-drop-min-interval 10`（YAML：`save_data.drop_min_interval`）要求任意两次录制丢组至少相距 10 个到达序号。积压时若无法满足此间隔，录制会停止，保存已接收数据，输出 `*.partial.bag`、记录原因并以非零退出；不会放宽间隔继续丢。任何丢弃或拒收都不能视为完整录制。该规则不覆盖采集源、硬件或 IMU 丢样，也不保证高负载下持续达到目标帧率。
+
+**查看积压情况**：`SENSOR_BAG_RESULT` 的 `frame_queue_*`、`encoded_queue_*`、`imu_queue_*` 给出容量、峰值、满队列停留时间及拒收；`encoded_queue_oldest_evicted_*` 统计为接收新帧组而丢弃的旧完整组。
 
 每路 `/cameraN/frame_metadata` 的 `source_group_order` 是从 `0` 开始的录制 frame-set 到达序号，用于比较四路保留组和计算丢组间隔；源 `group_id` 保留原值，不能用其跳号扩大间隔。`/robobaton/session_config` 记录 `drop_policy_min_group_interval`；`/robobaton/session_status` 记录 `drop_policy_stopped`、`drop_policy_stop_group_order`、`drop_policy_dropped_groups`、`drop_policy_min_observed_interval`（少于两次丢组为 `0`）和 `error`。策略停止时，终止序号是已录制范围的排他上界，不计为合法丢组。
 
@@ -537,7 +546,7 @@ cd ${NON_ROS_ROOT}
 python3 scripts/rosbag_info.py /root/data/robobaton/run_30fps.bag
 ```
 
-解包为 IMU CSV、相机参数和四路 JPEG（在 Host 上执行，使用公开源码仓库脚本）：
+在开发机上，使用 Demo 源码中的脚本解包为 IMU CSV、相机参数和四路 JPEG：
 
 ```bash
 python3 scripts/rosbag_extract.py \
@@ -549,9 +558,10 @@ python3 scripts/rosbag_extract.py \
 
 (persistence-fps-boundary)=
 
-## 9. 帧率与压力边界
+(9-帧率与压力边界)=
+## 9. 帧率、负载与保存完整性
 
-两种模式的参数集合均支持 `25/30/40/50/60fps`，但不能只按帧率承诺完整保存：
+两种模式均可配置 `25/30/40/50/60fps`。选择帧率时，还需考虑编码、预览与存储负载；支持该参数不等于能在任意负载下完整保存：
 
 - H.264 MP4 的完整性受编码、存储和 IMU 最终健康状态约束；高负载或源端错误可能得到 `published_partial`，即使四路 MP4 均可播放。
 - ROS1 bag 保存 JPEG 图像，CPU、编码吞吐、存储及 RTSP 预览负载均影响丢帧；不能承诺某个帧率以下必定 complete，或高帧率只有少量丢失。
@@ -575,7 +585,7 @@ python3 scripts/rosbag_extract.py \
 
 ### 输出变成 `.partial` 或退出码为 2
 
-表示录制保留了恢复数据，但完整性检查未通过。保留日志、session status、receipt/marker 和数据，不要改名伪装成 complete。
+表示已保留恢复数据，但完整性检查未通过。保留日志、session status、receipt/marker 和数据；重命名不会恢复完整性。
 
 ### RTSP handle 三次 close 仍失败
 

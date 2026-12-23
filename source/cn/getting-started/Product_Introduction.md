@@ -8,8 +8,8 @@
 RoboBaton 4P V2 四目相机与 X5 主板。
 ```
 
-RoboBaton 4P V2 是面向 X5 平台的四目相机产品，提供 non-ROS RTSP/IMU/UART 示例，以及 ROS2 图像和 IMU topic 的使用路径。
-产品发布边界、版本和兼容性信息见 [产品版本与兼容性](product-and-compatibility.md)，本页只保留产品入门所需的组成、参数和安装顺序。
+RoboBaton 4P V2 是面向 X5 平台的四目相机产品，可通过网页预览四路图像、查看 IMU 并录制数据，也可使用 non-ROS RTSP/IMU/UART 示例或 ROS2 图像和 IMU topic 接入自己的应用。
+本页介绍产品组成、参数和安装顺序；配套系统与软件的匹配要求见 [产品版本与兼容性](product-and-compatibility.md)。
 
 ## 网页效果图
 
@@ -21,7 +21,7 @@ RoboBaton 4P V2 是面向 X5 平台的四目相机产品，提供 non-ROS RTSP/I
 中文网页工作台：四路相机、惯性姿态、六轴遥测与录制控制集中在同一首页。画面、数值和录制状态仅为界面示例，以当前设备为准。
 ```
 
-随板系统开机自动启动联合应用；网页操作见{ref}`首次上电与开机使用 <first-boot-web>`和 [non-ROS Demo 使用](../usage/non-ros-demo.md)。右上角可切换 `CH` / `EN`；姿态是浏览器六轴融合预览，不是绝对航向或硬件同步测量。
+随板系统开机自动启动 `sensor_demo`，同时采集相机与 IMU，提供网页预览和录制控制，不会自动开始录制。网页操作见{ref}`首次上电与开机使用 <first-boot-web>`和 [non-ROS Demo 使用](../usage/non-ros-demo.md)。右上角可切换 `CH` / `EN`；姿态是浏览器六轴融合预览，不是绝对航向或硬件同步测量。
 
 **手机和平板也可预览**：移动设备接入与板卡互通的同一局域网后，可直接用浏览器打开设备网页查看四路影像、姿态和六轴数据，无需安装专用 App。窄屏页面按纵向排列；连接步骤和浏览器限制见{ref}`首次上电 <first-boot-web>`。
 
@@ -42,7 +42,7 @@ RoboBaton 4P V2 是面向 X5 平台的四目相机产品，提供 non-ROS RTSP/I
 ## 主要参数
 
 ````{container} product-parameters
-| 项目 | 公开信息 |
+| 项目 | 参数与说明 |
 | --- | --- |
 | 平台 | RDK X5，8 核 ARM Cortex-A55 @ 1.5 GHz |
 | 内存 | 4 GB（系统和硬件固定占用 1 GB） |
@@ -61,7 +61,7 @@ RoboBaton 4P V2 是面向 X5 平台的四目相机产品，提供 non-ROS RTSP/I
 | 尺寸 | 55 × 40 × 23 mm |
 | 主体重量 | 65 g |
 | non-ROS | 默认四路 H.264 网页预览、RTSP 关闭；显式开启 RTSP 后端口 `554..557`、path `/PRR`，H.265 可选；IMU / UART / CAN 示例、互斥 bag / MP4 保存、曝光及 IMU 时钟元数据 |
-| ROS2 | raw / compressed 图像、CameraInfo、曝光观测、IMU、温度及 IMU 时钟元数据；compressed 输出 JPEG；ROS2 路径不提供 RTSP、TF 或标定 |
+| ROS2 | raw / compressed 图像、CameraInfo、曝光观测、IMU、温度及 IMU 时钟元数据；compressed 输出 JPEG；节点不提供 RTSP，不发布 TF 或标定参数 |
 ````
 
 `CAM1`～`CAM4` 依次对应软件 `cam0`～`cam3`；相机 A / B 的 FOV 参数见上表。参见 [硬件连接与安全](hardware-and-safety.md#相机接口)。
@@ -90,10 +90,50 @@ V2 主板尺寸及安装孔位（mm）。
 ```
 ````
 
+## 整机 3D 模型下载
+
+````{container} model-downloads
+```{figure} ../../image/machine-a-front.png
+:alt: A 款整机正视图
+:width: 320px
+:align: center
+
+[下载 A 款整机 3D 模型（STEP）](https://www.hessian-matrix.com/wp-content/uploads/2026/automaticupdates/machine_module_A.step)
+```
+
+```{figure} ../../image/machine-b-front.png
+:alt: B 款整机正视图
+:width: 320px
+:align: center
+
+[下载 B 款整机 3D 模型（STEP）](https://www.hessian-matrix.com/wp-content/uploads/2026/automaticupdates/machine_module_B.step)
+```
+````
+
+## 相机 3D 模型下载
+
+````{container} model-downloads
+```{figure} ../../image/camera-a-front.png
+:alt: A 款相机镜头侧正视图
+:width: 320px
+:align: center
+
+[下载 A 款相机 3D 模型（STEP）](https://www.hessian-matrix.com/wp-content/uploads/2026/automaticupdates/module_A.STEP)
+```
+
+```{figure} ../../image/camera-b-front.png
+:alt: B 款相机镜头侧正视图
+:width: 320px
+:align: center
+
+[下载 B 款相机 3D 模型（STEP）](https://www.hessian-matrix.com/wp-content/uploads/2026/automaticupdates/module_B.STEP)
+```
+````
+
 ## 安装
 
 1. 阅读 [硬件连接与安全](hardware-and-safety.md)，确认供电、DEBUG_UART、UART1/UART7 和散热要求。
 2. 在断电状态安装主控板和相机模组。
-3. 断电连接相机同轴线、网络线；相机/FPC/同轴线不支持热插拔，通用 USB-UART 适配器默认只接 TX/RX/GND。
+3. 断电连接相机同轴线、网络线；相机/FPC/同轴线不支持热插拔。连接 UART 前先关闭板卡电源、断开 USB-UART 与电脑的连接；适配器只接 TX/RX/GND，不接 VCC，核对电平并防止反灌。
 4. 检查固定、线缆、散热和供电后上电。
 5. 进入 [首次上电与开机使用](first-boot.md) 和 [快速开始](../quick-start.md)。

@@ -1,12 +1,6 @@
 # PTP 同步
 
-> **示例说明：** 本页是**X5 master + Mid-360 slave** 配置示例，用于说明 LinuxPTP master 的配置、启动和验证。其他支持 IEEE 1588v2 UDP/IP 的 PTP 设备可以参考该流程，但必须按实际网口、地址、slave、配置文件和设备侧验证方法适当修改。
->
-> 本文档的主体是 X5 作为 LinuxPTP IEEE1588v2 UDP/IP master 的配置、启动和验证。Mid-360 仅作为示例 slave 用来验证 master 侧配置。
->
-> 示例板端：X5 板端，默认 PTP 网段地址为 `192.168.1.12/24`。
->
-> 下面的命令都以 Mid-360 为示例；如果你换成其他 PTP slave，通常只需要替换从设备 IP、网段地址和抓包目标。
+本例将 X5（`192.168.1.12/24`）配置为 LinuxPTP 主时钟，为 Livox Mid-360 授时。使用其他支持 IEEE 1588v2 UDP/IP 的设备时，请根据设备说明调整网口、地址、配置文件和抓包目标，并在从设备上检查同步状态。
 
 ## 1. 适用条件
 
@@ -22,7 +16,7 @@ Mid-360 官方支持 PTP、gPTP、GPS 三种同步方式；这里采用官方 PT
 | 硬件时间戳 | `SOF_TIMESTAMPING_TX_HARDWARE`、`SOF_TIMESTAMPING_RX_HARDWARE`、`SOF_TIMESTAMPING_RAW_HARDWARE` |
 | 工具 | `ptp4l`、`phc2sys`、`pmc`、`tcpdump` |
 
-## 2. 安全边界
+## 2. 接线和配置注意事项
 
 1. 不要把 Mid-360 的 RJ45 接 PoE。
 2. 同一个 Mid-360 网络里只允许一个 PTP master。
@@ -47,7 +41,7 @@ X5 eth0  <---- 非 PoE 网线/普通交换机 ---->  Mid-360 RJ45
 
 ## 4. 一键配置和验证
 
-脚本位于 `RoboBaton_4p_demo/scripts/env_setup/configure_x5_ptp_master.sh`。如果你已经有这个公开仓库，直接复制脚本到板端即可：
+从 non-ROS Demo 源码目录将 `scripts/env_setup/configure_x5_ptp_master.sh` 复制到设备：
 
 ```bash
 X5_IP=192.168.1.12  # 改成实际板卡地址

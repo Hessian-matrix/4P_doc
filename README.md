@@ -2,110 +2,39 @@
 
 **V2.0.0 · 首版 / Initial version**
 
+[镜像下载与烧录](source/cn/ops/system-flashing.md) · [Download and flash the image](source/en/ops/system-flashing.md)
+
 ![RoboBaton 4P 四目相机与 X5 主板](source/image/main.jpg)
 
 [English product image](source/en/_static/main_en.jpg)
 
-`4P_doc` 是 RoboBaton 4P V2 的公开在线产品文档工程，使用 Sphinx + Read the Docs 构建。文档面向拿到 V2 硬件、匹配 non-ROS demo 或 ROS2 demo 的用户，目标是完成接线、开机、路径选择、运行验证和常见问题排查。
+RoboBaton 4P V2 预装了四目相机和 IMU 采集程序。首次使用请先阅读[硬件连接与安全](source/cn/getting-started/hardware-and-safety.md)，再按[首次上电](source/cn/getting-started/first-boot.md)连接设备。浏览器即可预览、录制和查看保存结果。
 
-在线文档：[中文](https://4p-docs.readthedocs.io/zh-cn/4pv2.main/) · [English](https://4p-doc-en.readthedocs.io/en/4pv2.main/)。
-
-## 文档边界
-
-本仓只放面向用户的公开说明：
-
-- 产品版本与兼容性、硬件连接与安全；
-- 首次上电、快速运行、non-ROS/ROS2 使用；
-- 系统时间同步；
-- 用户侧故障排查、进阶部署/开发/API/数据合同；
-- 发布、授权和支持信息清单。
-
-说明和使用类文档统一维护在本仓库；non-ROS 与 ROS2 代码仓的 README 仅保留仓库简介、最小运行方式和文档引用，避免重复维护。
-
-不得写入内部测试资料、原始证据、历史调试记录、用户修改后的板卡 IP、唯一设备数据、非默认账号/凭据、内部路径或交付前检查清单。产品负责人确认的官方出厂默认 IP、账号和密码可在首次上电等公开资料中发布。
-
-兼容性说明以配套系统和运行包为准。文档只说明用户可见功能、操作、限制和公开接口，不列内部模块版本、设备探测流程或实现细节。
+| 使用场景 | 中文 | English |
+|---|---|---|
+| 在线手册 | [产品文档](https://4p-docs.readthedocs.io/zh-cn/4pv2.main/) | [Product manual](https://4p-doc-en.readthedocs.io/en/4pv2.main/) |
+| 初次使用 | [快速开始](source/cn/quick-start.md) | [Quick start](source/en/quick-start.md) |
+| 保存与导出 | [数据保存](source/cn/usage/save-data-guide.md) | [Saving data](source/en/usage/save-data-guide.md) |
+| 相机与 IMU 标定 | [离线标定指南](source/cn/usage/calibration-workbench.md) | [Offline calibration](source/en/usage/calibration-workbench.md) |
+| 技术支持 | [版本、授权与支持](source/cn/release-and-support.md) | [Versions, license, and support](source/en/release-and-support.md) |
 
 ## 代码仓库
 
-- [RoboBaton_4p_demo](https://github.com/Hessian-matrix/RoboBaton_4p_demo/tree/V2_main)：non-ROS 用户交付仓和 `/root/demo` 运行包。
-- [RoboBaton_4P_ROS2_demo](https://github.com/Hessian-matrix/RoboBaton_4P_ROS2_demo/tree/V2_main)：ROS2 四目 NV12/raw+compressed 图像、CameraInfo、曝光观测、IMU、温度与 timing JSON topic demo，部署目录为 `/root/ros2_demo`。
-- [4P_doc](https://github.com/Hessian-matrix/4P_doc/tree/V2_main)：本公开在线文档仓。
+- [RoboBaton_4p_demo](https://github.com/Hessian-matrix/RoboBaton_4p_demo/tree/V2_main)：网页预览、RTSP 推流、图像和 IMU 录制示例。
+- [RoboBaton_4P_ROS2_demo](https://github.com/Hessian-matrix/RoboBaton_4P_ROS2_demo/tree/V2_main)：ROS2 图像、CameraInfo、曝光估计、IMU、温度及时间戳话题。
+- [4P_doc](https://github.com/Hessian-matrix/4P_doc/tree/V2_main)：中英文产品手册源码。
 
-三个公开仓库统一以 `V2_main` 作为 V2 主分支，文档中的仓库浏览、源码链接与 clone 示例显式选择该分支；不依赖远端默认分支。分支须推送后远端链接才可访问，本地创建和提交不改变 Read the Docs 的构建配置。
+请使用 `V2_main` 分支。编译和环境配置见[中文指南](source/cn/development/open-source-build.md)和 [English guide](source/en/development/open-source-build.md)。
 
-公开 shell 示例使用合法变量和示例值，并在相邻注释中说明需要按现场环境修改。官方出厂默认地址为 `192.168.1.12`，默认账号为 `root`。
+## 更多使用指南
 
-## 文档版本政策
-
-文档版本采用“主版本.次版本.修订号”，末位修订号用于同一版本系列内的小 bug 修复、构建脚本调整或文档内容修正，不自动改变各软件版本。`4P_doc/VERSION` 是文档修订号的唯一来源，中英文 `conf.py` 直接读取它。首版 `V2.0.0` 仅介绍主要功能，不列开发期修改或同步记录；后续修订同步两棵树的版本和用户可见更新，见[中文版本更新记录](source/cn/changelog.md)和 [English changelog](source/en/changelog.md)。文档修订不改变主仓、non-ROS、ROS2 的 `VERSION` 或 `package.xml`；软件版本与 SO 的 SONAME/ABI 独立识别。
-
-完整公开政策见[中文发布说明](source/cn/release-and-support.md#文档版本政策)和 [English release policy](source/en/release-and-support.md#documentation-version-policy)。
-
-请成套使用配套系统镜像和运行包。版本、兼容条件及校验方法见[中文发布说明](source/cn/release-and-support.md)和 [English release notes](source/en/release-and-support.md)。系统默认时区为 `Asia/Shanghai`（UTC+08:00）；校时与配置见[中文 NTP 同步](source/cn/time-sync/ntp-sync.md)和 [English NTP Sync](source/en/time-sync/ntp-sync.md)。
-
-设备首次启动时默认初始化 `RoboBaton-4P` WPA2 热点。使用随设备提供的密码连接后，打开 `http://192.168.5.1/` 预览或录制。网络设置和恢复方法见[中文 Wi-Fi 配置](source/cn/getting-started/wifi-configuration.md)和 [English Wi-Fi Configuration](source/en/getting-started/wifi-configuration.md)。
-
-## 当前在线文档目录
-
-顶层用户导航：
-
-```text
-产品介绍
-产品版本与兼容性
-硬件连接与安全
-首次上电与开机使用
-板载 Wi-Fi 配置
-TF 卡（microSD）使用
-时间同步（NTP / PPS / PTP）
-快速开始
-non-ROS Demo 使用
-ROS2 Demo 使用
-进阶开发
-系统维护与恢复
-版本更新记录
-发布、授权与支持
-```
-
-“进阶开发”子页面：
-
-```text
-公开 Demo 源码编译
-部署、升级与回滚
-数据合同
-API 参考
-```
-
-“系统维护与恢复”子页面：
-
-```text
-故障排查
-配置备份、迁移与恢复默认设置
-系统烧录
-```
-
-源码按语言分树，中英页面一一对应、口径一致；两棵树共享的图片放在 `source/image/`：
-
-```text
-source/
-├── requirements.txt   # 中英共享依赖
-├── image/             # 中英共享图片
-├── cn/                # 中文文档（Sphinx srcdir）
-│   ├── index.rst
-│   ├── conf.py
-│   ├── getting-started/   # 产品介绍、版本兼容、硬件安全、首次上电、Wi-Fi、TF 卡
-│   ├── quick-start.md
-│   ├── usage/             # non-ROS / 保存数据 / ROS2 使用
-│   ├── time-sync/         # 时间同步（NTP / PPS / PTP）
-│   ├── troubleshooting.md
-│   ├── ops/               # 系统维护入口、配置备份恢复、烧录
-│   ├── development/       # 源码编译、部署、数据合同、API 参考
-│   ├── changelog.md
-│   └── release-and-support.md
-└── en/                # 英文文档（Sphinx srcdir，与 cn/ 目录结构一一对应）
-```
-
-正文引用共享图片时，树根页用 `../image/`，子目录页用 `../../image/`。中文主图使用 `source/image/main.jpg`；英文主图使用语言专属的 `source/en/_static/main_en.jpg`。首页和产品介绍页分别引用对应语言的图片。
+| 主题 | 中文 | English |
+|---|---|---|
+| 接入网络 | [Wi-Fi 配置](source/cn/getting-started/wifi-configuration.md) | [Wi-Fi setup](source/en/getting-started/wifi-configuration.md) |
+| 存储卡 | [TF 卡使用](source/cn/getting-started/tf-card.md) | [TF cards](source/en/getting-started/tf-card.md) |
+| 校时 | [时间同步](source/cn/time-sync/system-time-sync.md) | [Time synchronization](source/en/time-sync/system-time-sync.md) |
+| 编程接口 | [API 参考](source/cn/development/api-reference.md) | [API reference](source/en/development/api-reference.md) |
+| 系统维护 | [故障排查](source/cn/troubleshooting.md) | [Troubleshooting](source/en/troubleshooting.md) |
 
 ## 本地预览与验证
 
@@ -131,8 +60,4 @@ python3 -m sphinx -M linkcheck source/en /tmp/4p-doc-en-linkcheck -W --keep-goin
 git diff --check
 ```
 
-固定 locale 可避免 SSH 转发了目标机未安装的语言环境时出现 `locale.Error: unsupported locale setting`。
-
-## Read the Docs 配置
-
-Read the Docs 只认文件名 `.readthedocs.yaml`，不读取自定义文件名。中文项目读取根目录 `.readthedocs.yaml`（`source/cn/conf.py`），英文项目读取 `source/en/.readthedocs.yaml`（`source/en/conf.py`），作为独立的 Read the Docs 项目并与中文项目以翻译关系关联；英文项目需在项目设置里把「Path for .readthedocs.yaml」设为 `source/en`。两个项目共享本仓库、共享 `source/requirements.txt`。
+若终端提示 `locale.Error: unsupported locale setting`，请先将 `LC_ALL` 和 `LANG` 设为 `C.UTF-8`。

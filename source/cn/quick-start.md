@@ -1,10 +1,18 @@
 # 快速开始
 
-系统已预装 non-ROS 运行包 `/root/demo` 和 ROS2 运行包 `/root/ros2_demo/install`，本页介绍最短使用流程。单路诊断、UART、详细参数和排错分别见 [non-ROS Demo 使用](usage/non-ros-demo.md)、[ROS2 Demo 使用](usage/ros2-demo.md)、[硬件连接与安全](getting-started/hardware-and-safety.md) 和 [故障排查](troubleshooting.md)；自行更新应用时，参考[部署、升级与回滚](development/deployment-and-upgrade.md)。
+## 1. 打开四路预览
 
-系统开机自动启动 `sensor_demo`。只需在同一可信局域网浏览器打开 `http://192.168.1.12/`（按实际板卡地址修改），即可查看四路相机、IMU 和控制录包，无需执行下文的手动启动命令；图示与步骤见{ref}`首次上电：网页使用 <first-boot-web>`。
+按[硬件连接与安全](getting-started/hardware-and-safety.md)接线并上电。设备会自动启动 `sensor_demo`，无需安装 App 或登录 SSH。选择一种连接方式，在浏览器中打开相应地址：
 
-## 1. 选择路径
+| 连接方式 | 操作 | 默认预览地址 |
+|---|---|---|
+| 手机或电脑连接热点 | 选择 `RoboBaton-4P`，输入随设备提供的密码 | `http://192.168.5.1/` |
+| 有线以太网 | 电脑与设备接入同一可信局域网，设置为同一网段 | `http://192.168.1.12/` |
+| USB 直连电脑 | 使用支持 CDC NCM 的电脑，选择自动获取地址 | `http://192.168.7.2/` |
+
+地址或端口已修改时，请使用实际值。看到四路画面和 IMU 数据持续更新，即可在网页上[开始录制](usage/save-data-guide.md)。手机横屏可同时查看四路画面。连接图示见{ref}`首次上电 <first-boot-web>`。
+
+**只使用网页时，无需执行后面的命令。** 以下示例适合需要接入播放器或 ROS2 的用户。
 
 | 目标 | 使用路径 | 适合场景 |
 |---|---|---|
@@ -12,9 +20,9 @@
 | 四路 RTSP、IMU、UART 示例 | non-ROS `/root/demo` | 不接入 ROS2，最快确认视频流和传感器输出。 |
 | ROS2 图像和 IMU topics | ROS2 `/root/ros2_demo/install` | 订阅 raw/compressed 图像、CameraInfo、曝光观测、IMU、温度与IMU 时钟元数据。 |
 
-两条路径不要同时占用相机资源。执行下文手动启动或 ROS2 命令前，先按[首次上电：停止应用](getting-started/first-boot.md#7-停止应用)停止开机自启实例，并确认正常退出；保持 `cam-service` 运行。网页“停止录制”不等于退出应用。
+同一时间只能运行一个相机采集程序。手动启动程序前，请先[停止原程序](getting-started/first-boot.md#7-停止应用)，保持 `cam-service` 运行。网页上的“停止录制”不会退出采集程序。
 
-## 2. non-ROS 最短运行
+## 2. 启用 RTSP 视频流（non-ROS）
 
 仅在需要手动运行且旧相机应用已退出后，在 X5 SSH 终端执行；本节显式开启 RTSP，供后续播放器检查：
 
@@ -60,7 +68,7 @@ ffprobe -v error -rtsp_transport tcp \
 
 需要保存四路图像与 IMU 时，继续阅读 {ref}`non-ROS Demo 使用：保存四路图像与 IMU <non-ros-save>`。MP4 保存示例为 `./sensor_demo --record-mp4-dir /data/robobaton/mp4_session`，实际输出目录以 `SENSOR_MP4_RESULT path=` 为准。
 
-## 3. ROS2 最短运行
+## 3. 订阅 ROS2 话题
 
 先等待现有录制收尾，再在 X5 SSH 终端正常停止开机自启的 non-ROS。仅停止成功且旧采集进程退出后继续；超时或失败时不要启动 ROS2，保持 `cam-service` 运行：
 
@@ -86,13 +94,13 @@ ros2 topic echo /robobaton/cam0/camera_info --once
 ros2 run robobaton_4p_ros2_demo robobaton_imu_rate_monitor
 ```
 
-期望 topic list 包含四路 image_raw/compressed、camera_info、exposure，以及 `/robobaton/imu/data`、`/robobaton/imu/temperature`、`/robobaton/imu/timing`。图像/exposure 为 Reliable KeepLast(8)，CameraInfo 为 Reliable Transient Local KeepLast(1)，IMU timing 为 Reliable KeepLast(256)。曝光仅为估计，timing 保留主机估计和输出桥证据而非物理精度；详见 [ROS2 Demo 使用](usage/ros2-demo.md)。
+每条 `ros2 topic hz` 命令会持续显示频率，按 `Ctrl+C` 后再执行下一条。话题列表应包含四路 `image_raw`、`image_raw/compressed`、`camera_info` 和 `exposure`，以及 `/robobaton/imu/data`、`/robobaton/imu/temperature` 和 `/robobaton/imu/timing`。
+
+`exposure` 是曝光估计值。`timing` 包含主机估算的采样时间和时间转换信息，不能据此判断曝光与 IMU 采样是否发生在同一时刻。订阅参数及 QoS 见 [ROS2 Demo 使用](usage/ros2-demo.md)。
 
 ## 4. 停止程序
 
-前台运行的 `sensor_demo`、ROS2 launch 或节点使用 `Ctrl+C` 停止。确认退出：
-
-开机自启的后台程序使用 `/root/demo/start_sensor_demo.sh stop` 正常停止，等待命令成功返回；不要重复启动或强杀。网页“停止录制”只停止保存，不退出采集程序。
+前台程序按 `Ctrl+C` 停止。开机自动启动的后台程序请执行 `/root/demo/start_sensor_demo.sh stop`，等待命令成功返回，不要强制结束进程。用以下命令检查是否仍有采集程序在运行：
 
 ```bash
 pgrep -af 'sensor_demo|cam_demo|robobaton_sensors_node|ros2 launch|ros2 run' || true

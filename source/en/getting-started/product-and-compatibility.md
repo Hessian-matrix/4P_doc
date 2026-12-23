@@ -1,16 +1,17 @@
 # Product Version and Compatibility
 
-This page describes compatibility between RoboBaton 4P V2 non-ROS/ROS2 demos and the supplied system. Use release information, public interfaces, configuration, and runtime-package manifests to identify versions and compatibility.
+This page describes compatibility between RoboBaton 4P V2 non-ROS/ROS2 demos and the supplied system. When choosing or updating software, check release information, interfaces, configuration, and runtime-package manifests.
 
-## Documentation and Software Versions
+(documentation-and-software-versions)=
+## Software and Runtime Library Compatibility
 
-See [Release, License, and Support](../release-and-support.md#documentation-version-policy) for the current documentation revision, software releases, and shared version definitions. A documentation revision does not require software versions to increase with it.
+See [Release, License, and Support](../release-and-support.md) for software releases. Check the hardware model, installed software, and runtime-library ABI (application binary interface) separately; matching software version numbers alone do not establish compatibility.
 
-Hardware identity, software `2.0.0`, documentation, and SO ABI are identified independently.
+The IMU library ABI is 6.0: library file `libicm42670.so.6.0.0`, SONAME `libicm42670.so.6`, and symbol version `ICM42670_X5_6.0`. When building your own application, use matching headers, runtime libraries, and system image. Rebuild the complete set when changing ABI major versions; do not mix old libraries or use symbolic links to disguise one major version as another.
 
-The current public IMU library ABI is 6.0: real file `libicm42670.so.6.0.0`, SONAME `libicm42670.so.6`, and symbol version `ICM42670_X5_6.0`. Applications, headers, runtime libraries, and the system image must be matched. Rebuild them together for major-version changes and remove old-major artifacts without cross-major links. Defaults are camera `official` and IMU `host` timestamps: camera time estimates trigger time, while IMU time uses the MONOTONIC host clock. These timestamps do not guarantee physical accuracy or sampling synchronization. Recording and ROS2 outputs retain native time and clock-conversion metadata. See [non-ROS Usage](../usage/non-ros-demo.md), [ROS2 Usage](../usage/ros2-demo.md), and [Data Contracts](../development/data-contracts.md) for usage and time semantics.
+Defaults are camera `official` and IMU `host` timestamps: camera time estimates trigger time, while IMU time comes from the MONOTONIC host clock, not the sensor's actual physical sampling time. These timestamps do not guarantee physical accuracy or sampling synchronization. Confirm system clock synchronization if UTC is required. Recordings and ROS2 outputs retain native time and clock-conversion metadata so the data can be interpreted correctly. See [non-ROS Usage](../usage/non-ros-demo.md), [ROS2 Usage](../usage/ros2-demo.md), and [Data Contracts](../development/data-contracts.md) for usage and time semantics.
 
-| Deliverable | User entry |
+| Content | Entry point |
 |---|---|
 | Documentation | This site and the `4P_doc` repository. |
 | non-ROS demo / runtime package | `/root/demo`, from `RoboBaton_4p_demo`'s `demo/`. |
@@ -24,7 +25,7 @@ The current public IMU library ABI is 6.0: real file `libicm42670.so.6.0.0`, SON
 | non-ROS | Four-channel RTSP, IMU, UART, mutually exclusive bag/MP4 saving, IMU timing metadata, exposure observations | `/root/demo` | RTSP `554..557/PRR`, H.264 default, H.265 optional; four-view mosaic example at `558/PRR`. |
 | ROS2 | raw/compressed images, CameraInfo, per-frame exposure observations, IMU, temperature, IMU timing metadata | `/root/ros2_demo/install` | ROS2 Humble; compressed output is JPEG; no RTSP. |
 
-Do not mix directories, headers, or `.so` files between the two paths. Run only one application that uses camera or encoding resources at a time.
+Both demo packages are preinstalled. The non-ROS `sensor_demo` starts at boot and provides browser preview and recording controls; ROS2 does not autostart and is intended for applications using topics. Before switching, stop recording, wait for finalization, and gracefully stop the current camera application, keeping `cam-service` running. Do not mix directories, headers, or `.so` files between the two paths. Run only one application that uses camera or encoding resources at a time.
 
 ## Runtime requirements
 
@@ -39,9 +40,9 @@ Do not mix directories, headers, or `.so` files between the two paths. Run only 
 
 Cameras support only full four-camera operation or single-sensor diagnostics, not 2/3 cameras; rotation `180` requires `30fps`.
 
-The ROS2 path does not provide RTSP; use the non-ROS path when RTSP is needed. TF, extrinsics, camera intrinsics, and distortion calibration are not currently provided; CameraInfo only has width/height, and IMU orientation is unavailable.
+Use non-ROS for RTSP. ROS2 does not publish TF or calibration parameters. `CameraInfo` reports image dimensions only, and IMU orientation is unavailable. For camera intrinsics, distortion parameters, or extrinsics, follow the [offline calibration guide](../usage/calibration-workbench.md) and load the results in your application.
 
-The current public camera library ABI is 3.0, with frame-info prefix-size reads. Per-frame `exposure` observations do not certify applied-frame exposure. The `official` timestamp estimates trigger time, not exposure time. Identical software versions do not prove identical packages: check [release information](../release-and-support.md), manifests, headers, and loaded libraries.
+The camera library ABI is 3.0 and supports reading the frame-info structure by prefix size. Per-frame `exposure` values are observations, not guaranteed settings applied to that frame. The `official` timestamp estimates trigger time, not actual exposure time. Even with identical software versions, check [release information](../release-and-support.md), manifests, headers, and loaded libraries to confirm that the package files match.
 
 ## Factory system image and target-board compatibility
 
@@ -58,4 +59,4 @@ When using the matching preinstalled system, do not reinstall non-ROS or ROS2. I
   /root/ros2_demo/install/lib/robobaton_4p_ros2_demo/robobaton_imu_rate_monitor --version
 ```
 
-Deploy and verify as a whole package: non-ROS uses `manifest.sha256`, and the ROS2 install uses the archive checksum plus the runtime `abi_manifest.sha256`. Do not replace only a single executable or a single `.so`; programs, headers, and runtime libraries must come from the same verified software package. The documentation revision cannot establish software or ABI compatibility.
+Deploy and verify as a whole package: non-ROS uses `manifest.sha256`, and the ROS2 install uses the archive checksum plus `abi_manifest.sha256` in the runtime directory. Do not replace only a single executable or a single `.so`; programs, headers, and runtime libraries must come from the same compatible software package.

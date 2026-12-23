@@ -17,7 +17,7 @@ This example checks that external pulses reach Linux PPS. It does not change the
 ### 1. Wiring and Preparation
 
 1. Prepare an external device with a 1 Hz PPS output, such as a GNSS receiver or signal generator. Confirm compatibility with the 3.3V logic input above, using level conversion first if needed.
-2. First disable or isolate the source output and external pull-up, then wire with power off: connect PPS output to pin 4 of UART7 connector CN2, and common GND to pin 5. Do not connect unconfirmed power pins.
+2. Disable or isolate the source output and external pull-up, then power off before wiring. Connect PPS to pin 4 and common ground to pin 5 on UART7 connector CN2. Leave the power pin disconnected.
 3. Once board power is stable, enable the source's 1 Hz output and log into the X5 as `root`. Use `ppstest` to observe PPS events; first check the command path:
 
 ```bash
@@ -67,6 +67,6 @@ Leave wiring unchanged and stop PPS output at the signal source. Assert sequence
 
 Press `Ctrl+C` to exit `ppstest`. Exiting stops observation, not the PPS input configuration. For persistent missing events or wait timeouts, check the selected provider, source enable state, voltage compatibility, common ground, and official PPS wiring labels.
 
-## Synchronization Boundary
+## What Timing Information Does PPS Provide?
 
-PPS provides edge events, not a date or second number, and does not automatically discipline the system clock. See [Time Synchronization](system-time-sync.md) for NTP/PPS/PTP combinations. External 1 Hz PPS input does not provide camera/IMU triggering or sample-alignment guarantees; successful PPS reception does not prove camera/IMU sample alignment.
+PPS marks pulse edges. It carries no date or second number and does not automatically set the system clock. Receiving external 1 Hz pulses does not trigger the cameras or IMU and does not show that their samples are aligned. See [Time Synchronization](system-time-sync.md) for how NTP, PPS, and PTP work together.

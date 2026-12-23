@@ -6,7 +6,7 @@ This page gives the safe deployment flow for the non-ROS runtime package and the
 Keep `cam-service` running. Before updating, only exit the old `sensor_demo`, `cam_demo`, or other camera applications; do not stop `cam-service`.
 ```
 
-Before deployment, ensure the device runs the official system release matched to the application. Updating applications alone does not update the system; follow [System Flashing](../ops/system-flashing.md) for required system upgrades. Match headers, runtime libraries, and rebuilt applications against the [API Reference](api-reference.md) and manifests. Remove obsolete ABI artifacts without cross-major links, and do not replace libraries alone while retaining old applications. Verify camera `official` and IMU `host` in the deployed configuration, and check `--version`, manifests, terminal health, and timing sidecars/topics. See [Data Contracts](data-contracts.md) for timing limitations and independent FSYNC diagnostics.
+Before deployment, ensure the device runs the official system release matched to the application. Updating applications alone does not update the system; follow [System Flashing](../ops/system-flashing.md) for required system upgrades. Match headers, runtime libraries, and rebuilt applications against the [API Reference](api-reference.md) and manifests. Remove programs and libraries using obsolete ABIs without cross-major links, and do not replace libraries alone while retaining old applications. Verify camera `official` and IMU `host` in the deployed configuration, and check `--version`, manifests, final health after stopping, and timing metadata files/topics. See [Data Contracts](data-contracts.md) for timing limitations and independent FSYNC diagnostics.
 
 Complete copies must preserve the relative library chain `libNAME.so -> libNAME.so.M -> libNAME.so.M.m.p`, with only the last entry a real file. Use the non-dereferencing `tar` commands below (or `cp -a`/`rsync -a`), not flattened copies. Run the current package/install verifier on the host to check exact link targets and ELF contracts. On-device `sha256sum -c` still checks resolved alias bytes and cannot alone prove link metadata. Regenerate non-ROS packages with older provenance as v3 using the current script.
 
@@ -37,7 +37,7 @@ If `cam-service` does not exist or is abnormal, handle it per the product-suppor
 
 ## 2. non-ROS Upload, Verify, Switch, and Startup Checks
 
-The following is one complete safe entry: upload to a unique temporary directory, complete manifest verification, confirm the old application exited, back up the old directory and atomically switch, then check that the programs can display help.
+Follow these steps to upload to a unique temporary directory, complete manifest verification, confirm that the old application exited, back up the old directory, switch to the new package, and check that the programs can display help. Switching uses directory renames on the same filesystem; complete the operation checks below separately.
 
 ```bash
 X5_IP=192.168.1.12  # change to the actual board address
@@ -85,7 +85,7 @@ if ! ssh "root@${X5_IP}" "cd /root/demo && ./cam_demo --help >/tmp/cam_demo.help
 fi
 ```
 
-If manifest verification, the old-application-exit check, or a help command fails, the temporary directory must not be used as a formal package. The pre-switch backup directory is `${REMOTE_BACKUP}`; if later operation checks fail, first exit the new demo, then restore that backup.
+If manifest verification, the old-application-exit check, or a help command fails, do not start the application from the temporary directory. The pre-switch backup directory is `${REMOTE_BACKUP}`; if later operation checks fail, first exit the new demo, then restore that backup.
 
 ## 3. non-ROS Operation Checks
 
@@ -162,7 +162,7 @@ Keep `cam-service` running; before deployment only exit the old `robobaton_senso
 
 ## 6. ROS2 Upload, Verify, Switch, and Startup Checks
 
-ROS2 uses the same order as non-ROS: unique temporary directory, full archive checksum, runtime manifest after unpacking, check old application, back up old directory, atomic switch, environment and version command checks, and restore the most recent backup on failure.
+ROS2 follows the same order as non-ROS: upload to a unique temporary directory, verify the full archive, verify the runtime manifest after unpacking, confirm that the old application exited, then back up the old directory and switch to the new package using directory renames on the same filesystem. Check the environment and version commands afterward, restoring the most recent backup on failure.
 
 ```bash
 X5_IP=192.168.1.12  # change to the actual board address

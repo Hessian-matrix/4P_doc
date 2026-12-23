@@ -3,37 +3,73 @@
 (system-flashing)=
 
 ```{warning}
-Current images support **holding SW1 during power-on/reset to enter Fastboot and flash over USB**, without DEBUG_UART. Flashing overwrites system contents included in the image. Follow [Configuration Backup and Reset](backup-and-restore.md) to back up settings and recordings, and check the image's hardware compatibility and supplied checksums first. The image download is linked below; this page does not yet provide the release archive's SHA-256. Do not use an unknown or incompatible image.
+**For RoboBaton 4P V2 only.** Do not use this image on first-generation 4P units or other X5 devices. For normal first use, follow [First Power-On](../getting-started/first-boot.md) without reflashing. Reflashing overwrites settings and recordings on the system partition. [Back them up to a computer](backup-and-restore.md) first.
 ```
 
 ## V2 Image Download and Preparation
 
 | Item | Description |
 |---|---|
-| V2 factory system image | Includes acquisition applications, ROS2, network management, and automatic time synchronization; see boot behavior below |
-| Image-package identifier and download | `V2.0.0`: [4P_V2.0.0_image.tar.gz](https://www.hessian-matrix.com/wp-content/uploads/2026/automaticupdates/4P_V2.0.0_image.tar.gz); identify image packages separately from software and documentation versions |
-| SHA-256 and supported hardware | This page does not yet provide the release archive's SHA-256; confirm the checksum and supported hardware with Product Support before flashing |
-| Flashing tool and connection | XBurn; SW1 button + USB 3.0 data cable, without DEBUG_UART |
-| Procedure and configuration image | See below; the screenshot path is an example, not a required local directory |
+| System image | V2.0.0, including capture applications, ROS2, network management, and automatic time synchronization |
+| Download | [4P_V2.0.0_image.tar.gz](https://www.hessian-matrix.com/wp-content/uploads/2026/automaticupdates/4P_V2.0.0_image.tar.gz) · **132,208,734 bytes** (RAR 5 format) |
+| Equipment | Windows PC, XBurn and its USB driver, USB 3.0 data cable, and the supplied power supply. No debug UART required. |
 
-Download the complete image package from the table above. Before flashing, confirm supported hardware and the publisher-provided SHA-256. Contact [Product Support](../release-and-support.md) if compatibility cannot be confirmed, the checksum is unavailable, or the device cannot enter flashing mode.
+**SHA-256 of the downloaded archive** (not the extracted disk image):
+
+```text
+a063a4d3a687bdf2453a63e267be5086291994c4f392d4129ad6f2a5dcc2346e
+```
+
+### Verify before extracting
+
+Open PowerShell in the download folder. Continue only if the following commands print `Archive OK`.
+
+```powershell
+$archive = '.\4P_V2.0.0_image.tar.gz'
+$expected = 'a063a4d3a687bdf2453a63e267be5086291994c4f392d4129ad6f2a5dcc2346e'
+if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256 -ErrorAction Stop).Hash -eq $expected) {
+    'Archive OK'
+} else { throw 'Archive mismatch' }
+```
+
+**The download retains the `.tar.gz` filename but contains a RAR 5 archive.** Only after the hash matches, enable file extensions in File Explorer and rename a copy to `4P_V2.0.0_image.rar`. Extract it into a **new, empty folder** using a RAR 5 compatible version of WinRAR or 7-Zip. Do not use `tar -xzf`.
+
+Open `4P_V2.0.0_image\package`. It should contain `emmc_disk.simg`, the `uart_usb` folder, and `SHA256SUMS`. The adjacent `runtime` folder contains standalone application packages, not flashing files. The system already includes the applications. Open PowerShell in **`package`** and run the following check. Continue to XBurn only if it prints `5/5 OK`.
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    $inventory = '66f0cae72d17075a70121eb6ef3cbcc0e8cf6ae106b63fd6abb011281a79bfff'
+    if ((Get-FileHash -LiteralPath .\SHA256SUMS -Algorithm SHA256).Hash -ne $inventory) { throw 'Wrong inventory' }
+    $rows = @(Get-Content -LiteralPath .\SHA256SUMS)
+    if ($rows.Count -ne 5) { throw 'Invalid inventory' }
+    foreach ($row in $rows) {
+        if ($row -notmatch '^([0-9a-f]{64})  (.+)$') { throw 'Invalid checksum line' }
+        $want, $file = $Matches[1], $Matches[2]
+        if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $want) { throw "Mismatch: $file" }
+    }
+    '5/5 OK'
+}
+```
+
+On Linux, run `sha256sum 4P_V2.0.0_image.tar.gz` in the download folder and compare the entire digest above. Only after a match, extract with a RAR 5 compatible tool and run `sha256sum --strict -c SHA256SUMS` in `package`. Expect five `OK` results.
 
 ```{important}
-Runtime packages and the system image must be matched. Before flashing, use the delivery inventory to confirm image contents, supported hardware, and the archive checksum. Do not establish compatibility from the filename alone.
+**Do not flash if either check fails.** An older archive may have the same filename and pass its own internal checks. Download again and start with the archive hash. If it still differs, send the file size and actual digest to [Product Support](../release-and-support.md). Renaming a file cannot fix a hash mismatch. Do not mix packages or edit the inventory.
 ```
 
 ## Reflashing and Data Retention
 
-With the matching minimal package and a compatible partition layout, `Full eMMC erase` disabled, and no separate data-partition erase or format, normal reflashing retains `/userdata`. Configuration and applications in the system partition return to image defaults. This retention guarantee does not apply to other images or flashing options.
+Normal reflashing retains `/userdata` only with the matching minimal package, a compatible partition layout, `Full eMMC erase` disabled, and no separate erase or format of the data partition. Applications and settings on the system partition return to their defaults. Check data retention separately if you use another image or different options.
 
-The Web default recording directory `/root/demo/save_data` and CLI/YAML default `/root/demo/save_mp4/` reside in the system partition and are overwritten; copy recordings to a computer first. Retained `/userdata/startup.sh` may still run. A seriously damaged data filesystem may be formatted during startup recovery. System recovery with retained data therefore does not clear all state or replace a backup; see [Configuration Backup, Migration, and Reset](backup-and-restore.md). Check other images and flash options against their own delivery instructions.
+The default browser recording directory `/root/demo/save_data` and the CLI/YAML default `/root/demo/save_mp4/` are on the system partition and will be overwritten. Copy your recordings to a computer first. A retained `/userdata/startup.sh` may still run. Startup recovery may format a severely damaged data filesystem. Reflashing is neither a backup nor a complete data wipe. See [Configuration Backup, Migration, and Reset](backup-and-restore.md).
 
 ## Button + USB Flashing
 
 ### 1. Prepare the Image and Connection
 
 1. Prepare a Windows computer, XBurn, a USB 3.0 data cable, and a complete image package matching this board. Install the USB driver required by XBurn on the computer.
-2. Verify the archive's SHA-256 and extract it completely. If the package includes `SHA256SUMS`, verify that inventory too. Do not select files inside an archive or mix partition files from different image packages.
+2. Confirm both checks passed. If recording to a TF card, stop recording, wait for finalization, and eject it in the Web interface. Remove it only after confirmation.
 3. Finish acquisition and recording normally, back up required data, and power the device off. Connect the computer to the board's USB3 port with the data cable; the board still requires its matching power supply.
 4. **Hold SW1 before applying power or resetting the board. Keep it held until the computer/XBurn recognizes the Fastboot device, then release it.** No debug-console cable is required. The USB network interface after normal startup is not a Fastboot flashing device.
 
@@ -54,12 +90,12 @@ Button + USB flashing configuration (XBurn v1.2.1 original window layout, 800 ×
 | 3 | Download Mode | **`Fastboot`** |
 | 4 | Storage | `Emmc` (eMMC) |
 | 5 | Firmware Type | `secure` |
-| 6 | Image Directories / Browse | Select the fully extracted image directory; if the delivered package uses a `package` subdirectory, select it, not the archive or an individual `.img` |
+| 6 | Image Directories / Browse | Select the verified `4P_V2.0.0_image\package` folder, not its parent, the archive, or a single `.simg` file |
 | 7 | Enable USB 3.0 Mode | **Checked**, for USB 3.0 flashing |
 | 8 | Start Burn | Click only after the device is recognized and settings/image directory are correct |
 
 ```{warning}
-Do not enable `Full eMMC erase` by default. Set partition backup/restore or individual-partition options only as directed by the matching image's delivery instructions. Retention also requires the image, partition, and filesystem conditions above. Keep power and USB stable during writing; do not disconnect or reset the board.
+Leave `Full eMMC erase`, `Enable partition backup/restore function`, and `Burn specified partition image` unchecked. Data retention also depends on the image, partition layout, and filesystem conditions above. Keep power and USB connected during writing. Do not press reset.
 ```
 
 ### 3. Flash and Restart
@@ -72,28 +108,31 @@ Do not enable `Full eMMC erase` by default. Set partition backup/restore or indi
 
 ## Identify the System and Check Defaults
 
-Use the supplied system image matching your hardware and application runtime package. Identify the actual system and preinstalled applications with these read-only commands. `/etc/version` identifies the image build, not the Demo software version or public download-package version; a system version number alone does not establish compatibility:
+After flashing, run these read-only commands in the device terminal. `/etc/version` identifies the system image. Check each application separately for its software version:
 
 ```bash
 cat /etc/version
 cat /etc/os-release
 uname -r
-cat /usr/share/4p-applications/manifest.json
+cat /root/demo/VERSION
+/root/demo/start_sensor_demo.sh status
 ```
+
+For this image, `/etc/version` ends in `4P-V2-release-2.0.0-7d61aabac8f9d2e5`. After boot, expect `autostart=enabled` and `sensor_demo=running`. Connect to the hotspot, open `http://192.168.5.1/`, and check that all four views and IMU readings keep updating. If the version differs, verify the download and XBurn directory first. Do not erase the entire disk to troubleshoot.
 
 | Component | Defaults on the matching system |
 |---|---|
 | Network and login | Factory Ethernet IP is `192.168.1.12/24`, with account/password `root` / `root`. Use the actual address after changing it; that does not change other devices' factory defaults |
-| non-ROS | `/root/demo` is preinstalled and `sensor_demo` starts at boot. Defaults: four cameras at `1280x1088@30fps`, IMU `800Hz`, Web on, RTSP off, no automatic recording, camera official + IMU host timestamps. This availability-first policy certifies no finite timing accuracy. See [Data Contracts](../development/data-contracts.md) |
+| non-ROS | `sensor_demo` starts at boot from `/root/demo`. Defaults: four cameras at `1280x1088@30fps`, IMU at `800Hz`, browser preview on, RTSP off, and no automatic recording. Camera `official` timestamps estimate trigger time. IMU `host` timestamps estimate sample time. Neither measures synchronization accuracy. See [Time Synchronization](../time-sync/system-time-sync.md). |
 | ROS2 | `/root/ros2_demo/install` and `/opt/ros/humble` are preinstalled without first-boot extraction or automatic acquisition. Use the package environment script and gracefully exit non-ROS before running ROS2 |
 | System dependencies | The image supplies Python `3.10.12`, C++/SDK runtime libraries, Wi-Fi, debug-console policy, fan control, and USB management tools. Copying only the two application directories does not supply these components |
 | USB | The factory default is USB3 Device/CDC NCM. Board USB address `192.168.7.2/24` is independent of Ethernet. The computer must support CDC NCM. You can select ECM manually; there is no automatic fallback. See [USB Usage and Switching](../usage/usb-gadget-switch.md) |
 | Wi-Fi | Without existing Wi-Fi settings, the default is the `RoboBaton-4P` WPA2 hotspot on 5 GHz channel `36` (20 MHz, non-DFS), using the supplied password. Board: `192.168.5.1/24`; DHCP: `192.168.5.2–192.168.5.254`, renewable `12`-hour lease. Connect and open `http://192.168.5.1/`. AP supports selectable 2.4/5 GHz, one band at a time, without automatic fallback; use channels permitted by the device and local regulations. Normal reboot preserves AP/STA, band/channel, or disabled choices; reflashing system restores the image's 5 GHz default without restoring old userdata configuration. It can coexist with USB networking. See {ref}`Factory Hotspot and Quick Connection <wifi-factory-hotspot>` for channels and limits |
 | System time | Defaults to `Asia/Shanghai` (UTC+08:00), with boot-started `ntpd` automatically synchronizing from public NTP servers. Without a reachable source, it waits for network connectivity. Check [NTP Sync](../time-sync/ntp-sync.md) before recording |
-| Configuration lifecycle | Normal reboot retains manual choices. Reflashing system restores image defaults for Wi-Fi, UART login, Demo autostart, USB, DNS, Ethernet, and application settings, without restoring old settings from retained userdata. See [Backup and Restore](backup-and-restore.md) for configuration backup and migration. Recording paths are unchanged: do not delete bags, MP4, or logs to reset settings. |
+| Saved settings | Normal reboots keep your settings. Reflashing resets Wi-Fi, serial login, application autostart, USB, DNS, Ethernet, and application settings. It does not automatically restore old settings from `/userdata`. See [Backup and Restore](backup-and-restore.md) to migrate settings. You do not need to manually delete bag files, MP4 files, or logs. |
 
-Use the preinstalled applications per [First Power-On](../getting-started/first-boot.md), without reinstalling or launching a second instance. Establish image compatibility from its delivery instructions and checksums, not software or documentation versions.
+Follow [First Power-On](../getting-started/first-boot.md) to use the preinstalled applications. Do not reinstall them or start a second instance.
 
 ## Runtime Package Updates
 
-Updating only the non-ROS or ROS2 runtime package does not require system flashing; use [Deployment, Upgrade, and Rollback](../development/deployment-and-upgrade.md). Software versions, documentation revisions, and system image versions are identified separately; this page does not change them.
+To update only the non-ROS or ROS2 application, follow [Deployment, Upgrade, and Rollback](../development/deployment-and-upgrade.md). You do not need to reflash the system.

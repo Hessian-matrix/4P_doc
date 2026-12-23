@@ -1,6 +1,6 @@
 # ROS2 Demo 使用
 
-本页说明 V2 ROS2 的启动、配置和数据检查方式。使用前请在目标板检查 topic、compressed 图像、IMU 原生速率和所需帧率。
+通过 ROS2 可在自己的应用中订阅四路图像、IMU 和温度。本页介绍启动、参数配置与数据检查；首次运行后，按“快速检查”确认所需话题、图像和接收速率。
 
 ```{important}
 ROS2 与 non-ROS RTSP 是两条独立使用路径。ROS2 demo 不提供 RTSP；non-ROS `/root/demo` 运行包和 ROS2 `/root/ros2_demo` install 包不要混用目录、头文件或 `.so`。
@@ -8,7 +8,7 @@ ROS2 与 non-ROS RTSP 是两条独立使用路径。ROS2 demo 不提供 RTSP；n
 
 ## 功能边界
 
-ROS2 包名为 `robobaton_4p_ros2_demo`；软件版本以包内 `VERSION`/`package.xml` 和 `--version` 为准，不因 V2 硬件或文档修订自动改变。主要产物：
+ROS2 包名为 `robobaton_4p_ros2_demo`；软件版本可查看包内 `VERSION`/`package.xml` 和程序 `--version`。常用程序与配置：
 
 - 节点：`robobaton_sensors_node`
 - IMU 频率检查工具：`robobaton_imu_rate_monitor`
@@ -16,16 +16,18 @@ ROS2 包名为 `robobaton_4p_ros2_demo`；软件版本以包内 `VERSION`/`packa
 - 默认配置：`config/robobaton_sensors.yaml`
 - 安装环境脚本：install 根目录的 `robobaton_ros2_env.bash`，用于统一加载 ROS2 underlay、本包 overlay、FastDDS SHM profile 和日志缓冲设置。
 
-已开放能力：
+可订阅的数据：
 
 - 四路 raw 图像：`sensor_msgs/msg/Image`，编码 `nv12`。
 - 四路 compressed 图像：`sensor_msgs/msg/CompressedImage`，JPEG payload；有 compressed 订阅者时才发布。
 - 四路 `sensor_msgs/msg/CameraInfo`。
 - IMU：`sensor_msgs/msg/Imu`。
 - 温度：`sensor_msgs/msg/Temperature`。
-- 逐帧 ISP 曝光观测，以及逐样本 IMU 原生时钟/输出桥 timing JSON。
+- 逐帧 ISP 曝光观测，以及逐样本 IMU 时间信息 JSON，用于查看原始时钟时间及其转换为系统时间的记录。
 
-不提供 RTSP、物理采样/曝光同步保证、TF 外参或相机标定。CameraInfo 仅当前宽高，IMU orientation 不可用；没有 FSYNC 关联。
+节点不提供 RTSP，不发布标定参数或 TF。`CameraInfo` 仅含当前宽高，IMU 不提供姿态，FSYNC 不关联图像帧，时间戳不保证曝光与采样同步。
+
+如需标定，请先正常退出 ROS2 节点，再按{ref}`启停说明 <non-ros-autostart>`恢复设备网页预览。按[《4P标定》](calibration-workbench.md)录制 ROS1 bag 并在电脑上处理。
 
 CAM1..CAM4 依次对应软件 cam0..cam3 与 `/robobaton/cam0..3`；见[硬件连接与安全](../getting-started/hardware-and-safety.md#相机接口)。
 
@@ -48,7 +50,7 @@ CAM1..CAM4 依次对应软件 cam0..cam3 与 `/robobaton/cam0..3`；见[硬件�
 | `/robobaton/imu/data` | `sensor_msgs/msg/Imu` | ICM-42670-P gyro/accel | `SensorDataQoS`，keep last 100 |
 | `/robobaton/imu/temperature` | `sensor_msgs/msg/Temperature` | ICM-42670-P 温度 | `SensorDataQoS`，keep last 10 |
 | `/robobaton/cam0..3/exposure` | `std_msgs/msg/String` | `robobaton_exposure_v1` 逐帧 ISP 观测 JSON | Reliable，keep last 8 |
-| `/robobaton/imu/timing` | `std_msgs/msg/String` | 每样本 `robobaton_imu_timing_v3` 原生时钟/输出桥 JSON | Reliable，keep last256 |
+| `/robobaton/imu/timing` | `std_msgs/msg/String` | 每样本 `robobaton_imu_timing_v3` 时间信息 JSON，含原始时钟和系统时间转换记录 | Reliable，keep last 256 |
 
 曝光消息中的 `timestamp_ns` 与该路 Image stamp 一致，默认表示触发时间估计。`exposure.status=1` 是估计，不证明该帧实际生效曝光；`0` 表示不可用。源帧号、源时间和 RAW 查询完成时间仅用于追溯。详见[逐帧曝光观测](../development/data-contracts.md#逐帧曝光观测)。
 
@@ -111,7 +113,8 @@ ros2 run robobaton_4p_ros2_demo robobaton_sensors_node --ros-args \
 ros2 launch robobaton_4p_ros2_demo robobaton_sensors.launch.py
 ```
 
-### 启动时间戳 selector
+(启动时间戳-selector)=
+### 启动时间戳设置
 
 两个键放在 `ros__parameters` 顶层，不在 `camera` 或 `imu` 下：
 
@@ -194,7 +197,7 @@ FastDDS SHM profile 为每个 participant 预留 `256 MiB`。节点、monitor �
 | `camera.camera_mask` | `15` | bit0..bit3 依次对应 CAM1..CAM4 / 软件 cam0..cam3；只支持单颗或完整四路，不支持 2/3 路。 |
 | `camera.fps` | `30` | 支持`25/30/40/50/60fps`；其他值在启动相机前拒绝。 |
 | `camera.rotate_degrees` | `0` | 支持 `0/90/180/270`；`180` 只允许 `30fps`，`25/40/50/60fps`拒绝；`0/180` 输出 `1280x1088`，`90/270` 输出 `1088x1280`。 |
-| `camera.frame_set_max_skew_ns` | `10000000` | 组内触发捕获差异的放行上限，单位 ns；不表示曝光时长或同步精度。 |
+| `camera.frame_set_max_skew_ns` | `10000000` | 同一帧组内，各相机触发信号捕获时间允许的最大差值（ns）。该值不表示曝光时长或同步精度。 |
 | `camera.frame_set_timeout_ms` | `100` | 帧组等待超时，单位 ms。 |
 | `camera.queue_capacity` | `4` | 每路 ROS 发布队列容量，必须大于 0。 |
 | `camera.queue_policy` | `block` | 支持 `block`、`drop_newest`；`drop_newest` 不保证完整四帧组。 |
@@ -226,8 +229,10 @@ raw `Image` 使用 NV12，允许对齐填充。`Image.step` 给出行跨度；`d
 compressed topic 是标准 `CompressedImage` JPEG payload，保留原始消息的 `header`。只有存在 `/image_raw/compressed` 订阅者时才发布，可用于不支持 raw NV12 的通用可视化工具。
 
 
-`header.stamp` 不是发布时刻。相机使用 realtime 触发估计；IMU 和 Temperature 逐 burst 桥接 MONOTONIC→REALTIME。`/robobaton/imu/timing` 的 `robobaton_imu_timing_v3` 保留原生时钟与桥观测。照实保留墙钟回拨，不转换为仿真 `/clock`。见[数据合同](../development/data-contracts.md#imu)。
+`header.stamp` 不是消息发布时刻。相机使用系统 realtime 时钟上的触发时间估计；IMU 和 Temperature 将每批读取数据的 MONOTONIC 时间转换到 REALTIME，使输出可使用 Unix 系统时间。系统校时引起的时间回拨会如实保留，不转换为仿真 `/clock`；时间轴相同不代表相机曝光与 IMU 采样已物理同步。
 
-`CameraInfo` 只带当前帧宽高，畸变模型和标定矩阵为空。IMU orientation 不可用，消息设置 `orientation_covariance[0] = -1.0`；gyro/accel 协方差当前不伪造。`robobaton_imu_link` 只标识 IMU 消息来源；它不建立到相机、base、optical frame 或其他坐标系的变换，也不声明 TF 或外参。
+需要分析时间戳时，订阅 `/robobaton/imu/timing`。每条 `robobaton_imu_timing_v3` JSON 包含样本序号、原生 `sample_monotonic_ns`、转换后的 `sample_realtime_ns`，以及转换时观测到的 `bridge_monotonic_ns` / `bridge_realtime_ns`。`bridge_uncertainty_ns` 是时钟观测窗口半宽向上取整，**不是传感器采样时间的物理误差上界**。独立的 RAW 时间不能与 MONOTONIC 直接相减。完整字段及读取注意事项见[数据合同](../development/data-contracts.md#imu)。
+
+`CameraInfo` 只带当前帧宽高，畸变模型和标定矩阵为空。IMU orientation 不可用，消息设置 `orientation_covariance[0] = -1.0`；gyro/accel 协方差不提供已标定的噪声估计。`robobaton_imu_link` 只标识 IMU 消息来源，不能据此推断物理轴向；它不建立到相机、base、optical frame 或其他坐标系的变换。需要这些关系的应用须自行确定并配置适用于实际安装的标定与坐标变换，不能假定已提供 TF 或外参。
 
 `imu.fsync_diagnostics` 为只读 bool 启动参数，默认 `true`，可用 `--ros-args -p imu.fsync_diagnostics:=false` 关闭。六个诊断字段复用 timing v3 topic，不增加帧关联或物理同步承诺。

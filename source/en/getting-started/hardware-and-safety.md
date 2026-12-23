@@ -1,7 +1,7 @@
 # Hardware Connection and Safety
 
 ```{warning}
-Connect camera harnesses and UART with power off. UART1/UART7 use `3.3V` logic; DEBUG_UART uses `1.8V`. Never apply 5V TTL or RS-232 levels or back-feed power. Pin numbers and signal order are shown below; check physical interface labeling, peer voltage, and common ground before wiring. Do not hot-plug UART or use its power pins to supply peripherals.
+Power off the board before connecting or disconnecting camera harnesses or UART. Also disconnect the USB-UART adapter from the computer before wiring UART. UART1/UART7 use `3.3V` logic; DEBUG_UART uses `1.8V`. Never apply 5V TTL or RS-232 levels. Check physical labels, peer logic levels, and common ground against the diagram below, then connect only adapter TX/RX/GND, not VCC. Do not hot-plug UART or use its power pins to supply peripherals. Prevent external supplies or signals from back-feeding the board while it is unpowered.
 ```
 
 (wiring-diagram)=
@@ -42,11 +42,11 @@ Camera physical interfaces map to software as follows:
 | CAM3 | cam2 / camera ID 2 | `556` | `/robobaton/cam2` |
 | CAM4 | cam3 / camera ID 3 | `557` | `/robobaton/cam3` |
 
-RTSP uses `/PRR`, H.264 by default with optional H.265. Native NV12 output is `1280x1088`, with full-frame scaling to `640x480`/`720x480`/`1280x720`; rotation `90/270` swaps width and height. Camera A/B horizontal FOV remains `148.4°`/`115.6°`; see [Product Introduction](Product_Introduction.md) for the remaining camera specifications.
+RTSP must be enabled explicitly and uses `/PRR`, H.264 by default with optional H.265. Native NV12 output is `1280x1088`, with full-frame scaling to `640x480`/`720x480`/`1280x720`; rotation `90/270` swaps width and height. See [Product Introduction](Product_Introduction.md) for camera A/B FOV and other specifications.
 
 ## Power, Hot-Plug, and Thermal
 
-| Item | Public conclusion |
+| Item | Connection and operating requirements |
 |---|---|
 | Main-board power | XT30 input range: `9~27V DC`; follow physical polarity markings. Use only a power supply confirmed compatible by product support. Do not treat the USB-C data interface as a power input, and prevent back-feeding. |
 | Camera FPC / coaxial cable | Connect with power off; hot-plug is not supported. |
@@ -63,7 +63,7 @@ RTSP uses `/PRR`, H.264 by default with optional H.265. Native NV12 output is `1
 
 UART7 pin 4 is the independent PPS input, enabled by default without consuming RX/TX or requiring pin switching; it is not RTS/CTS. Check pin numbers and signal order against the diagram and physical labels. PPS uses **3.3V logic** and common ground; adapt 1.8V, 5V TTL, or RS-232 outputs before connecting them. Wire with power off, and disable or isolate external PPS and its pull-up while the board is unpowered or asleep to prevent back-feed. See [PPS Sync](../time-sync/pps-sync.md) for wiring and input checks.
 
-Generic USB-UART adapters connect only TX/RX/GND by default, not VCC. Check crossed TX/RX, adapter voltage, and common ground to prevent reverse feed into board power rails.
+Before connecting USB-UART, power off the board and disconnect the adapter from the computer. Cross TX/RX and connect GND; leave adapter VCC and the board's `3V3` power pins disconnected. Check that the adapter's actual signal voltage matches the selected UART before powering on. Leaving VCC disconnected is not a substitute for preventing signal back-feed: do not let external TX or other signals drive the board while it is unpowered; disconnect or isolate those signals as needed.
 
 ## Trigger and Sampling
 

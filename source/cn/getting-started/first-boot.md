@@ -9,8 +9,8 @@
 - 相机 FPC/同轴线已经在断电状态下插好；相机/FPC/同轴线不支持热插拔，插拔前必须断电。
 - XT30 输入范围为 `9~27V DC`，先核对实物正负极；USB-C 为数据接口，不将其视为供电输入。只使用产品支持确认匹配的电源与系统。
 - 风扇出厂已接好；保持散热器、风扇与风道畅通，依实际系统状态检查是否就绪。
-- UART1 为 GH1.25 4pin，UART7 为 GH1.25 5pin，逻辑电平保持 `3.3V`；DEBUG_UART 为 SH1.0 3pin、`1.8V`、`921600`。按接线图和实物标识核实线序；通用 USB-UART 不接 VCC，核实共地后断电连接。
-- UART 断电接线，不热插拔，不向外设供电或反灌。
+- UART1 为 GH1.25 4pin，UART7 为 GH1.25 5pin，逻辑电平为 `3.3V`；DEBUG_UART 为 SH1.0 3pin、`1.8V`、`921600`。先关闭板卡电源、断开 USB-UART 与电脑的连接，再按接线图和实物标识核实线序、电平与共地；适配器只接 TX/RX/GND，不接 VCC。
+- UART 不热插拔，不通过供电脚向外设供电；板卡未上电时不要让外部信号或电源向板端反灌。
 
 ## 2. 连接并上电
 
@@ -18,7 +18,9 @@
 
 发布版系统随板预烧录，并已配置 `sensor_demo` 开机自启动。等待系统、网络和传感器就绪后，即可通过下文网页入口使用；正常使用无需重新烧录、安装运行包或再次执行自启动 `enable`。默认启动用于采集与预览，不会自动录包；需要保存时在网页中开始录制。不要再手动启动第二个 `sensor_demo`、`cam_demo` 或 ROS2 相机节点。
 
-系统同时预装 `/root/demo`、`/root/ros2_demo/install` 和 `/opt/ros/humble`；ROS2 不自启，也不需要首次开机解压安装。开机默认是四路 `1280x1088@30fps`、IMU `800Hz`、Web 开、RTSP 关、相机 official + IMU host 赋时。该默认优先采集可用性，不提供有限时间精度或物理同步保证，见[数据合同](../development/data-contracts.md)。镜像组成与公开下载状态见 [系统烧录](../ops/system-flashing.md)。
+系统预装两套示例：non-ROS 位于 `/root/demo`，用于网页预览、录包和 RTSP/IMU/UART 等操作；ROS2 位于 `/root/ros2_demo/install`，用于发布图像、IMU 等 topic，所需 Humble 环境位于 `/opt/ros/humble`。ROS2 不自启，也不需要首次开机解压安装；切换前须按第 7 节停止当前相机应用，不能同时运行两套示例。
+
+开机默认是四路 `1280x1088@30fps`、IMU `800Hz`、Web 开、RTSP 关。相机使用 `official` 时间戳，即触发时间估计；IMU 使用 `host` 时间戳，即 MONOTONIC 主机时钟估计。它们不是实际曝光或物理采样时刻，也不保证相机与 IMU 物理同步或特定时间精度。需要 UTC 时间的录包应先确认系统授时；NTP 校时本身不建立传感器物理同步。详细时间语义见[数据合同](../development/data-contracts.md)，镜像组成与下载说明见 [系统烧录](../ops/system-flashing.md)。
 
 ## 3. 网络和登录
 
@@ -80,7 +82,7 @@ Windows 图形界面配置：
 ```
 
 1. **查看传感器数据**：确认 CAM1～CAM4 画面持续更新，并查看惯性姿态、加速度、角速度及温度。姿态为浏览器六轴融合预览，不是绝对航向或硬件同步测量。
-2. **选择录包选项**：在右侧“录制与保存”选择 `ROS bag` 或 `MP4 · 四路 H.264`，以及“运行目录 / eMMC”或“TF 卡”。TF 必须已挂载，缺卡不会自动退回 eMMC；网页录包使用固定目录，不支持自定义路径。
+2. **选择录包选项**：在右侧“录制与保存”选择 `ROS bag` 或 `MP4 · 四路 H.264`，以及“运行目录 / eMMC”或“TF 卡”。TF 必须已挂载，缺卡不会自动退回 eMMC；网页录包使用固定目录，不支持自定义路径。首次使用 TF 卡时，先按 [TF 卡使用](tf-card.md)完成短时试录，核对保存位置和最终结果，再开始长录。
 3. **开始录制**：点击“开始录制”，等待设备确认，观察实际状态、设备计时时长及已写入量。状态未就绪或报错时，先查看提示，不要反复点击。
 4. **停止并确认结果**：点击“停止录制”，等待排空与封装完成，再展开“录制详情与使用说明”检查输出路径和最终结果。只有 `published_complete`、`data_complete=true`、`cleanup_complete=true` 才表示会话完整发布；停止请求被接受不等于文件已经完成。路径位于板端，不是浏览器下载目录。
 
@@ -166,10 +168,10 @@ passwd
 
 `passwd` 是交互式命令，按提示输入新密码。
 
-如果用户修改过 IP 且需要通过调试口进入系统查看地址，只能使用 DEBUG_UART：`1.8V` 逻辑，调试终端波特率设置为 `921600`，板端 TX 接适配器 RX，板端 RX 接适配器 TX，并共地。禁止在 DEBUG_UART 使用 `3.3V` 或 `5V` USB-UART。
+如果已修改 IP 且需要通过调试口进入系统查看地址，使用 DEBUG_UART：`1.8V` 逻辑，调试终端波特率设置为 `921600`。先关闭板卡电源、断开 USB-UART 与电脑的连接，再将板端 TX 接适配器 RX、板端 RX 接适配器 TX，并连接 GND；只接这三根线，不接适配器 VCC，核对后再上电。禁止在 DEBUG_UART 使用 `3.3V` 或 `5V` USB-UART，板卡未上电时须防止适配器信号反灌。
 
 ```{note}
-随板的发布版系统提供上述开机使用流程，无需先重新烧录。需要重刷时，可下载 [4P_V2.0.0_image.tar.gz](https://www.hessian-matrix.com/wp-content/uploads/2026/automaticupdates/4P_V2.0.0_image.tar.gz)；发布包 SHA-256 与适用硬件须在烧录前向产品支持核对。当前固件支持按住 SW1 上电或复位，再通过 USB3 Fastboot 使用 XBurn 烧录，无需调试串口；操作、镜像与硬件匹配要求见[系统烧录](../ops/system-flashing.md)。烧录不是正常开机的前置步骤。配套镜像正常烧录保留 `/userdata`，但会覆盖系统分区内的配置和录制文件；数据保留条件及备份步骤见[配置备份、迁移与恢复默认设置](../ops/backup-and-restore.md)。
+随板预装系统无需重刷。仅在需要恢复 RoboBaton 4P V2 系统时，按[系统烧录](../ops/system-flashing.md)下载并核对压缩包 SHA-256 和包内 5 个文件，再使用 SW1 和 USB3 Fastboot 烧录。重刷会覆盖系统分区内的配置和录制文件；`/userdata` 的保留条件见[备份与恢复](../ops/backup-and-restore.md)。
 ```
 
 ### 调试串口免密登录
@@ -182,7 +184,7 @@ uart-autologin disable   # 下次调试串口登录要求用户名和密码
 uart-autologin enable    # 下次调试串口登录免密进入 root
 ```
 
-系统缺省启用免密登录；能接触 DEBUG_UART 的人可直接获得 root，仅适用于可信物理环境。选择在普通重启后保留，重烧 system 恢复镜像默认值，不恢复旧 userdata 策略。不影响已有会话、SSH 或 UART1/UART7。
+系统缺省启用免密登录；能接触 DEBUG_UART 的人可直接获得 root，仅适用于可信物理环境。选择在普通重启后保留，重烧 system 恢复镜像默认值，即使保留 userdata，也不会恢复其中的旧免密登录设置。不影响已有会话、SSH 或 UART1/UART7。
 
 ## 4. 最小系统检查
 
@@ -221,7 +223,7 @@ ROS2 `/root/ros2_demo/install`：
 
 ROS2 即使只查询版本也需加载 underlay/overlay 依赖。不要在未加载环境的 shell 直接运行 install 内 ELF；缺少 `libimage_transport.so` 等库时，先使用上述 wrapper，不从其他包复制单个 SO。
 
-软件查询结果以已部署包为准，可能不带 `v` 前缀；当前软件发布版本见 [发布、授权与支持](../release-and-support.md)。文档修订号按该页的 [文档版本政策](../release-and-support.md#文档版本政策) 独立维护，不要求与软件查询结果相等。
+软件查询结果以设备上已安装的包为准，可能不带 `v` 前缀；查询结果可用于确认兼容性或向产品支持说明所用软件。发布信息见 [发布、授权与支持](../release-and-support.md)。
 
 ## 6. 选择 non-ROS 或 ROS2
 

@@ -1,6 +1,6 @@
 # 公开 Demo 源码编译
 
-本页说明如何在开发机交叉编译公开 demo 仓库中的示例代码。X5 板端只运行编译产物，不建议在板端原生编译。
+本页说明如何在开发机交叉编译公开 demo 仓库中的示例代码。两个公开仓库均可独立 clone 和构建，无需其他产品源码仓库。X5 板端只运行编译生成的程序，不建议在板端原生编译。
 
 适用范围：
 
@@ -41,7 +41,7 @@ ICM42670、SC132 和 PRRTSP 运行库使用仓库提供的预编译版本。如�
 
 non-ROS `runtime-provenance.json` 使用 v3，校验运行包文件和符号链接。旧 provenance 的运行包须用当前脚本重新生成；软件版本与 SONAME/ABI 不因此改变。SHA-256 manifest 校验不能单独代替符号链接检查，应同时运行下文 package verifier。
 
-配套库为 ICM42670 `libicm42670.so.6.0.0`（SONAME `.so.6`、`ICM42670_X5_6.0`）、SC132 `libsc132.so.3.0.0`（`.so.3`、`LIBSC132_3.0`）、PRRTSP `libprrtsp.so.2.0.1`（`.so.2`、`LIBPRRTSP_2.0`）。同步头文件与库后成套重建 consumer，移除旧 major，不建立跨 major 链接。发布仅使用相机 `official` 与 IMU `host`；见[数据合同](data-contracts.md)。板端须使用与应用配套的官方系统版本；公开 demo 构建、打包或校验不会更新系统，系统更新按[烧录说明](../ops/system-flashing.md)进行。软件 `2.0.0`、硬件 V2.2、文档及 SO ABI 版本独立。
+配套库为 ICM42670 `libicm42670.so.6.0.0`（SONAME `.so.6`、`ICM42670_X5_6.0`）、SC132 `libsc132.so.3.0.0`（`.so.3`、`LIBSC132_3.0`）、PRRTSP `libprrtsp.so.2.0.1`（`.so.2`、`LIBPRRTSP_2.0`）。更新头文件与库后，重新编译并链接所有使用这些库的应用，移除旧 major，不建立跨 major 链接。当前支持的时间戳配置仅为相机 `official` 与 IMU `host`；见[数据合同](data-contracts.md)。板端须使用与应用配套的官方系统版本；公开 demo 构建、打包或校验不会更新系统，系统更新按[烧录说明](../ops/system-flashing.md)进行。软件 `2.0.0`、RoboBaton 4P V2 硬件、文档及 SO ABI 版本独立。
 
 当前匹配的 Buildroot 镜像负责提供 `/usr/bin/python3`、C++/SDK 运行库及 `/opt/ros/humble`；应用包负责各自程序、配置、匹配运行库和工具。ROS2 install 还携带指定的传递依赖与 NumPy 所需 BLAS/LAPACK/Fortran 库；它不替代系统解释器或系统更新。系统与应用依赖的职责划分见[当前镜像组成](../ops/system-flashing.md)。
 
@@ -66,23 +66,33 @@ source /opt/ros/humble/setup.bash
 
 ### 获取与校验 X5 交叉编译包
 
-下载 [x5_4cam_cross_toolchain_20261009.tar.gz](https://www.hessian-matrix.com/wp-content/uploads/2026/automaticupdates/x5_4cam_cross_toolchain_20261009.tar.gz)：`2,058,709,673 bytes`（约 `1.92 GiB`），SHA-256 为 `f708547c8936dddc0ce32e0d4a6dfbb605ff7bfc9d711b036ffd0ed982e6b035`。包内包含目标 ROS Humble（含 image_transport/pluginlib）、交叉环境脚本、sysroot 链接入口和可搬迁 CMake 导出；支持的构建范围为本页两个 consumer 仓库。
+下载 [x5_4cam_cross_toolchain_20261009.tar.gz](https://www.hessian-matrix.com/wp-content/uploads/2026/automaticupdates/x5_4cam_cross_toolchain_20261009.tar.gz)：`2,058,709,673 bytes`（约 `1.92 GiB`），SHA-256 为 `f708547c8936dddc0ce32e0d4a6dfbb605ff7bfc9d711b036ffd0ed982e6b035`。包内包含目标 ROS Humble（含 image_transport/pluginlib）、交叉环境脚本、sysroot 链接入口和可搬迁 CMake 导出；可用于构建本页两个公开 demo 仓库。
 
-下载后按下列步骤校验并构建：
+在新的工作目录中下载。网络中断时，可在同一目录重新执行下载命令，续传同一文件。不要将其他版本的文件改名后续传。
 
 ```bash
-curl -fL --retry 3 -O \
+curl -fL --retry 3 -C - -O \
   "https://www.hessian-matrix.com/wp-content/uploads/2026/automaticupdates/x5_4cam_cross_toolchain_20261009.tar.gz"
 ```
 
+确认下载完成后再执行以下命令。文件大小、SHA-256 或归档检查失败时，不要加载环境脚本。解压目录必须是新目录。
+
 ```bash
+(
+set -e
 test "$(stat -c %s x5_4cam_cross_toolchain_20261009.tar.gz)" -eq 2058709673
 printf '%s  %s\n' \
   f708547c8936dddc0ce32e0d4a6dfbb605ff7bfc9d711b036ffd0ed982e6b035 \
   x5_4cam_cross_toolchain_20261009.tar.gz | sha256sum -c -
-tar -tzf x5_4cam_cross_toolchain_20261009.tar.gz >/dev/null
-mkdir -p cross_compile_toolchain
+mkdir cross_compile_toolchain
 tar -xzf x5_4cam_cross_toolchain_20261009.tar.gz -C cross_compile_toolchain
+echo 'Toolchain OK'
+)
+```
+
+看到 `Toolchain OK` 后，在当前终端加载环境：
+
+```bash
 export X5_TOOLCHAIN_ROOT="$PWD/cross_compile_toolchain/x5_4cam_cross_toolchain_20261009"
 source "$X5_TOOLCHAIN_ROOT/setup_4cam_cross_env.sh"
 test -f "$TOOLCHAIN_FILE"
@@ -104,18 +114,24 @@ cd RoboBaton_4p_demo
 
 完整编译六个 demo 及 `sensor_web`，额外需要主机上精确的 Rust `1.95.0`、cargo-zigbuild `0.23.0`、Zig `0.16.0` 和 `aarch64-unknown-linux-musl` target；板端无需编译器。先在允许联网的依赖准备阶段安装上述工具，并预取 Cargo.lock 依赖；实际构建使用 frozen/offline，不自动安装工具链或依赖。
 
+如果使用 rustup 管理 Rust，可按以下示例选择工具链，不必切换全局默认版本。请确保 Cargo 的安装目录在 `PATH` 中。下列命令使用独立安装的 Zig，或由 `python3 -m ziglang` 提供的 Zig。
+
 ```bash
-export CARGO=/path/to/rust1.95/bin/cargo # 改为已安装的工具链
-export PATH="$(dirname "$CARGO"):$PATH" # 同一套 Rust 的 rustc/cargo 与 cargo-zigbuild 必须可发现
+rustup toolchain install 1.95.0 --profile minimal
+rustup target add --toolchain 1.95.0 aarch64-unknown-linux-musl
+export CARGO="$(rustup which --toolchain 1.95.0 cargo)"
+export PATH="$(dirname "$CARGO"):$PATH"
+cargo install cargo-zigbuild --version '=0.23.0' --locked
+if command -v zig >/dev/null; then zig version; else python3 -m ziglang version; fi
 rustc --version # 必须为 rustc 1.95.0 (59807616e 2026-04-14)
 "$CARGO" fetch --locked --manifest-path web/server/Cargo.toml
 cmake -S . -B build_x5 \
   -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN_FILE" \
   -DSENSOR_WEB_CARGO_EXECUTABLE="$CARGO"
-cmake --build build_x5 -j
+cmake --build build_x5 -j4
 ```
 
-`sensor_demo` 目标同时构建 Web 服务 `sensor_web`。运行包包含 `licenses/sensor_web/` 的完整 notice 和 crate 锁。修改 Web 源码、资源或锁文件后，必须重建并重新打包；只替换页面或版本 JSON 不能更新服务。独立构建使用 `scripts/build_sensor_web.sh --cargo "$CARGO" --output build_x5/sensor_web`；完整打包可用 `scripts/package_runtime.sh --cargo "$CARGO"`。保留完整运行包及来源记录，运行 verifier 校验一致性；此检查不是数字签名或可复现构建认证。HTTP、四路 WebRTC、IMU SSE 与录制控制的配置和入口见[non-ROS 使用](../usage/non-ros-demo.md)。
+`sensor_demo` 目标同时构建 Web 服务 `sensor_web`。运行包包含 `licenses/sensor_web/` 的完整 notice 和 crate 锁。修改 Web 源码、资源或锁文件后，必须重建并重新打包；只替换页面或版本 JSON 不能更新服务。独立构建使用 `scripts/build_sensor_web.sh --cargo "$CARGO" --output build_x5/sensor_web`；完整打包可用 `scripts/package_runtime.sh --cargo "$CARGO"`。保留完整运行包及来源记录，运行 verifier 核对源码输入、程序与运行库是否匹配。HTTP、四路 WebRTC、IMU SSE 与录制控制的配置和入口见[non-ROS 使用](../usage/non-ros-demo.md)。
 
 不要对 `sensor_web` 执行 strip 或移除包校验所需的 ELF 元数据，否则运行包校验失败。更新时完整重建运行包，并正常停止、重启应用。
 
@@ -147,6 +163,7 @@ TOOLCHAIN_FILE="$TOOLCHAIN_FILE" scripts/build_can_demo.sh
 build_x5/cam_demo
 build_x5/mosaic_rtsp_demo
 build_x5/sensor_demo
+build_x5/sensor_web
 build_x5/imu_reader_demo
 build_x5/serial_port_demo
 build_x5/can_demo
@@ -158,6 +175,7 @@ build_x5/can_demo
 file build_x5/cam_demo
 file build_x5/mosaic_rtsp_demo
 file build_x5/sensor_demo
+file build_x5/sensor_web
 file build_x5/imu_reader_demo
 file build_x5/serial_port_demo
 file build_x5/can_demo
@@ -167,10 +185,10 @@ file build_x5/can_demo
 
 ## 4. 重新生成 non-ROS 运行包
 
-如果需要把重新编译的 demo 发布到仓库的 `demo/` 运行包，使用打包脚本：
+重新编译后，使用打包脚本生成可部署的 `demo/` 运行包：
 
 ```bash
-TOOLCHAIN_FILE="$TOOLCHAIN_FILE" scripts/package_runtime.sh
+scripts/package_runtime.sh --toolchain-file "$TOOLCHAIN_FILE" --cargo "$CARGO"
 ```
 
 该脚本会：
@@ -187,11 +205,13 @@ TOOLCHAIN_FILE="$TOOLCHAIN_FILE" scripts/package_runtime.sh
 python3 scripts/verify_runtime_package.py demo --portable
 ```
 
-`--portable` 检查来源提交／输入、载荷、符号链接、ELF 和 ABI，但不要求原构建机的编译器／toolchain 文件；该检查不是可复现构建认证。构建机可省略该选项核验本地原始工具链。`--write-provenance --standalone-source` 可生成不依赖父仓提交记录的公开来源；默认组合工作区打包记录父仓 gitlink。
+`--portable` 适合在另一台开发机上校验运行包：它检查来源提交与输入文件、包内文件、符号链接、ELF 和 ABI，不要求原构建机的编译器或 toolchain 文件。保留匹配的源码 checkout 以核对来源；在原构建机省略此选项，还会检查原始工具链文件。这些检查核对现有包与记录是否一致，不会重新编译程序或验证数字签名。
+
+独立 clone 的公开仓库可直接使用上述打包脚本。手动生成来源记录时，verifier 的 `--write-provenance --standalone-source` 将当前公开仓库作为源码身份；还须提供实际构建使用的 `--compiler`、`--triplet`、`--toolchain-file` 和 `--build-dir`。这两个选项属于 `verify_runtime_package.py`，不是 `package_runtime.sh` 的参数。正常打包已自动生成来源记录，无需再次手动生成。
 
 自定义 `--build-dir` 必须位于源码仓库内，例如 `build_public_cross`。源码或运行包发生变化后需重新打包；来源验证会拒绝与打包快照不一致的文件。
 
-部署到 X5 时不要直接删除 `/root/demo`，也不要把外层 `demo/` 目录复制成 `/root/demo/demo/`。请统一使用[部署、升级与回滚](deployment-and-upgrade.md)中的安全入口：唯一临时目录、完整 `manifest.sha256` 校验、旧应用退出检查、旧目录备份、原子切换、帮助命令与运行检查和失败回滚。
+部署到 X5 时不要直接删除 `/root/demo`，也不要把外层 `demo/` 目录复制成 `/root/demo/demo/`。按[部署、升级与回滚](deployment-and-upgrade.md)操作：上传到唯一临时目录，完整校验 `manifest.sha256`，确认旧应用退出并备份旧目录后再切换，随后检查帮助命令和实际运行；失败时恢复备份。
 
 ## 5. 编译 ROS2 demo
 
@@ -211,7 +231,7 @@ CMAKE_BUILD_PARALLEL_LEVEL=4 script/build_x5_ros2.sh \
   --cross-root "$X5_CROSS_ROOT" --parallel-workers 1
 ```
 
-`X5_CROSS_ROOT` 指向包内 `cross_compile/new`，目标 ROS 位于其 `target_ros/humble`。脚本默认使用这套交叉环境；显式 `--toolchain-file` 优先于环境脚本。无需准备其他业务 overlay 或开发机私有目录。切换工具包后使用新的 `--build-root`，避免复用旧缓存。
+`X5_CROSS_ROOT` 指向包内 `cross_compile/new`，目标 ROS 位于其 `target_ros/humble`。脚本默认使用这套交叉环境；显式 `--toolchain-file` 优先于环境脚本。无需准备其他 ROS overlay。切换工具包后使用新的 `--build-root`，避免复用旧缓存。
 
 脚本会显式传入 X5 CMake toolchain file，并把 colcon 产物固定到本包：
 

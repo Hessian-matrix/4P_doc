@@ -81,7 +81,7 @@ Peer selection can take time; a restart does not guarantee an immediate selected
 
 ## Provide Your Own NTP Server
 
-Prefer a Linux host on the LAN with a stable clock and fixed address. Keep X5 as a client; it need not become a server. The following chrony example runs on a separate Ubuntu server, not as a second clock owner on X5. The host should have only one system-clock discipline service; switch services during a maintenance window. Client subnet `192.0.2.0/24` is also an example to replace. Do not expose UDP `123` to the entire Internet.
+Choose a Linux host on your LAN with a stable clock and a fixed address. Run this chrony example on a separate Ubuntu server. The X5 remains a client. Run only one time service per host and stop capture before switching services. Replace `192.0.2.0/24` with your client subnet. Do not expose UDP `123` to the entire Internet.
 
 ### With a Trusted Upstream or Reference Clock
 
@@ -109,7 +109,7 @@ Once the server itself is synchronized, configure X5 using “Change NTP Servers
 
 ### No Internet: Align LAN Clocks Only
 
-Without GNSS or another trusted reference, explicitly choose chrony's local mode on a dedicated isolated server only if devices need to follow one local clock. Back up configuration, stop conflicting owners, and set the server time first. Then use this minimal `/etc/chrony/chrony.conf`; do not retain other `pool`/`server` entries or public sources loaded by includes/dynamic source configuration:
+If you have no trusted time reference such as GNSS and only need to align clocks on the LAN, use chrony local mode on a dedicated isolated server. Back up the configuration, stop other time services, and set the server clock. Use the following `/etc/chrony/chrony.conf` without other `pool` or `server` entries or public sources loaded dynamically or via includes:
 
 ```text
 driftfile /var/lib/chrony/chrony.drift
@@ -165,7 +165,7 @@ There is no need to run this script when automatic synchronization works. The fo
 
 ### Get the Script
 
-The script is in the public non-ROS demo repository:
+Locate this script in the non-ROS Demo source directory:
 
 ```text
 scripts/env_setup/x5_sync_time.sh

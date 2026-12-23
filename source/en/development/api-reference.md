@@ -14,11 +14,11 @@ const char *imu_version = icm42670_get_version();
 const char *rtsp_version = prrtsp_get_version();
 ```
 
-Delivered executables also support `--version`. The non-ROS `cam_demo`/`sensor_demo` and the ROS2 `robobaton_sensors_node` print the versions of the in-house SOs they actually load, to detect mixing programs and SOs of different versions. The ROS2 compressed image_transport plugin additionally exports `robobaton_nv12_compressed_image_transport_get_version()`.
+Packaged executables also support `--version`. The non-ROS `cam_demo`/`sensor_demo` and the ROS2 `robobaton_sensors_node` also print the versions of the supplied product libraries they actually load, helping identify program/SO version mismatches. The ROS2 compressed image_transport plugin additionally exports `robobaton_nv12_compressed_image_transport_get_version()`.
 
 ## `libsc132.so`
 
-Header: `include/sc132camera.h`. ABI: `SC132_ABI_VERSION_MAJOR=3`, `SC132_ABI_VERSION_MINOR=0`; real SO `libsc132.so.3.0.0`, SONAME `libsc132.so.3`, symbol node `LIBSC132_3.0`. Consumers must follow the current headers' time-domain, trigger-mode, and frame-info field semantics. Consumers of other ABIs must be rebuilt and relinked as a complete set; a `.so.2 -> .so.3` compatibility link is forbidden.
+Header: `include/sc132camera.h`. ABI: `SC132_ABI_VERSION_MAJOR=3`, `SC132_ABI_VERSION_MINOR=0`; real SO `libsc132.so.3.0.0`, SONAME `libsc132.so.3`, symbol node `LIBSC132_3.0`. Applications must follow the current headers' time-domain, trigger-mode, and frame-info field semantics. Applications of other ABIs must be rebuilt and relinked as a complete set; a `.so.2 -> .so.3` compatibility link is forbidden.
 
 Status codes:
 
@@ -36,13 +36,13 @@ Core structures:
 | `sc132_frame_info_t` | Single-frame NV12 addresses, physical addresses, size, stride/vstride, timestamp. |
 | `sc132_frame_set_item_t` | Single-channel entry in a frame group. |
 | `sc132_frame_set_t` | The four frames of one group, `group_id`, `group_timestamp_ns`, and the actually observed `max_skew_ns`. |
-| `sc132_frame_set_config_t` | frame-set callback, camera count, size, timeout, and group-admission skew upper bound. |
+| `sc132_frame_set_config_t` | frame-set callback, camera count, size, timeout, and maximum trigger-time difference allowed within a group. |
 
 Camera `timestamp_ns` and `group_timestamp_ns` are `CLOCK_REALTIME` Unix nanoseconds and follow wall-clock corrections, including backward steps. V2 supports only the `official` timestamp path, representing estimated LPWM trigger time, not frame arrival, callback time, or exposure midpoint. See [Data Contracts](data-contracts.md).
 
 Invalid capture-time metadata or failed timestamp processing stops capture without substituting current time for the trigger estimate.
 
-ABI 3.0 appends `exposure` (`sc132_exposure_info_t`) to `sc132_frame_info_t`. `sc132_frame_get_info()` accepts the current `sizeof(info)` or the old prefix size ending before `exposure`, writes only the declared size, and returns `struct_size` unchanged. New consumers require matching headers/SOs.
+ABI 3.0 appends `exposure` (`sc132_exposure_info_t`) to `sc132_frame_info_t`. `sc132_frame_get_info()` accepts the current `sizeof(info)` or the old prefix size ending before `exposure`, writes only the declared size, and returns `struct_size` unchanged. New applications require matching headers/SOs.
 
 (camera-output-structures)=
 ### Public Image Output Structures and Fields
@@ -158,11 +158,11 @@ Re-reading a retained frame returns the same observation. It neither proves that
 | `group_timestamp_ns` | Minimum delivered per-camera realtime timestamp in this group, in ns. Not a substitute for the individual timestamps. |
 | `max_skew_ns` | Actual trigger-capture span in this group, maximum minus minimum in ns; not a configuration threshold or exposure-sync error. |
 | `items` | At most four entries; only the first `camera_count` entries are valid, packed by enabled camera. |
-| `reserved` | Some slots are defined as group-time audit metadata; see below. |
+| `reserved` | Some slots are defined as group-time diagnostic metadata; see below. |
 
 `sc132_frame_set_item_t.frame` is the opaque frame handle for metadata queries and reference management. The remaining `camera_id`, `frame_id`, `sequence`, `timestamp_ns`, `width`, and `height` are snapshots of the corresponding per-frame fields. With only cam2 enabled, the valid entry is `items[0]` with `camera_id == 2`, not `items[2]`.
 
-The output's actual skew differs from the configured admission limit: `sc132_frame_set_config_t.max_skew_ns` is the grouping threshold, default `10000000 ns (10ms)`, not exposure or camera/IMU alignment accuracy.
+The output's actual skew differs from the configured maximum: `sc132_frame_set_config_t.max_skew_ns` is the grouping threshold, default `10000000 ns (10ms)`, not exposure or camera/IMU alignment accuracy.
 
 | `reserved[]` slot | Public macro | Meaning |
 |---|---|---|
@@ -185,7 +185,7 @@ uint64_t group_raw_ns =
 
 See the minimal skeleton below: initialize `struct_size` and use the output only after `sc132_frame_get_info()` returns `SC132_STATUS_OK`. Copying `sc132_frame_info_t` copies metadata/pointers, not pixels, and does not extend frame lifetime.
 
-Synchronous callback reads need no extra retain, and the library's borrowed reference must not be released. For asynchronous use, call `sc132_frame_retain()` inside the callback and `sc132_frame_release()` after the final use. Pixel addresses are always read-only and must not be freed by the consumer; do not pass them to `free()`. See lifecycle and ownership below for the complete stop order.
+Synchronous callback reads need no extra retain, and the library's borrowed reference must not be released. For asynchronous use, call `sc132_frame_retain()` inside the callback and `sc132_frame_release()` after the final use. Pixel addresses are always read-only and must not be freed by the application; do not pass them to `free()`. See lifecycle and ownership below for the complete stop order.
 
 #### Differences from ROS2 and Encoded Output
 
@@ -212,7 +212,7 @@ Lifecycle and ownership:
 - `sc132_start_frame_set()` starts the frame-set callback.
 - The `frame_set`, `items[]`, and `items[i].frame` in the callback are borrowed references, valid only during the callback.
 - To keep a frame across callbacks, first call `sc132_frame_retain()`, and call `sc132_frame_release()` after use.
-- `sc132_request_stop()` requests a stop and prevents new acquisition/callback admission. It does not wait for an executing callback or mean the stop has completed.
+- `sc132_request_stop()` requests a stop, preventing further acquisition and new callback calls. It does not wait for an executing callback or mean the stop has completed.
 - Calling `sc132_request_stop()` in the idle state also enters STOPPING; a non-callback thread must then call the blocking `sc132_stop()` to complete the stop before reconfiguring or starting.
 - After `sc132_start_frame_set()` returns `SC132_STATUS_STARTUP_FAILED`, an external non-callback thread must also call `sc132_stop()` to complete cleanup; before that, restart/config or library unload is forbidden.
 - `sc132_stop()` waits for executing callbacks and completes shutdown, so it may block. If stopping fails, state remains STOPPING and resources stay library-owned; an external non-callback thread must retry, and restart or `dlclose` is forbidden before success.
@@ -258,7 +258,7 @@ int run_camera(void) {
 
 ## `libicm42670.so`
 
-non-ROS header: `include/icm42670_driver.h`; ROS2: `include/robobaton_4p_ros2_demo/icm42670_driver.h`. ABI `6.0`, real file `libicm42670.so.6.0.0`, SONAME `libicm42670.so.6`; all nine C exports use only `ICM42670_X5_6.0`. This is a layout- and semantics-incompatible cutover from ABI5. Synchronize headers, library, and every rebuilt consumer; remove old-major libraries without cross-major links or old symbol aliases. The device must also run the official system release matched to the application. Updating applications alone does not update the system; see [System Flashing](../ops/system-flashing.md). Software VERSION remains independent.
+non-ROS header: `include/icm42670_driver.h`; ROS2: `include/robobaton_4p_ros2_demo/icm42670_driver.h`. ABI `6.0`, real file `libicm42670.so.6.0.0`, SONAME `libicm42670.so.6`; all nine C exports use only `ICM42670_X5_6.0`. Its structure layout and semantics are incompatible with ABI5. After updating headers and library, rebuild and relink all applications that use the library. Remove old-major libraries without cross-major links or old symbol aliases. The device must also run the official system release matched to the application. Updating applications alone does not update the system; see [System Flashing](../ops/system-flashing.md). Software VERSION remains independent.
 
 | Export | Contract |
 |---|---|
@@ -280,7 +280,7 @@ Statuses are `OK=0`, `INVALID_ARGUMENT=-1`, `INVALID_STATE=-2`, `IO_ERROR=-3`, `
 
 The config is 32 bytes; `fsync_diagnostics=1` enables independent diagnostics by default, accepting only `0/1`, with `reserved[1]` zero. See the [FSYNC data contract](data-contracts.md#independent-fsync-diagnostics) for fields and flags.
 
-A callback borrows the sample until return, must not throw, and must not call stop/destroy. Asynchronous consumers must copy it and keep user_data alive until stop returns. Samples may arrive during stop: drain concurrently rather than closing admission first. `transport_complete` certifies complete delivery only within the stopping scope, not every physical sample, and does not cancel fatal errors. Evaluate stop status, health status, generation, errors, and counts together, not only the last sample.
+A callback borrows the sample until return, must not throw, and must not call stop/destroy. For asynchronous processing, copy the sample and keep user_data alive until stop returns. Samples may arrive during stop: keep accepting samples and draining the queue concurrently rather than closing it before stop returns. `transport_complete` indicates complete delivery only within the stopping scope, not delivery of every physical sample, and does not cancel fatal errors. To determine whether capture ended normally, evaluate stop status, health status, generation, errors, and counts together, not only the last sample.
 
 The callback and user_data are fixed for one capture lifecycle. Replace or clear them only before start or after stop completes. A failed stop retains obtained final diagnostics; unconfirmed complete delivery returns an error with `transport_complete=0`.
 
@@ -291,7 +291,7 @@ Public diagnostic fields in `icm42670_runtime_health_t` include:
 - Session and delivery counts: `session_generation`, `published_samples`, `consumed_scans`, `records_consumed`, `records_acked`, and `last_packet_sequence`. Check session identity, sample totals, and sequences; `records_consumed` should equal `records_acked`, but no individual counter proves all-physical-sample completeness.
 - Runtime statistics: `irq_wakeup_count`, `timer_service_count`, `timestamp_service_burst_count`, and `tail_packet_count`. These are diagnostic counts, not timing-accuracy metrics.
 - Errors: `fatal_reason/fatal_errno`, `fifo_overflow_count`, `invalid_payload_count`, `scan_push_failure_count`, `evidence_full_count`, and `quiesce_errno`. Evaluate these with return statuses and the selected invalid-payload policy, not just `transport_complete`.
-- Completeness scope: `transport_complete` and `unknown_hardware_tail`. The latter identifies an uncertified physical tail; the former does not cancel errors or extend the guarantee's scope.
+- Completeness scope: `transport_complete` and `unknown_hardware_tail`. The latter identifies physical samples at the stop boundary whose completeness cannot be checked; the former does not cancel errors or extend the delivery guarantee to every physical sample.
 
 Minimal lifecycle example (application consumption/waiting is caller-owned):
 
@@ -408,6 +408,6 @@ int open_rtsp(prrtsp_stream_t **stream) {
 
 ## Whole-Package Deployment Requirement
 
-`libsc132.so`, `libicm42670.so`, `libprrtsp.so`, the public headers, and the demo programs must come from the same public delivery package. Do not replace the current `.so` alone into unmigrated programs; the ROS2 install path uses the public headers, runtime libraries, and manifest carried by `RoboBaton_4P_ROS2_demo` itself, and must not be mixed with the non-ROS `/root/demo` runtime package.
+`libsc132.so`, `libicm42670.so`, `libprrtsp.so`, the public headers, and the demo programs must use the matching files from the same public release. Do not replace the current `.so` alone into unmigrated programs; the ROS2 install path uses the public headers, runtime libraries, and manifest carried by `RoboBaton_4P_ROS2_demo` itself, and must not be mixed with the non-ROS `/root/demo` runtime package.
 
-The current library set is `libicm42670.so.6.0.0` / `ICM42670_X5_6.0`, `libsc132.so.3.0.0` / `LIBSC132_3.0`, and `libprrtsp.so.2.0.1` / `LIBPRRTSP_2.0`. Remove old ICM42670 `.2`/`.3`/`.4` and SC132 `.2` libraries and rebuild every consumer, without cross-major aliases; ROS2 does not carry PRRTSP. Application packages do not replace a required official system update.
+The current library set is `libicm42670.so.6.0.0` / `ICM42670_X5_6.0`, `libsc132.so.3.0.0` / `LIBSC132_3.0`, and `libprrtsp.so.2.0.1` / `LIBPRRTSP_2.0`. Remove old ICM42670 `.2`/`.3`/`.4` and SC132 `.2` libraries and rebuild every application, without cross-major aliases; ROS2 does not carry PRRTSP. Application packages do not replace a required official system update.

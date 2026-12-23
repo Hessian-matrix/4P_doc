@@ -14,11 +14,11 @@ const char *imu_version = icm42670_get_version();
 const char *rtsp_version = prrtsp_get_version();
 ```
 
-交付可执行文件也支持`--version`。non-ROS的`cam_demo`/`sensor_demo`以及ROS2的`robobaton_sensors_node`会同时打印其实际加载的自研SO版本，从而发现不同版本程序和SO混装。ROS2 compressed image_transport插件额外导出`robobaton_nv12_compressed_image_transport_get_version()`。
+包内可执行文件也支持 `--version`。non-ROS 的 `cam_demo`/`sensor_demo` 以及 ROS2 的 `robobaton_sensors_node` 会同时打印实际加载的配套产品库版本，便于识别程序和 SO 版本不匹配的问题。ROS2 compressed image_transport 插件额外导出 `robobaton_nv12_compressed_image_transport_get_version()`。
 
 ## `libsc132.so`
 
-头文件：`include/sc132camera.h`。ABI：`SC132_ABI_VERSION_MAJOR=3`，`SC132_ABI_VERSION_MINOR=0`；real SO 为 `libsc132.so.3.0.0`，SONAME 为 `libsc132.so.3`，符号节点为 `LIBSC132_3.0`。consumer 必须遵循当前头文件的时间域、触发模式及 frame-info 字段语义；使用其他 ABI 的 consumer 必须成套重建并重新链接，禁止 `.so.2 -> .so.3` 兼容链接。
+头文件：`include/sc132camera.h`。ABI：`SC132_ABI_VERSION_MAJOR=3`，`SC132_ABI_VERSION_MINOR=0`；实体库文件为 `libsc132.so.3.0.0`，SONAME 为 `libsc132.so.3`，符号节点为 `LIBSC132_3.0`。应用必须遵循当前头文件的时间域、触发模式及 frame-info 字段语义；使用其他 ABI 的应用必须使用配套头文件和库重新编译、链接，禁止 `.so.2 -> .so.3` 兼容链接。
 
 状态码：
 
@@ -36,13 +36,13 @@ const char *rtsp_version = prrtsp_get_version();
 | `sc132_frame_info_t` | 单帧 NV12 地址、物理地址、尺寸、stride/vstride、时间戳。 |
 | `sc132_frame_set_item_t` | 帧组中的单路条目。 |
 | `sc132_frame_set_t` | 同一组四路帧、`group_id`、`group_timestamp_ns` 和实际观测到的 `max_skew_ns`。 |
-| `sc132_frame_set_config_t` | frame-set callback、相机数量、尺寸、超时和配组放行 skew 上限。 |
+| `sc132_frame_set_config_t` | frame-set callback、相机数量、尺寸、超时和同组允许的最大触发时间差。 |
 
 相机 `timestamp_ns` 和 `group_timestamp_ns` 是 `CLOCK_REALTIME` Unix 纳秒，随系统校时变化并允许回拨。V2 只支持 `official` 时间戳路径，表示 LPWM 触发时刻估计，不是到帧、回调或曝光中点。详见[数据合同](data-contracts.md)。
 
 捕获时间元数据无效或时间戳处理失败时停止采集，不以当前时刻替代触发时间估计。
 
-ABI 3.0 在 `sc132_frame_info_t` 尾部增加 `exposure`（`sc132_exposure_info_t`）。`sc132_frame_get_info()` 接受当前 `sizeof(info)` 或不含 `exposure` 的旧前缀尺寸，只写调用方声明的尺寸并原样返回 `struct_size`；新 consumer 必须与新头文件/SO 成套使用。
+ABI 3.0 在 `sc132_frame_info_t` 尾部增加 `exposure`（`sc132_exposure_info_t`）。`sc132_frame_get_info()` 接受当前 `sizeof(info)` 或不含 `exposure` 的旧前缀尺寸，只写调用方声明的尺寸并原样返回 `struct_size`；新应用必须与新头文件/SO 成套使用。
 
 (camera-output-structures)=
 ### 公开图像输出结构与字段
@@ -158,11 +158,11 @@ Y、UV 必须分别使用各自地址；不能假设两平面连续、UV 从 `y_
 | `group_timestamp_ns` | 本组各路交付 realtime 时间的最小值，单位 ns；不能代替逐路时间。 |
 | `max_skew_ns` | 本组实际触发捕获时间跨度，即最大值减最小值，单位 ns；不是配置阈值或曝光同步误差。 |
 | `items` | 最多四项，仅前 `camera_count` 项有效，按启用相机紧凑排列。 |
-| `reserved` | 部分槽位已定义为组时间审计元数据，见下表。 |
+| `reserved` | 部分槽位已定义为组时间诊断元数据，见下表。 |
 
 `sc132_frame_set_item_t.frame` 是用于查询元数据和管理引用的不透明帧句柄；其余 `camera_id`、`frame_id`、`sequence`、`timestamp_ns`、`width`、`height` 是对应单帧同名字段的快照。只开 cam2 时有效条目是 `items[0]`，其中 `camera_id == 2`，不是 `items[2]`。
 
-输出的实际 skew 与配置的放行上限不同：`sc132_frame_set_config_t.max_skew_ns` 是配组阈值，默认 `10000000 ns（10ms）`，不代表曝光或相机/IMU 对齐精度。
+输出的实际 skew 与配置的最大允许值不同：`sc132_frame_set_config_t.max_skew_ns` 是配组阈值，默认 `10000000 ns（10ms）`，不代表曝光或相机/IMU 对齐精度。
 
 | `reserved[]` 槽位 | 公开宏 | 含义 |
 |---|---|---|
@@ -212,7 +212,7 @@ callback 内同步读取无需额外 retain，也不能释放库持有的借用�
 - `sc132_start_frame_set()` 启动 frame-set callback。
 - callback 中的 `frame_set`、`items[]` 和 `items[i].frame` 都是借用引用，仅在 callback 期间有效。
 - 需要跨 callback 保存帧时，必须先 `sc132_frame_retain()`，使用完成后 `sc132_frame_release()`。
-- `sc132_request_stop()` 发出停止请求并禁止新的采集/callback 接纳，不等待正在执行的 callback 退出，也不表示停止已完成。
+- `sc132_request_stop()` 发出停止请求，阻止后续采集和新 callback 调用；它不等待正在执行的 callback 退出，也不表示停止已完成。
 - idle 状态调用 `sc132_request_stop()` 也会进入 STOPPING；必须再由非 callback 线程调用 blocking `sc132_stop()` 完成停止，之后才能重新配置或启动。
 - `sc132_start_frame_set()` 返回 `SC132_STATUS_STARTUP_FAILED` 后，也必须由外部非 callback 线程调用 `sc132_stop()` 完成清理；在此之前不得重新 start/config 或卸载库。
 - `sc132_stop()` 等待正在执行的 callback 并完成关闭，可能阻塞。若停止失败，状态保持 STOPPING，资源仍由库持有；外部非 callback 线程必须重试，成功前禁止 restart 或 `dlclose`。
@@ -258,7 +258,7 @@ int run_camera(void) {
 
 ## `libicm42670.so`
 
-non-ROS 头文件：`include/icm42670_driver.h`；ROS2：`include/robobaton_4p_ros2_demo/icm42670_driver.h`。ABI `6.0`，实体 `libicm42670.so.6.0.0`，SONAME `libicm42670.so.6`，所有九个 C 导出仅使用 `ICM42670_X5_6.0`。相对 ABI5 是布局与语义不兼容的完整切换；同步头文件、库及所有重建 consumer，删除旧 major 库，不建立跨 major 链接或旧符号别名。设备还须运行与应用配套的官方系统版本；仅更新应用不会更新系统，见[系统烧录说明](../ops/system-flashing.md)。软件 VERSION 独立。
+non-ROS 头文件：`include/icm42670_driver.h`；ROS2：`include/robobaton_4p_ros2_demo/icm42670_driver.h`。ABI `6.0`，实体 `libicm42670.so.6.0.0`，SONAME `libicm42670.so.6`，所有九个 C 导出仅使用 `ICM42670_X5_6.0`。与 ABI5 的结构布局及语义不兼容；更新头文件和库后，须重新编译并链接所有使用该库的应用，删除旧 major 库，不建立跨 major 链接或旧符号别名。设备还须运行与应用配套的官方系统版本；仅更新应用不会更新系统，见[系统烧录说明](../ops/system-flashing.md)。软件 VERSION 独立。
 
 | 导出 | 合同 |
 |---|---|
@@ -280,7 +280,7 @@ non-ROS 头文件：`include/icm42670_driver.h`；ROS2：`include/robobaton_4p_r
 
 config 为 32 bytes，`fsync_diagnostics=1` 默认启用独立诊断；只能取 `0/1`，`reserved[1]` 须零。六字段与 flags 的语义见[FSYNC 数据合同](data-contracts.md#fsync-独立诊断)。
 
-callback 的 sample 借用至返回，不抛异常、不调用 stop/destroy。异步消费须自行复制并保持 user_data 到 stop 返回；停止期间仍可能接收样本，应并行排空队列，不能先关接纳。`transport_complete` 只认证停止范围内完整交付，不认证所有物理采样、不抵消 fatal。健康必须检查 stop 返回值、health 返回值、generation、错误与计数，不能只看最后一个样本。
+callback 的 sample 借用至返回，不抛异常、不调用 stop/destroy。异步处理须自行复制样本，并保持 user_data 到 stop 返回；停止期间仍可能接收样本，须继续接收并并行排空队列，不能在 stop 返回前关闭队列。`transport_complete` 只表示停止范围内的数据完整交付，不代表所有物理采样均已交付，也不抵消 fatal。判断采集是否正常结束，必须检查 stop 返回值、health 返回值、generation、错误与计数，不能只看最后一个样本。
 
 callback 与 user_data 在一次采集生命周期内固定，只有启动前或 stop 完成后才能替换或清空。停止失败时仍保留已取得的最终诊断；未能确认完整交付时返回错误且 `transport_complete=0`。
 
@@ -291,7 +291,7 @@ callback 与 user_data 在一次采集生命周期内固定，只有启动前或
 - 会话与交付计数：`session_generation`、`published_samples`、`consumed_scans`、`records_consumed`、`records_acked`、`last_packet_sequence`；核对会话、样本数量和序号，`records_consumed` 应与 `records_acked` 一致，但单项计数不证明全部物理采样完整。
 - 运行统计：`irq_wakeup_count`、`timer_service_count`、`timestamp_service_burst_count`、`tail_packet_count`，仅供诊断，不是时间精度指标。
 - 错误：`fatal_reason/fatal_errno`、`fifo_overflow_count`、`invalid_payload_count`、`scan_push_failure_count`、`evidence_full_count`、`quiesce_errno`；结合返回值及所选无效载荷策略判断，不得只检查 `transport_complete`。
-- 完整性范围：`transport_complete` 和 `unknown_hardware_tail`；后者表示未经完整性认证的物理尾部，前者不抵消错误或扩展该保证范围。
+- 完整性范围：`transport_complete` 和 `unknown_hardware_tail`；后者表示停止边界处仍有无法核对完整性的物理采样尾部，前者不抵消错误，也不将交付完整性保证扩展到所有物理采样。
 
 最小生命周期示例（业务消费和等待由调用者实现）：
 
@@ -408,6 +408,6 @@ int open_rtsp(prrtsp_stream_t **stream) {
 
 ## 成套部署要求
 
-`libsc132.so`、`libicm42670.so`、`libprrtsp.so`、公开头文件和 demo 程序必须来自同一公开交付包。不要把当前 `.so` 单独替换到未迁移程序；ROS2 install 路径使用 `RoboBaton_4P_ROS2_demo` 自身携带的公开头文件、运行库和 manifest，不要与 non-ROS `/root/demo` 运行包混用。
+`libsc132.so`、`libicm42670.so`、`libprrtsp.so`、公开头文件和 demo 程序必须使用同一公开版本中配套的文件。不要只替换 `.so` 而保留未重新编译的应用；ROS2 install 路径使用 `RoboBaton_4P_ROS2_demo` 自身携带的公开头文件、运行库和 manifest，不要与 non-ROS `/root/demo` 运行包混用。
 
-当前库集合为 `libicm42670.so.6.0.0` / `ICM42670_X5_6.0`、`libsc132.so.3.0.0` / `LIBSC132_3.0`、`libprrtsp.so.2.0.1` / `LIBPRRTSP_2.0`。移除 ICM42670 旧 `.2`/`.3`/`.4` 和 SC132 旧 `.2` 库，成套重建全部 consumer，不保留跨 major 别名；ROS2 不携带 PRRTSP。应用包不替代所需的官方系统更新。
+当前库集合为 `libicm42670.so.6.0.0` / `ICM42670_X5_6.0`、`libsc132.so.3.0.0` / `LIBSC132_3.0`、`libprrtsp.so.2.0.1` / `LIBPRRTSP_2.0`。移除 ICM42670 旧 `.2`/`.3`/`.4` 和 SC132 旧 `.2` 库，使用配套头文件和库重新编译全部应用，不保留跨 major 别名；ROS2 不携带 PRRTSP。应用包不替代所需的官方系统更新。

@@ -6,7 +6,7 @@
 保持 `cam-service` 运行。更新前只退出旧的 `sensor_demo`、`cam_demo` 或其他相机应用，不停止 `cam-service`。
 ```
 
-部署前确认设备运行与应用配套的官方系统版本；仅更新应用不会更新系统，所需系统升级按[系统烧录说明](../ops/system-flashing.md)进行。按[API 参考](api-reference.md)与 manifest 成套核对头文件、运行库和重建的应用；移除旧 ABI 工件，不建立跨 major 链接，也不能只换新库而保留旧应用。部署时核对实际配置为相机 `official` 与 IMU `host`，并检查 `--version`、manifest、最终 health 和 timing sidecar/topic。时钟误差边界和独立 FSYNC 见[数据合同](data-contracts.md)。
+部署前确认设备运行与应用配套的官方系统版本；仅更新应用不会更新系统，所需系统升级按[系统烧录说明](../ops/system-flashing.md)进行。按[API 参考](api-reference.md)与 manifest 成套核对头文件、运行库和重建的应用；移除旧 ABI 的程序和库，不建立跨 major 链接，也不能只换新库而保留旧应用。部署时核对实际配置为相机 `official` 与 IMU `host`，并检查 `--version`、manifest、停止后的最终健康结果和时间元数据文件/topic。时钟误差边界和独立 FSYNC 见[数据合同](data-contracts.md)。
 
 完整复制必须保留动态库的相对链接：`libNAME.so -> libNAME.so.M -> libNAME.so.M.m.p`，最后一个是唯一实体。使用下文不带解引用选项的 `tar`（或 `cp -a`/`rsync -a`），不要把链接展开。主机运行当前 package/install verifier，检查精确链接目标与 ELF；板端 `sha256sum -c` 仍检查别名解析后的字节，不能单独证明链接元数据正确。non-ROS 旧 provenance 包须用当前脚本重新打包为 v3。
 
@@ -37,7 +37,7 @@ ssh "root@${X5_IP}" "hostname && test -d /root && pgrep -a cam-service"
 
 ## 2. non-ROS 上传、校验、切换与启动检查
 
-下面是一条完整的安全入口：上传到唯一临时目录，完成 manifest 校验，确认旧应用退出后备份旧目录并原子切换，最后检查程序能否显示帮助。
+按以下步骤上传到唯一临时目录，完成 manifest 校验，确认旧应用退出后备份旧目录并切换到新包，最后检查程序能否显示帮助。切换使用同一文件系统内的目录重命名；后面的运行检查仍须单独完成。
 
 ```bash
 X5_IP=192.168.1.12  # 改成实际板卡地址
@@ -85,7 +85,7 @@ if ! ssh "root@${X5_IP}" "cd /root/demo && ./cam_demo --help >/tmp/cam_demo.help
 fi
 ```
 
-manifest 校验、旧应用退出检查或帮助命令失败时，不得把临时目录当作正式包使用。切换前备份目录为 `${REMOTE_BACKUP}`；后续运行检查失败时，先退出新 demo，再恢复该备份。
+manifest 校验、旧应用退出检查或帮助命令失败时，不要从临时目录启动应用。切换前备份目录为 `${REMOTE_BACKUP}`；后续运行检查失败时，先退出新 demo，再恢复该备份。
 
 ## 3. non-ROS 运行检查
 
@@ -162,7 +162,7 @@ ssh "root@${X5_IP}" "test -f /opt/ros/humble/setup.bash && pgrep -a cam-service"
 
 ## 6. ROS2 上传、校验、切换与启动检查
 
-ROS2 使用与 non-ROS 相同的顺序：唯一临时目录、完整 archive checksum、解包后 runtime manifest、检查旧应用、备份旧目录、原子切换、环境与版本命令检查，失败时恢复最近备份。
+ROS2 使用与 non-ROS 相同的顺序：上传到唯一临时目录，校验完整归档，解包后校验 runtime manifest，确认旧应用退出，再备份旧目录并通过同一文件系统内的目录重命名切换到新包。随后检查环境与版本命令，失败时恢复最近备份。
 
 ```bash
 X5_IP=192.168.1.12  # 改成实际板卡地址

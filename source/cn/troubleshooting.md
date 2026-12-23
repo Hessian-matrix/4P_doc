@@ -7,8 +7,8 @@
 | 现象 | `sensor_demo` 运行，但页面打不开、单路等待关键帧、视频停顿或六轴显示失效。 |
 | 检查 | 确认当前运行包包含匹配的 `bin/sensor_web` 与 SO；检查有效 `web.enabled`、`rtsp.enabled`、H.264 配置、应用日志中的 `web=degraded` 及源采集错误。确认 HTTP TCP 80（或显式端口）与媒体 UDP/TCP 8189 均可达；检查占用端口的服务，勿终止其他服务。 |
 | 正常结果 | 默认仅 Web 开启，四路解码帧数持续增加；IMU 新值持续到达。RTSP 关闭时没有其 listener，网页不依赖 RTSP。 |
-| 常见原因 | 混用旧工件、80/8189 冲突、跨网段/防火墙、H.265 不受 Web 支持、浏览器不支持真实 H.264 profile/level、源启动失败或遥测超过 500ms 未更新。 |
-| 恢复/需收集信息 | 整包校验后部署；有端口冲突时显式配置备用端口，不抢占。提供版本、有效配置、源/Web 日志、浏览器版本、逐路 decoded/lost/decoder 及网络信息。`decoder: unknown` 只表示诊断未提供，不证明软解或硬解失败。匿名 HTTP 仅用于可信 LAN；不开放公网来排障。 |
+| 常见原因 | 混用了旧程序或运行库、80/8189 端口冲突、跨网段或防火墙限制、网页不支持 H.265、浏览器不支持当前 H.264 profile/level、采集启动失败或遥测超过 500ms 未更新。 |
+| 恢复/需收集信息 | 整包校验后部署；有端口冲突时显式配置备用端口，不抢占。提供版本、实际生效的配置、采集和网页服务日志、浏览器版本、逐路 decoded/lost/decoder 及网络信息。`decoder: unknown` 只表示未提供解码方式诊断，不代表正在软解或硬解失败。无认证 HTTP 页面仅用于可信局域网；不开放公网来排障。 |
 
 ### 手机连接热点后出现 `invalid host or query`
 
@@ -37,7 +37,7 @@
 
 ## 板载 Wi-Fi 配置失败
 
-完整镜像集成、交互配置和日志路径见 [板载 Wi-Fi 配置](getting-started/wifi-configuration.md)。
+热点连接、路由器接入、配置保存和日志查看方法见 [板载 Wi-Fi 配置](getting-started/wifi-configuration.md)。
 
 | 项目 | 内容 |
 |---|---|
@@ -113,8 +113,7 @@
 |---|---|
 | 现象 | `/robobaton/cam0/image_raw/compressed` 没有持续消息。 |
 | 检查 | 确认节点参数 `camera.publish_compressed_image:=true`；启动 `ros2 topic hz /robobaton/cam0/image_raw/compressed` 形成 compressed 订阅者。 |
-| 正常结果 | 有 compressed 订阅者时才持续发布标准 JPEG payload。 |
-
+| 正常结果 | 有 compressed 订阅者时才持续发布标准 JPEG 图像数据。 |
 | 常见原因 | compressed 发布关闭、没有订阅者、节点未启动相机、相机资源被其他应用占用。 |
 | 恢复/需收集信息 | 确认参数和订阅者；收集 launch 命令、topic list、节点日志。 |
 
@@ -146,7 +145,7 @@
 | 检查 | `pgrep -a cam-service`；`pgrep -af 'sensor_demo|cam_demo' || true`。 |
 | 正常结果 | `cam-service` 运行；同一时间只有一个相机应用占用 camera/VIO/编码资源。 |
 | 常见原因 | 旧相机应用未退出、端口被占用、camera/VIO 资源被其他程序占用。 |
-| 恢复/需收集信息 | 正常退出旧应用后重试；不要停止 `cam-service`；收集 demo 启动日志和进程列表。 |
+| 恢复/需收集信息 | 正常退出旧应用后重试；随板系统默认自启 `sensor_demo`，须按[停止应用](getting-started/first-boot.md#7-停止应用)退出，关闭网页或停止录制不会退出应用。不要停止 `cam-service`；收集 demo 启动日志和进程列表。 |
 
 ## 单路相机失败
 
@@ -156,7 +155,7 @@
 | 检查 | `./cam_demo --camera-id <0|1|2|3> --diagnostics`；开发机拉对应端口 RTSP。CAM1..CAM4 依次对应软件 cam0..cam3。 |
 | 正常结果 | 对应 camera ID 单独启动并能在端口 `554/555/556/557` 中的对应端口出流。 |
 | 常见原因 | 对应 FPC、供电、I2C、MIPI/VIN 链路异常。 |
-| 恢复/需收集信息 | 记录失败 camera ID、端口、demo 日志。 |
+| 恢复/需收集信息 | 记录失败 camera ID、端口、demo 日志。检查或重新插接相机线束前先关闭板卡电源，不带电插拔。 |
 
 ## 四路 RTSP 无法拉流
 
@@ -166,7 +165,7 @@
 | 检查 | `ffprobe -v error -rtsp_transport tcp ... rtsp://192.168.1.12:554/PRR`；确认端口 `554/555/556/557` 和 path `/PRR`。 |
 | 正常结果 | `codec_name=h264` 或 `codec_name=hevc`，`width=1280`，`height=1088`。 |
 | 常见原因 | 网络端口不可达、path 写错、demo 已退出、端口会话被其他客户端占用。 |
-| 恢复/需收集信息 | 关闭多余客户端，重新启动单个 demo；收集 ffprobe 命令输出和板端日志。 |
+| 恢复/需收集信息 | 先确认已显式开启 RTSP：出厂开机默认只开启网页预览，RTSP 关闭。关闭多余客户端；如需重启，正常停止当前应用后只启动一个 demo，不叠加启动。收集 ffprobe 命令输出和板端日志。 |
 
 ## 保存输出不完整或无法提取
 
@@ -198,8 +197,8 @@
 
 | 项目 | 内容 |
 |---|---|
-| 检查 | 先正常退出其他 IMU 采集应用，再运行 `./imu_reader_demo --sample-rate-hz 800 --count 800 --print-metrics`；核对完整匹配运行包及兼容的配套交付系统。升级应用不会升级系统。 |
-| 正常合同 | MONOTONIC 主机估计和 RAW burst 观测分开。`sample_raw_ns=0`，不确定度为 `UINT32_MAX`；`--count` 是请求停止的样本阈值，最终计数可更大。独立 CLI 不转 Unix 时间。 |
+| 检查 | 先正常退出其他 IMU 采集应用，再运行 `./imu_reader_demo --sample-rate-hz 800 --count 800 --print-metrics`；核对运行包是否完整并与配套系统兼容。升级应用不会升级系统。 |
+| 正常结果 | MONOTONIC 主机时间估计与 RAW 时钟下的批量读取观测分别报告，不能直接相减。`sample_raw_ns=0` 表示未提供原生物理采样时刻，不确定度 `UINT32_MAX` 表示未知；`--count` 是请求停止的样本阈值，最终计数可更大。独立命令行工具不将时间转换为 Unix 时间。 |
 | 常见原因 | 系统与应用不兼容、其他采集应用尚未退出、运行权限不足、配置无效或设备 I/O/采集错误。不要混装系统组件、抢占设备或绕过权限检查。 |
 | 需保留信息 | 完整启动/退出日志、退出状态、`IMU_TIMING_SUMMARY`、最终 `IMU_RUNTIME_HEALTH` 和实际序号/载荷；正常退出失败时也保留最终诊断。核对报告的 record/ACK 计数和 `transport_complete`；这些字段不证明所有物理采样已交付。 |
 
@@ -214,10 +213,10 @@
 | 项目 | 内容 |
 |---|---|
 | 现象 | `serial_port_demo` 发送或接收无数据。 |
-| 检查 | `ls -l /dev/ttyS1 /dev/ttyS7`；UART1/UART7 为 `3.3V`，DEBUG_UART 为 `1.8V`。UART1 为 CN1 4pin，UART7 为 CN2 5pin；对照{ref}`接口接线示意图 <wiring-diagram>`核实线序、对端电平和共地后断电接线，不凭插头左右位置猜测针序。 |
-| 软件示例预期 | 设备节点存在，双方 8N1/raw/no-flow-control 参数一致；`serial_port_demo` 只适用于 UART1/UART7，不适用于 DEBUG_UART。 |
+| 检查 | `ls -l /dev/ttyS1 /dev/ttyS7`；UART1/UART7 为 `3.3V`，DEBUG_UART 为 `1.8V`。UART1 为 CN1 4pin，UART7 为 CN2 5pin。改接线前先关闭板卡电源、断开 USB-UART 与电脑的连接；对照{ref}`接口接线示意图 <wiring-diagram>`核实线序、对端电平和共地，只接 TX/RX/GND，不接 VCC，不凭插头左右位置猜测针序。 |
+| 正常结果 | 设备节点存在，双方 8N1/raw/no-flow-control 参数一致；`serial_port_demo` 只适用于 UART1/UART7，不适用于 DEBUG_UART。 |
 | 常见原因 | 端口选错、波特率不一致、TX/RX 未交叉或接线错误、对端未发送。 |
-| 恢复/需收集信息 | 收集设备节点、baud、mode 和已核实的接线方向；供电脚额定值和热插拔条件待确认，不接适配器 VCC，不反灌。`serial_port_demo` 仅用于普通用户 UART，不用于 DEBUG_UART。 |
+| 恢复/需收集信息 | 收集设备节点、波特率、工作模式和已核实的接线方向。UART 不热插拔，不使用板端供电脚向外设供电，不接适配器 VCC；板卡未上电时须防止外部信号反灌。`serial_port_demo` 仅用于普通用户 UART，不用于 DEBUG_UART。 |
 
 ## 退出后资源未释放
 

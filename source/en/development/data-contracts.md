@@ -33,7 +33,7 @@ Only full four-camera operation or single-sensor diagnostics is supported, not 2
 | `items[i].frame_id` | Normalized frame ID. |
 | `items[i].timestamp_ns` | Single-channel frame timestamp in `ns`. |
 
-`sc132_frame_set_config_t.max_skew_ns` is the frame-group admission upper bound; its default is `10000000 ns (10ms)`. It limits trigger-capture differences, not exposure alignment accuracy.
+`sc132_frame_set_config_t.max_skew_ns` sets the largest trigger-capture time difference allowed within one frame group, default `10000000 ns (10ms)`. Frames exceeding it are not combined into an output group. This threshold does not specify exposure alignment accuracy.
 
 ## Trigger Modes
 
@@ -47,7 +47,7 @@ V2 cameras use the `official` timestamp path only, delivering LPWM trigger-time 
 
 Group time is the minimum delivered channel timestamp. `max_skew_ns` is the span of trigger-time estimates within the group, not exposure or camera/IMU alignment accuracy. Non-ROS diagnostics, RTSP input times, saved images, and ROS2 images use the delivered timestamps. Timestamps follow system-clock corrections, including backward steps.
 
-`max_skew_ns`, grouping, frame timeouts, and recording admission still apply. Timestamp differences, errors, or load can still cause dropped groups or capture failure.
+Capture still groups frames using `max_skew_ns` and frame IDs and checks frame timeouts. Recording also requires valid settings for the selected format and sufficient queue capacity. Timestamp differences, processing errors, or excessive load can cause dropped groups or capture failure; realtime timestamps do not bypass these checks.
 
 ### Per-frame Exposure Observations
 
@@ -76,7 +76,7 @@ Manual mode discards `3` transition frames per camera even when normal warmup is
 
 ## IMU
 
-Before using the IMU, ensure the device runs the official system release matched to the current application. Follow [System Flashing](../ops/system-flashing.md) to update the system. Rebuilding or deploying applications alone does not update the system and cannot replace a required system upgrade. Use applications, public headers, and runtime libraries from the same delivery. For startup failures, follow [Troubleshooting and Upgrades](../ops/fix-and-upgrade.rst) rather than mixing delivery versions.
+Before using the IMU, ensure the device runs the official system release matched to the current application. Follow [System Flashing](../ops/system-flashing.md) to update the system. Rebuilding or deploying applications alone does not update the system and cannot replace a required system upgrade. Use matching applications, public headers, and runtime libraries. For startup failures, follow [Troubleshooting and Upgrades](../ops/fix-and-upgrade.rst) rather than mixing application and library versions.
 
 | Item | Contract |
 |---|---|
@@ -91,7 +91,7 @@ Before using the IMU, ensure the device runs the official system release matched
 |---|---|
 | `session_generation` / `sample_sequence` | Session identity and FIFO packet sequence; use sequence for order and never mix sessions |
 | `sample_monotonic_ns` | `CLOCK_MONOTONIC` host-time estimate, not Unix time or a measured physical sampling edge |
-| `observation_monotonic_ns` | Host observation in the same MONOTONIC domain; its difference from sample time is not certified physical sampling latency |
+| `observation_monotonic_ns` | Host observation in the same MONOTONIC domain; its difference from sample time does not measure physical sampling latency |
 | `estimated_period_ns` | Host-estimated period, not a measured chip timestamp |
 | `evidence_id` / `burst_flags` | In-session burst identity; bit `1` denotes an ordinary successful burst, bit `2` a STOP tail |
 | `burst_complete_raw_ns` | Separate `CLOCK_MONOTONIC_RAW` burst-completion observation; shared within a burst. Never subtract it directly from MONOTONIC fields |
@@ -115,9 +115,9 @@ Samples provide six diagnostic fields: `fifo_header`, `fsync_flags`, `fsync_sequ
 
 `GET /api/v1/info` returns the software version `version` and the current application-session identifier `application_session_id`.
 
-The `sensor_demo` IMU SSE uses **`schema_version: 2`**, without `sample_timestamp_ns` / `host_timestamp_ns` aliases. SSE `session_id` matches `/api/v1/info.application_session_id` as the application-session identity; `source_generation` identifies the producer session, and `sample_sequence` is the native sample sequence. There is no SSE field named `sequence`. Every u64 field is a decimal string to avoid JavaScript precision loss.
+The `sensor_demo` IMU SSE uses **`schema_version: 2`**, without `sample_timestamp_ns` / `host_timestamp_ns` aliases. SSE `session_id` matches `/api/v1/info.application_session_id` as the application-session identity; `source_generation` identifies the IMU acquisition session, and `sample_sequence` is the native sample sequence. There is no SSE field named `sequence`. Every u64 field is a decimal string to avoid JavaScript precision loss.
 
-SSE retains `sample_realtime_ns`, `sample_monotonic_ns`, `sample_raw_ns`, `observation_monotonic_ns`, `burst_complete_raw_ns`, `estimated_period_ns`, `source_generation`, `evidence_id`, `burst_flags`, `packet_flags`, `timestamp_source`, `fifo_tmst`, and the bridge fields. `timestamp_mode` is `host` and `timestamp_uncertainty_ns` is JSON `null`. Never subtract RAW and MONOTONIC directly.
+SSE retains `sample_realtime_ns`, `sample_monotonic_ns`, `sample_raw_ns`, `observation_monotonic_ns`, `burst_complete_raw_ns`, `estimated_period_ns`, `source_generation`, `evidence_id`, `burst_flags`, `packet_flags`, `timestamp_source`, `fifo_tmst`, and the clock-conversion observation fields listed below. `timestamp_mode` is `host`; `timestamp_uncertainty_ns` is JSON `null`, meaning there is no known physical timing-error bound. Never subtract RAW and MONOTONIC directly.
 
 The three-element `attitude_accel_mps2` and `attitude_gyro_rps` arrays are only for browser attitude preview. They do not change the original six-axis data, sampling rate, or recordings.
 
@@ -127,28 +127,28 @@ The library and standalone readers do not convert to Unix time. `IMU_TIMING_SUMM
 
 ### Output Realtime Bridge and Timing Metadata
 
-Recording and ROS2 convert `sample_monotonic_ns` to realtime without rewriting native fields; a failed clock conversion fails output. `bridge_uncertainty_ns` is the clock-observation window's half-width rounded up, not a physical-error bound. Output retains backward wall-clock steps.
+Recording and ROS2 use paired MONOTONIC and REALTIME observations to convert `sample_monotonic_ns` to realtime without rewriting native fields; a failed clock conversion fails output. `bridge_uncertainty_ns` is the clock-observation window's half-width rounded up, not a physical-error bound. Output retains backward wall-clock steps.
 
 Bag `/imu/data` and ROS2 IMU/Temperature `Header.stamp` use the explicitly converted realtime. Bag `/robobaton/imu/timing` (`std_msgs/String`) and the same ROS2 topic (`std_msgs/msg/String`, Reliable KeepLast(256)) retain per-sample `robobaton_imu_timing_v3` JSON:
 
 - Clock declarations: `sample_clock` and `bridge_clock` are `CLOCK_MONOTONIC`, `output_clock=CLOCK_REALTIME`, and `burst_complete_clock=CLOCK_MONOTONIC_RAW`;
 - Identity: `generation`, `sample_sequence`, `evidence_id`, `burst_flags`;
 - Times and origin: `sample_monotonic_ns`, `sample_realtime_ns`, `burst_complete_raw_ns`, `observation_monotonic_ns`, `estimated_period_ns`, `timestamp_source`, `packet_flags`, `timestamp_mode`, `fifo_tmst`, `sample_raw_ns`, and `timestamp_uncertainty_ns`;
-- Bridge observations: `bridge_monotonic_ns`, `bridge_raw_ns` (zero), `bridge_realtime_ns`, and `bridge_uncertainty_ns`.
+- Clock-conversion observations: `bridge_monotonic_ns`, `bridge_raw_ns` (zero), `bridge_realtime_ns`, and `bridge_uncertainty_ns`, recording the paired clock values and observation window used for conversion.
 
-MP4 `imu.csv` also retains realtime, native times, identity (`session_generation`), burst, origin, bridge observations, temperature, and raw six-axis data. FSYNC diagnostics do not associate triggers with camera frames. A common Unix epoch does not establish physical synchronization.
+MP4 `imu.csv` also retains realtime, native times, identity (`session_generation`), burst, origin, clock-conversion observations, temperature, and raw six-axis data. FSYNC diagnostics do not associate triggers with camera frames. A common Unix epoch does not establish physical synchronization.
 
 Parse JSON timestamps and sequences losslessly as integers. Epoch nanoseconds exceed IEEE-754's safe integer range; ordinary JavaScript `JSON.parse` rounds them, so use a lossless integer parser.
 
 ### STOP, ACK, and Final Health
 
-Callbacks run serially and borrow the sample until return. They must not throw or call stop/destroy; `user_data` must remain alive until stop returns. Samples may still arrive during stop, so asynchronous consumers must drain concurrently rather than closing admission first. `--count N` is a stop-request threshold, and final counts may exceed N. Repeated stop retains terminal diagnostics.
+Callbacks run serially and borrow the sample until return. They must not throw or call stop/destroy; `user_data` must remain alive until stop returns. Samples may still arrive during stop, so asynchronous processing threads must keep accepting samples and draining the queue rather than closing it before stop returns. `--count N` is a stop-request threshold, and final counts may exceed N. Repeated stop retains final diagnostics.
 
 `icm42670_get_runtime_health` can return obtained terminal diagnostics even after stop reports failure; never replace failed-stop fields with zero and call them healthy. See [API Reference](api-reference.md) for interfaces, fields, and integration requirements.
 
-Evaluate stop/health statuses, nonzero generation, terminal errors, counts, sequences, and actual received/saved sample totals together. `transport_complete=1` covers only complete delivery within the stopping scope: it does not cancel fatal errors or certify delivery of every physical sample. `unknown_hardware_tail` identifies a physical tail outside the completeness guarantee. `allow-counted` is not zero loss; strict is not physical precision. A missing CLI final summary is not a health pass.
+To determine whether capture ended normally, evaluate stop/health statuses, nonzero generation, final errors, counts, sequences, and actual received/saved sample totals together. `transport_complete=1` covers only complete delivery within the stopping scope: it does not cancel fatal errors or establish delivery of every physical sample. `unknown_hardware_tail` identifies physical samples at the stop boundary whose completeness cannot be checked. `allow-counted` counts invalid payloads and continues, so it does not mean zero loss; strict fails on invalid payloads but does not guarantee physical timing precision. A missing CLI final summary leaves normal completion unconfirmed.
 
-`accel_mps2` is `[X,Y,Z]`. PCB orientation/signs remain unpublished; no main-board/camera transform, TF, or extrinsics is declared.
+`accel_mps2` is `[X,Y,Z]`. This interface does not define these axes' directions or signs relative to the main board or cameras, and provides no corresponding coordinate transform, TF, or extrinsics.
 
 ## non-ROS Save Output
 
@@ -159,15 +159,15 @@ Evaluate stop/health statuses, nonzero generation, terminal errors, counts, sequ
 | MP4 path conflict | When the configured final directory or a same-named `.partial` already exists, the actual output automatically switches to the sibling `<name>-YYYYMMDDTHHMMSSZ[-NNNN]`; follow `SENSOR_MP4_RESULT path=`. |
 | `.partial` | Keeps the recovery namespace; a `.partial` MP4 session can be extracted for inspection but is not declared complete. |
 
-MP4 requires H.264, full mask0x0f, and no simultaneous bag/frame-skip. Image CSV joins `frame_index` to microsecond-quantized realtime group times. Match exposure input observations by camera/group time, not source-frame identity as encoded index. A complete source also requires matching publication receipt and four MP4/CSV pairs.
+MP4 requires H.264, full mask `0x0f`, and no simultaneous bag/frame-skip. `cameraN_timestamps.csv` associates encoded frames by `frame_index` with microsecond-quantized realtime group times. Match exposure input observations by camera/group time, not source `frame_id` as an encoded-frame index. To determine whether the session files are complete, also check that `publication_receipt.json` matches all four MP4/CSV pairs.
 
 Bag payload stamps are separate from record time: image and first-frame CameraInfo `header.stamp` preserve realtime camera captures; IMU payloads retain realtime sample stamps. Bag record time is `CLOCK_REALTIME` at writing, not sampling. Backward clock steps are preserved rather than clamped. Session config declares `camera_timestamp_domain`, `imu_timestamp_domain`, and `record_timestamp_domain` all as `"realtime"`.
 
 Bag `/robobaton/session_config` also records `camera_timestamp_path: official` and `imu_timestamp_mode: host`.
 
-MP4 CSV indexes use the realtime system timeline, subject to the precision and per-camera distinction above; container playback remains relative/nominal, not Unix epoch. A backward step unsupported by the encoder/container produces an error and incomplete artifacts rather than fabricated increasing times. Complete system-clock synchronization before continuous recording.
+MP4 CSV indexes use the realtime system timeline, subject to the precision and per-camera distinction above; container playback remains relative/nominal, not Unix epoch. A backward step unsupported by the encoder/container produces an error and incomplete files rather than fabricated increasing times. Complete system-clock synchronization before continuous recording.
 
-Storage completeness is recorder-specific. Bag complete does not independently certify zero invalid acquisition payloads. Dynamic MP4's `imu_health_scope=callback_window` covers only the recording's callback window, not completeness outside it. Startup-auto sessions use `imu_health_scope=producer_session` and require final health after normal application exit. Check valid health results, sequence continuity, received/saved totals, and error counts, not just file readability. Completeness within the stopping scope is not all-physical-sample completeness; check exposure coverage separately. See [Saving Data](../usage/save-data-guide.md).
+Bag and MP4 determine recording completeness separately. Bag complete does not independently establish zero invalid acquisition payloads. Dynamic MP4's `imu_health_scope=callback_window` covers only the recording's callback window and cannot determine completeness outside it. Startup-auto sessions use `imu_health_scope=producer_session` and require final health after normal application exit. Check valid health results, sequence continuity, received/saved totals, and error counts, not just file readability. Completeness within the stopping scope is not all-physical-sample completeness; check exposure coverage separately. See [Saving Data](../usage/save-data-guide.md).
 
 Bag overload retains/drops complete four-camera groups together. The default minimum interval `10` uses contiguous `source_group_order`, not `group_id`. Without a candidate satisfying the drop rules, capture stops and drains to a readable partial bag with nonzero exit. Every group drop means `data_complete=false`; the drop policy cannot restore discarded source data. Intentional alternate saving explicitly requires minimum interval `2`; see [Saving Queue Diagnostics](../usage/save-data-guide.md).
 
@@ -180,10 +180,10 @@ Bag overload retains/drops complete four-camera groups together. The default min
 | `/robobaton/cam0..3/image_raw` | `sensor_msgs/msg/Image` | Four raw NV12 images, `encoding="nv12"`. |
 | `/robobaton/cam0..3/image_raw/compressed` | `sensor_msgs/msg/CompressedImage` | Standard compressed transport JPEG. |
 | `/robobaton/cam0..3/camera_info` | `sensor_msgs/msg/CameraInfo` | Only contains the current frame width/height; calibration fields are empty. |
-| `/robobaton/cam0..3/exposure` | `std_msgs/msg/String` | `robobaton_exposure_v1` frozen per-frame ISP observations; `status=1` is an estimate, not certified applied-frame identity. |
+| `/robobaton/cam0..3/exposure` | `std_msgs/msg/String` | `robobaton_exposure_v1` frozen per-frame ISP observations; `status=1` is an estimate, not a guarantee of the frame to which the sensor applied the setting. |
 | `/robobaton/imu/data` | `sensor_msgs/msg/Imu` | ICM-42670-P gyro/accel; orientation unavailable. |
 | `/robobaton/imu/temperature` | `sensor_msgs/msg/Temperature` | ICM-42670-P temperature, reusing the IMU sample stamp. |
-| `/robobaton/imu/timing` | `std_msgs/msg/String` | Per-sample `robobaton_imu_timing_v3` native clocks and bridge observations. |
+| `/robobaton/imu/timing` | `std_msgs/msg/String` | Per-sample `robobaton_imu_timing_v3`, retaining native timestamps and the clock observations used to convert to realtime. |
 
 ROS2 QoS:
 
@@ -199,7 +199,7 @@ ROS2 QoS:
 
 ROS2 raw `Image.step` is the row stride; `data.size()` includes Y/UV buffer alignment space and may be larger than compact `width * height * 3 / 2`. Subscribers must not index the UV plane directly under the compact-NV12 assumption.
 
-ROS2 Headers are not publication time. Camera timestamps are realtime trigger-time estimates; IMU/Temperature use realtime converted from native MONOTONIC time. Timing JSON retains native MONOTONIC, independent RAW, mode, identity, and bridge observations. Backward wall-clock steps remain visible; there is no conversion to simulation `/clock`. A common epoch does not establish physical synchronization.
+ROS2 Headers are not publication time. Camera timestamps are realtime trigger-time estimates; IMU/Temperature use realtime converted from native MONOTONIC time. Timing JSON retains native MONOTONIC, independent RAW, mode, identity, and clock-conversion observations. Backward wall-clock steps remain visible; there is no conversion to simulation `/clock`. A common epoch does not establish physical synchronization.
 
 ROS2 provides no RTSP, TF extrinsics, calibration, or trigger-to-sample association. Prefer compressed for general visualization; RGB/BGR tools may not display NV12 directly.
 
@@ -213,6 +213,6 @@ ROS2 provides no RTSP, TF extrinsics, calibration, or trigger-to-sample associat
 | serial_port_demo data format | 8N1, raw, no flow control |
 | demo modes | `tx`, `rx`, `txrx`, `echo` |
 | UART1/UART7 TX/RX signal logic level | `3.3V`; DEBUG_UART uses `1.8V`. |
-| UART1/UART7 power pins | Pin 1 is the 3V3 power pin; leave it disconnected by default. Rated load and hot-plug limits await confirmation. Wire with power off, leave adapter VCC disconnected, and prevent reverse feed. |
+| UART1/UART7 power pins | Pin 1 is the 3V3 power pin; leave it disconnected by default. No rated-load or hot-plug specifications are provided: do not use it to power peripherals or connect/disconnect it while powered. Wire with power off, leave adapter VCC disconnected, and prevent reverse feed. |
 
 UART1 uses CN1 GH1.25 4-pin and `/dev/ttyS1`; UART7 uses CN2 GH1.25 5-pin and `/dev/ttyS7`. UART7 pin 4 is the independent PPS input, enabled by default without RX/TX mux switching; discover the enumerated PPS device. See the {ref}`Interface Wiring Diagram <wiring-diagram>` for pin numbers and signal order, and check orientation against physical labeling before crimping. DEBUG_UART is not a user serial port. Wire with power off after checking TX/RX/GND, peer voltage, and common ground; leave adapter VCC disconnected and prevent reverse feed. See [Hardware Connection and Safety](../getting-started/hardware-and-safety.md#uart).

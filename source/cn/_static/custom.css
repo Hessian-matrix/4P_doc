@@ -37,8 +37,9 @@
   white-space: nowrap;
 }
 
-/* Dimension drawings wrap when two readable columns do not fit. */
-.dimension-drawings {
+/* Product figures wrap when two readable columns do not fit. */
+.dimension-drawings,
+.model-downloads {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -47,7 +48,8 @@
   margin: 1.5rem 0;
 }
 
-.dimension-drawings > figure {
+.dimension-drawings > figure,
+.model-downloads > figure {
   flex: 1 1 16rem;
   min-width: 0;
   max-width: 20rem;

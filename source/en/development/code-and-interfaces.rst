@@ -1,11 +1,12 @@
 Advanced Development
 =====================
 
-This section follows the development workflow from source-code building to deployment
-and upgrades, and provides data contracts and the public API for development and
-interface integration. For configuration backup, troubleshooting, and system flashing,
+This section is for developers modifying the examples or integrating camera and IMU
+interfaces. It covers cross-compiling the public source, deploying complete runtime
+packages, and rolling back updates. Data contracts explain image layout, timestamps,
+and output files; the API reference covers C interfaces, ownership, and stop order.
+For configuration backup, troubleshooting, and system flashing,
 see :doc:`../ops/fix-and-upgrade`.
-The PTP page is an external Mid-360 example.
 
 .. toctree::
    :maxdepth: 1

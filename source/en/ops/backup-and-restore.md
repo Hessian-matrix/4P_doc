@@ -1,6 +1,6 @@
 # Configuration Backup, Migration, and Reset
 
-This page explains which settings to back up, how to migrate them, and how to restore system defaults by reflashing the matching image. For application upgrades, use [Deployment, Upgrade, and Rollback](../development/deployment-and-upgrade.md).
+Before reflashing or switching devices, back up settings and recordings separately to your computer. The backup commands below save selected settings only, not recordings. To update applications only, see [Deployment, Upgrade, and Rollback](../development/deployment-and-upgrade.md).
 
 ## Storage and Reflash Scope
 

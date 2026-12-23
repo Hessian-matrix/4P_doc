@@ -12,9 +12,11 @@ Do not remove the card or cut power during recording or writes. Before removal, 
 
 **Removal:** Stop recording, wait for finalization, and check the outcome. Close applications using the card and confirm safe ejection in the Web UI. Remove the card only when explicitly told it is safe, not on request acceptance, timeout, or a busy indication. Reinsert the card to mount it automatically again.
 
+**Make a short trial recording first:** Use the same camera count, resolution, frame rate, and recording format planned for the longer session. Select TF, start recording, and observe the recording state and written size. Stop normally, wait for finalization, and check the final result and output path. Confirm the files are on the card and readable before starting a long recording. A short trial can reveal mounting, format, or write problems; it does not establish sustained performance or loss-free long recordings.
+
 The terminal steps below are for troubleshooting or systems without automount. Skip manual mounting and unmounting in sections 4 and 6 for a managed card. Use the actual mountpoint in section 5 and do not run a second capture application concurrently.
 
-“Inserted,” “controller present,” “SD block device present,” “filesystem mounted,” and “successful I/O and recording” are separate states. Creating a directory or seeing `/media` does not establish a TF mount: `/media` itself may be tmpfs. Continuing after a failed mount can write into RAM or the system disk.
+Check each step separately: whether the card is seated, whether an SD block device is detected, whether its filesystem is mounted, and whether recording succeeds. Creating a directory or seeing `/media` does not establish a TF mount: `/media` itself may be tmpfs. Continuing after a failed mount can write into RAM or the system disk.
 
 ## 2. Check Detection Without Writing
 
@@ -110,7 +112,7 @@ Manual mounts do not automatically survive reboot. Check again after every boot 
 
 First follow [Data Saving](../usage/save-data-guide.md) for runtime-package, camera/IMU, `cam-service`, tool, and capacity checks. Keep `cam-service` running and avoid concurrent camera applications. Merely changing the default path to an unmounted directory is insufficient.
 
-This example creates the output directory and starts MP4 recording only after checking the TF mount identity and writability:
+This example creates the output directory and starts MP4 recording only after confirming that the selected TF card is mounted and writable. First follow [Stop the Application](first-boot.md#7-stop-the-application) to gracefully stop the boot-started `sensor_demo`; stopping recording in the browser alone does not release camera resources.
 
 ```sh
 (
@@ -165,6 +167,6 @@ Use `Ctrl+C` to finish foreground recording normally, then wait for finalization
 | `unknown filesystem type` / `wrong fs type` | Cross-check the partition, `blkid`, and filesystems supported by the supplied system; filesystem damage is another possibility. Do not repeatedly force mounting, repair a mounted filesystem, or immediately format. |
 | `Read-only file system` / I/O error | Inspect mount options, the `lsblk` RO column, and errors in `dmesg`. Stop saving and back up first; do not force a remount to hide media errors. |
 | Failure near 4GiB per file | Check for FAT32; after backup, consider ext4/exFAT supported by the supplied system. |
-| Directory survives reboot but the card is unmounted | Manual mounts are not persistent. Repeat sections 2–4. A directory or free space reported by `df` does not prove TF backing; verify the exact mountpoint and device number. |
+| Directory survives reboot but the card is unmounted | Manual mounts are not persistent. Repeat sections 2–4. A directory or free space reported by `df` does not mean data will be written to the TF card; verify the exact mountpoint and device number. |
 
 See [Linux mount(8)](https://man7.org/linux/man-pages/man8/mount.8.html) for mount options and ext4 read-only journal behavior.

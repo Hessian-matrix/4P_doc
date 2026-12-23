@@ -7,8 +7,8 @@
 | Symptom | `sensor_demo` is running, but the page is unreachable, a camera waits for a keyframe/freezes, or six-axis data is stale. |
 | Check | Confirm matching `bin/sensor_web` and SOs in the runtime. Check effective `web.enabled`, `rtsp.enabled`, H.264 configuration, `web=degraded` logs, and source errors. Allow both HTTP TCP 80 (or the explicit port) and media UDP/TCP 8189. Inspect services occupying ports without stopping other services. |
 | Normal result | Only Web is enabled by default; decoded frames keep increasing for all cameras and fresh IMU values arrive. Disabled RTSP has no listener; Web does not depend on RTSP. |
-| Common causes | Mixed artifacts, 80/8189 conflicts, routing/firewall issues, unsupported Web H.265, unsupported actual H.264 profile/level, source startup failure, or no fresh telemetry for 500ms. |
-| Recovery / info to collect | Verify and deploy the whole package. Use an explicit alternate port for conflicts, without taking over services. Collect versions, effective configuration, source/Web logs, browser version, per-camera decoded/lost/decoder stats, and network details. `decoder: unknown` means diagnostics are unavailable, not proven software decoding or hardware failure. Anonymous HTTP is for trusted LANs; do not expose it publicly for diagnosis. |
+| Common causes | Mixed old programs or runtime libraries, 80/8189 port conflicts, routing/firewall restrictions, H.265 unsupported in the browser interface, unsupported current H.264 profile/level, acquisition startup failure, or no fresh telemetry for 500ms. |
+| Recovery / info to collect | Verify and deploy the whole package. Use an explicit alternate port for conflicts, without taking over services. Collect versions, effective configuration, acquisition and Web-service logs, browser version, per-camera decoded/lost/decoder stats, and network details. `decoder: unknown` means decoding-mode diagnostics are unavailable, not that software decoding is active or hardware decoding has failed. The unauthenticated HTTP page is for trusted LANs; do not expose it publicly for diagnosis. |
 
 ### `invalid host or query` After Joining the Hotspot
 
@@ -37,7 +37,7 @@ If memory still grows continuously under the same load, collect software version
 
 ## On-Board Wi-Fi Configuration Failure
 
-For full image integration, interactive configuration, and log paths see [Wi-Fi Configuration](getting-started/wifi-configuration.md).
+See [Wi-Fi Configuration](getting-started/wifi-configuration.md) for hotspot access, router connections, saved settings, and logs.
 
 | Item | Content |
 |---|---|
@@ -113,8 +113,7 @@ For full image integration, interactive configuration, and log paths see [Wi-Fi 
 |---|---|
 | Symptom | `/robobaton/cam0/image_raw/compressed` has no continuous messages. |
 | Check | Confirm the node parameter `camera.publish_compressed_image:=true`; start `ros2 topic hz /robobaton/cam0/image_raw/compressed` to form a compressed subscriber. |
-| Normal result | Standard JPEG payloads are published continuously only when a compressed subscriber exists. |
-
+| Normal result | Standard JPEG image data is published continuously only when a compressed subscriber exists. |
 | Common causes | Compressed publishing disabled, no subscriber, the node did not start the camera, or camera resources are held by another application. |
 | Recovery / info to collect | Confirm parameters and subscribers; collect the launch command, topic list, and node logs. |
 
@@ -146,7 +145,7 @@ For full image integration, interactive configuration, and log paths see [Wi-Fi 
 | Check | `pgrep -a cam-service`; `pgrep -af 'sensor_demo|cam_demo' || true`. |
 | Normal result | `cam-service` running; only one camera application holds camera/VIO/encoding resources at a time. |
 | Common causes | Old camera application not exited, port occupied, or camera/VIO resources held by another program. |
-| Recovery / info to collect | Exit the old application normally and retry; do not stop `cam-service`; collect the demo startup log and process list. |
+| Recovery / info to collect | Exit the old application normally and retry. The supplied system starts `sensor_demo` at boot; follow [Stop the Application](getting-started/first-boot.md#7-stop-the-application) to exit it. Closing the page or stopping recording does not exit the application. Do not stop `cam-service`; collect the demo startup log and process list. |
 
 ## Single-Channel Camera Failure
 
@@ -156,7 +155,7 @@ For full image integration, interactive configuration, and log paths see [Wi-Fi 
 | Check | `./cam_demo --camera-id <0|1|2|3> --diagnostics`; pull the corresponding RTSP port from the host. CAM1..CAM4 map respectively to software cam0..cam3. |
 | Normal result | The corresponding camera ID starts alone and streams on the matching port among `554/555/556/557`. |
 | Common causes | The corresponding FPC, power, I2C, or MIPI/VIN link is abnormal. |
-| Recovery / info to collect | Record the failed camera ID, port, and demo log. |
+| Recovery / info to collect | Record the failed camera ID, port, and demo log. Power off the board before checking or reconnecting camera harnesses; do not hot-plug. |
 
 ## Four-Channel RTSP Cannot Be Pulled
 
@@ -166,7 +165,7 @@ For full image integration, interactive configuration, and log paths see [Wi-Fi 
 | Check | `ffprobe -v error -rtsp_transport tcp ... rtsp://192.168.1.12:554/PRR`; confirm ports `554/555/556/557` and path `/PRR`. |
 | Normal result | `codec_name=h264` or `codec_name=hevc`, `width=1280`, `height=1088`. |
 | Common causes | Network port unreachable, wrong path, demo exited, or the port session held by another client. |
-| Recovery / info to collect | Close excess clients and restart a single demo; collect the ffprobe output and on-device logs. |
+| Recovery / info to collect | First confirm RTSP was enabled explicitly: factory boot defaults enable browser preview only, with RTSP off. Close excess clients. If a restart is needed, stop the current application normally and start only one demo, not an additional instance. Collect the ffprobe output and on-device logs. |
 
 ## Save Output Incomplete or Cannot Be Extracted
 
@@ -198,8 +197,8 @@ Startup configuration accepts only top-level `camera_timestamp_path: official` a
 
 | Item | Content |
 |---|---|
-| Check | First exit other IMU acquisition applications normally, then run `./imu_reader_demo --sample-rate-hz 800 --count 800 --print-metrics`. Check the complete matched runtime package and a compatible delivered system. Updating the application does not upgrade the system. |
-| Normal contract | MONOTONIC host estimates and RAW burst observations remain separate. `sample_raw_ns=0`, and uncertainty is `UINT32_MAX`; `--count` is the sample threshold for requesting shutdown, so the final count may be larger. The standalone CLI does not convert to Unix time. |
+| Check | First exit other IMU acquisition applications normally, then run `./imu_reader_demo --sample-rate-hz 800 --count 800 --print-metrics`. Check that the runtime package is complete and compatible with the supplied system. Updating the application does not upgrade the system. |
+| Normal result | MONOTONIC host-time estimates and observations of batch reads in the RAW clock domain are reported separately and cannot be subtracted directly. `sample_raw_ns=0` means a native physical sampling time is unavailable; uncertainty `UINT32_MAX` means unknown. `--count` is the sample threshold for requesting shutdown, so the final count may be larger. The standalone CLI does not convert to Unix time. |
 | Common causes | Incompatible system/application pairing, another acquisition application still running, insufficient runtime privileges, invalid configuration, or device I/O/acquisition errors. Do not mix system components, compete for device access, or bypass permission checks. |
 | Retain | Full startup/exit logs, exit status, `IMU_TIMING_SUMMARY`, final `IMU_RUNTIME_HEALTH`, and actual sequences/payloads. Retain terminal diagnostics even after failed normal shutdown. Compare reported record/ACK counts and `transport_complete`; these do not prove delivery of every physical sample. |
 
@@ -214,10 +213,10 @@ Check bag frame metadata, MP4 `exposure.jsonl`, or ROS2 `/robobaton/camN/exposur
 | Item | Content |
 |---|---|
 | Symptom | `serial_port_demo` sends or receives no data. |
-| Check | `ls -l /dev/ttyS1 /dev/ttyS7`; UART1/UART7 use `3.3V`, DEBUG_UART uses `1.8V`. UART1 uses CN1 4-pin and UART7 CN2 5-pin. Check pin order, peer voltage, and common ground against the {ref}`Interface Wiring Diagram <wiring-diagram>`, then wire with power off; do not infer pin order from connector left-to-right placement. |
-| Software-example expectation | Device nodes exist and both sides agree on 8N1/raw/no-flow-control; `serial_port_demo` applies only to UART1/UART7, not DEBUG_UART. |
+| Check | `ls -l /dev/ttyS1 /dev/ttyS7`; UART1/UART7 use `3.3V`, DEBUG_UART uses `1.8V`. UART1 uses CN1 4-pin and UART7 CN2 5-pin. Before changing wiring, power off the board and disconnect the USB-UART adapter from the computer. Check pin order, peer voltage, and common ground against the {ref}`Interface Wiring Diagram <wiring-diagram>`. Connect only TX/RX/GND, not VCC; do not infer pin order from connector left-to-right placement. |
+| Normal result | Device nodes exist and both sides agree on 8N1/raw/no-flow-control; `serial_port_demo` applies only to UART1/UART7, not DEBUG_UART. |
 | Common causes | Wrong port, mismatched baud rate, TX/RX not crossed or miswired, or the peer not sending. |
-| Recovery / info to collect | Collect the node, baud, mode, and confirmed wiring direction. Power-pin ratings and hot-plug conditions await confirmation; leave adapter VCC disconnected and prevent reverse feed. `serial_port_demo` applies to normal user UARTs, not DEBUG_UART. |
+| Recovery / info to collect | Collect the device node, baud rate, operating mode, and confirmed wiring direction. Do not hot-plug UART, use board power pins to supply peripherals, or connect adapter VCC. Prevent external signals from back-feeding the board while it is unpowered. `serial_port_demo` applies to normal user UARTs, not DEBUG_UART. |
 
 ## Resources Not Released After Exit
 

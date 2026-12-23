@@ -1,32 +1,30 @@
 RoboBaton 4P V2 Product Documentation
 =====================================
 
-**V2.0.0 · Initial version**
+Documentation |release| · Software V2.0.0 · :doc:`Download and flash the image <ops/system-flashing>`
 
 .. image:: _static/main_en.jpg
    :alt: RoboBaton 4P four-camera system and X5 main board, with English labels
    :width: 100%
    :align: center
 
-This is the public online product documentation for RoboBaton 4P V2, aimed at users
-who have the 4P V2 hardware, the non-ROS demo, or the ROS2 demo. It helps with
-deployment, operation, parameter configuration, and common troubleshooting.
+RoboBaton 4P V2 captures four camera streams and six-axis IMU data together. The applications are preinstalled. You do not need to flash the device or install software to get started.
 
-Public boundary
----------------
+Start here
+----------
 
-This documentation covers user-visible features, compatibility requirements,
-operating steps, and public interfaces, including runtime packages, startup
-commands, configuration parameters, RTSP addresses, ROS2 topics, and
-troubleshooting. Internal modules and implementation details are out of scope.
+- **First use**: Read :doc:`getting-started/hardware-and-safety`, then follow :doc:`getting-started/first-boot` to connect and open the browser preview.
+- **Record and export**: See :doc:`usage/save-data-guide` to choose MP4 or ROS1 bag. If you use a :doc:`TF card <getting-started/tf-card>`, stop recording and eject the card safely before removing it.
+- **Connect your application**: Follow :doc:`quick-start` to enable RTSP streams or subscribe to ROS2 topics.
+- **Get help**: Look up a symptom in :doc:`troubleshooting` or see :doc:`release-and-support`.
 
-Code repositories
------------------
+Developer examples
+------------------
 
-- non-ROS Demo: `RoboBaton_4p_demo <https://github.com/Hessian-matrix/RoboBaton_4p_demo/tree/V2_main>`_
-- ROS2 Demo: `RoboBaton_4P_ROS2_demo <https://github.com/Hessian-matrix/RoboBaton_4P_ROS2_demo/tree/V2_main>`_, publishing four-camera NV12/raw+compressed images, CameraInfo, IMU, temperature, and IMU timing topics.
+- `non-ROS Demo <https://github.com/Hessian-matrix/RoboBaton_4p_demo/tree/V2_main>`_: browser preview, recording, RTSP, IMU, serial ports, and CAN.
+- `ROS2 Demo <https://github.com/Hessian-matrix/RoboBaton_4P_ROS2_demo/tree/V2_main>`_: images, CameraInfo, exposure estimates, IMU, temperature, and timestamps.
 
-V2 source and this documentation use the ``V2_main`` main branch. Select it explicitly when cloning rather than relying on the repository default branch.
+Use the ``V2_main`` branch. For build instructions, see :doc:`development/open-source-build`.
 
 .. toctree::
    :maxdepth: 1
@@ -39,6 +37,7 @@ V2 source and this documentation use the ``V2_main`` main branch. Select it expl
    getting-started/tf-card
    time-sync/system-time-sync
    quick-start
+   usage/calibration-workbench
    development/code-and-interfaces
    ops/fix-and-upgrade
    changelog

@@ -1,6 +1,6 @@
 # non-ROS Demo Usage
 
-[`RoboBaton_4p_demo`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/tree/V2_main) is the public V2 non-ROS source repository. Its combined `sensor_demo` entry provides four-camera SC132 browser preview, ICM-42670-P six-axis data/temperature, attitude preview, and ROS1 bag / H.264 MP4 recording. Standalone camera RTSP, four-channel mosaic RTSP, IMU, UART, and SocketCAN CAN examples are also included.
+Use `sensor_demo` to view four SC132 cameras, ICM-42670-P six-axis data and temperature, and attitude in a browser, and record ROS1 bag or H.264 MP4. [`RoboBaton_4p_demo`](https://github.com/Hessian-matrix/RoboBaton_4p_demo/tree/V2_main) provides the matching source and standalone camera RTSP, four-channel mosaic RTSP, IMU, UART, and SocketCAN CAN examples.
 
 Sustained frame rates depend on encoding, network, and storage load. Follow [Saving Data](save-data-guide.md) to check the result and files after recording.
 
@@ -33,9 +33,10 @@ Deploy the full contents of `demo/`. The top-level `cam_demo`, `sensor_demo`, `m
 
 Browser functionality starts with `sensor_demo`; it is not a standalone Demo. Deploy the complete matched runtime package, not an individual webpage, executable, or library.
 
-The page provides four-camera video, six-axis telemetry, recording control, and application start/stop. Closing it does not stop cameras, native IMU, or device recording, and does not guarantee zero process memory usage. For updates, follow [Deployment](../development/deployment-and-upgrade.md) to verify and replace the complete matched runtime package, then restart the application normally. For custom builds, see [Source Builds](../development/open-source-build.md).
+The page provides four-camera video, six-axis telemetry, recording control, and application start/stop. Closing it does not stop cameras, native IMU, or device recording. For updates, follow [Deployment](../development/deployment-and-upgrade.md) to verify and replace the complete matched runtime package, then restart the application normally. For custom builds, see [Source Builds](../development/open-source-build.md).
 
-## 2. Run the Combined Entry `sensor_demo`
+(2-run-the-combined-entry-sensor_demo)=
+## 2. Use `sensor_demo`
 
 ### Power-On Browser Entry
 
@@ -50,7 +51,7 @@ The release system pre-flashed on the supplied board starts `sensor_demo` automa
 :width: 100%
 :align: center
 
-The non-ROS combined-entry browser workspace (English interface example). Images, values, source parameters, and recording state depend on the current device.
+The `sensor_demo` page (English interface example). Images, values, capture settings, and recording state depend on the current device.
 ```
 
 The page works offline without Internet, plugins, or camera/microphone permission. Web defaults on and RTSP off; both outputs can be enabled together. Native IMU acquisition is unaffected by browser preview being on or off.
@@ -79,7 +80,7 @@ All functionality is on **one homepage**, without switching between camera, IMU,
 | Recording and Saving | ROS bag or MP4, runtime/eMMC or TF; start/stop/query, device-timed duration, and written size. Expand details for the output path and final outcome. |
 | Diagnostics | Expand below the workspace for source state, per-camera browser reception/decoding, fps, and packet loss. Browser fields not reported show `unknown`. |
 
-At **≥1440px** wide (CSS pixels), cameras, attitude, six-axis telemetry, and recording form four equal-height columns. At **1100–1439px**, recording sits below the first three columns; at **768–1099px**, cameras/recording each span a row while attitude/telemetry sit side by side; below **768px**, all cards stack. Only viewports both **≥1440px** wide and **≥680px** high use a compact viewport-filling workspace with panel-internal scrolling; other windows use normal page scrolling.
+**Desktop browsers**: wide windows can show cameras, attitude, six-axis telemetry, and recording side by side. Narrower windows automatically wrap these areas. Scroll down for content outside the window; panels can also scroll internally in the compact widescreen layout. Double-click a camera to inspect it more closely. On a phone, use landscape for the four-camera view or scroll down in portrait to reach the other controls.
 
 Full images retain any bars in the source. Only “Fill” in the phone landscape grid crops the preview. Images are never stretched. Focus an image and press Enter/Space to expand/restore; `Esc` only returns to the grid, without stopping recording. If autoplay is blocked, use Click to Play on the image. CAM1–CAM4 correspond to `camera_id` 0–3; APIs, recording filenames, and indices use those IDs. Side-by-side images do not establish display synchronization or FSYNC accuracy.
 
@@ -91,12 +92,12 @@ Use the homepage's always-visible Recording and Saving card to record successive
 
 1. **Choose format and storage**: ROS bag saves JPEG image messages, camera information, and native IMU. MP4 saves four H.264 videos, timestamp indices, native IMU CSV, and sidecars, not a screen capture. Runtime/eMMC and TF both write on the device, not to the browser download directory.
 2. **Adjust advanced options if needed**: ordinary recording can retain defaults. Bag supports frame skipping and minimum drop interval; MP4 does not support frame skipping. See constraints below.
-3. **Start and observe**: use Start Recording, wait for device confirmation, and monitor actual recording state, device-timed duration, and written size. The form checks fresh state and device capabilities; starting is disabled for missing/stale state, pending or uncertain commands, or when the device disallows a start.
+3. **Start and observe**: click Start Recording once, wait for device confirmation, and monitor actual state, device-timed duration, and written size. If the button is unavailable, check the page message. Missing or stale status, an unconfirmed or uncertain previous command, or a device restriction blocks a new recording. After a timeout, use Query Status rather than clicking again.
 4. **Stop and verify**: use Stop Recording, wait for draining/finalization, and expand Recording Details and Usage to check the output path, final outcome, and completeness. Accepting a stop request does not mean files are complete; do not power off during finalization.
 
 The written-size counter uses decimal MB and automatically switches to GB at 1 GB, with two decimal places (1 MB = 1,000,000 B; 1 GB = 1,000,000,000 B). This only changes display units; device statistics and raw byte counts in the API remain unchanged.
 
-The “高级选项” (Advanced Options) section is initially closed and contains frame skipping and minimum drop interval (defaults 0 and 10 respectively); expand it when adjustments are needed. A second, initially closed “录制详情与使用说明” (Recording Details and Usage) section contains free space, dropped groups/encoded frames, final outcome, session ID, actual format/storage, device output path, integrity/cleanup, health scope, and use boundaries. **Actual errors, uncertain-command messages, and stopping/drain/remux messages always remain outside the folds** and are visible without expanding them. Invalid hidden advanced values open Advanced Options and display validation feedback. Collapsing does not reset options. Choices remain local to the current page; **refresh resets them to page defaults, without persistence**.
+Ordinary recording does not require opening Advanced Options; frame skip and minimum drop interval default to 0 and 10. Expand Recording Details and Usage for free space, drop counts, session ID, actual format/storage, output path, and completeness. Errors, uncertain-command messages, and stopping/finalization prompts remain visible without expanding details. Invalid options open Advanced Options with a correction prompt. Collapsing does not reset choices, but **refreshing restores page defaults**.
 
 To stop recording, use “停止录制” (Stop Recording) in the always-visible card, then wait for device drain and remux. Only the device's final `published_complete`, `data_complete=true`, and `cleanup_complete=true` establish complete publication for that session; expand Recording Details and Usage to inspect the final outcome and integrity fields. Cameras, IMU, and preview continue after recording stops, allowing another session.
 
@@ -123,31 +124,28 @@ Observe cameras, IMU telemetry, and saving separately. If the page opens without
 
 ### Attitude Preview and Stationary Gyro-Bias Calibration
 
-Attitude preview uses low-pass filtering to reduce high-frequency vibration aliasing. At the default `800→50Hz`, low-frequency delay is about `64ms`, so motion response is not the native sampling response. Raw values and traces are unchanged, stationary checks still reject strong vibration or invalid data, and missing samples are not extrapolated. See [Data Contracts](../development/data-contracts.md#web-attitude-preview-inputs) for fields and time-continuity semantics.
+The attitude card shows Roll, Pitch, and **relative Yaw** for preview only. It does not change raw six-axis data, native sampling, or saved data. On first use, after a new source session, or after reloading the page, keep the **actual device completely stationary for about 3 seconds**. The page automatically estimates three-axis gyro bias when telemetry is continuous and stable; no button click is required. Motion, strong vibration, or data interruptions delay estimation, so wait for the device and telemetry to settle.
 
-World +Z is up, and attitude initializes from current gravity. Tilt correction is limited when motion acceleration falls outside the gravity range. On first use, after a new source session, or after a page reload, keep the **actual device completely stationary**. The page automatically initializes three-axis gyro bias after about **3 seconds** of continuous stable telemetry, without requiring a button click. Detected motion, strong vibration, sparse data, or timestamp gaps restart the stationary wait; no learning occurs during detected motion.
+To re-estimate manually:
 
-Once bias is known, automatic updates require a complete approximately 3-second stationary window whose **mean residual angular-rate vector magnitude is ≤0.002 rad/s (about 0.11°/s)**, with the same quality checks. Exponential tracking with a **6-second time constant** follows gradual bias changes; accepting an automatic estimate does not re-zero heading or jump attitude. After temperature changes, stationary dwell allows tracking, or you can manually re-estimate bias.
+1. Keep the device still, without rotating or moving it. A stationary-looking browser model is not enough.
+2. Click Calibrate Gyro Bias and remain stationary for about **3 seconds**, until the page reports success or rejection.
+3. If rejected, wait for stable telemetry and retry. Failure does not replace bias previously accepted in the same source session.
 
-Excessive noise defers automatic tracking updates rather than freezing heading. Invalid six-axis, attitude-input, or time fields interrupt unfinished automatic estimation and manual calibration while retaining accepted bias within the same session.
+Status text shows waiting, collection progress, and estimated/tracking states. While the device remains still, automatic tracking follows gradual bias changes. After temperature changes, allow a stationary dwell or re-estimate manually. Passing the checks does not prove actual stillness or absolute-heading accuracy.
 
-Attitude status text indicates waiting/collection progress for automatic stationary estimation and estimated/tracking states. These states describe the checks, not proof of actual stillness or absolute-heading accuracy. Yaw remains relative only; see the accuracy limits below.
+Reset Relative Heading reinitializes attitude from current gravity. It **does not zero tilt** or clear accepted bias in the same session. Reloading the page or entering a new source session clears bias and requires another stationary estimate.
 
-The “静置校准零偏” (Calibrate gyro bias while stationary) button remains available for explicit manual re-estimation:
+**Accuracy and intended use**: six-axis data cannot fully distinguish bias from steady slow rotation. Automatic tracking may absorb very slow residual motion, so ensure actual stillness during calibration. Without an external heading reference such as a magnetometer, Yaw still drifts. This preview provides neither absolute nor drift-free heading, is not for navigation, and does not replace full sensor calibration. Motion acceleration, vibration, residual bias, and telemetry extraction affect accuracy.
 
-1. Keep the **actual device completely stationary**, without rotating or translating it. A stationary-looking model in the browser is not enough.
-2. Click “静置校准零偏” (Calibrate gyro bias while stationary), then keep the device stationary for about **3 seconds**, until the page reports success or rejection.
-3. If motion, instability, or sparse data rejects the attempt, keep the device still, wait for stable telemetry, and retry. Strong vibration can also cause rejection. Failure does not replace any previously accepted bias.
+#### Advanced Notes: Filtering, Tracking, and Data Interruptions
 
-Manual re-estimation likewise requires continuous stable stationary data; a rejected attempt preserves known bias. **Attitude compensates for accepted three-axis bias, but does not freeze stationary Yaw or directly zero small angular rates.** Automatic tracking updates bias only after a complete qualifying stationary window.
+- Attitude initializes from current gravity with world +Z up. Tilt correction is limited when motion acceleration falls outside the gravity range. Low-pass filtering reduces high-frequency vibration aliasing; at the default `800→50Hz`, low-frequency delay is about `64ms`, not the native sampling response. Raw values and traces remain unchanged, and missing samples are not extrapolated.
+- Once bias is known, automatic updates require about 3 seconds of continuous stable stationary data with a mean residual angular-rate vector magnitude **≤0.002 rad/s (about 0.11°/s)**, plus vibration, validity, and time-continuity checks. Tracking uses a **6-second time constant**. Excessive noise delays updates without freezing heading; accepting an automatic estimate does not re-zero heading or jump attitude.
+- Attitude compensates for accepted three-axis bias but does not directly zero small angular rates or freeze stationary Yaw. Genuine rotation **≥0.005 rad/s (about 0.29°/s)** should remain measurable after calibration; detection of every motion or preservation of arbitrarily slow rotation is not guaranteed.
+- The model freezes after `500ms` without valid attitude and realigns on reconnection, non-increasing timestamps, or gaps over `250ms`. Invalid six-axis, attitude-input, or time fields interrupt unfinished automatic estimation and manual calibration. Time discontinuities also reinitialize attitude. Bias already accepted in the same source session is retained.
 
-“Reset relative heading” reinitializes attitude from current gravity without zeroing tilt and retains accepted bias in the same application session. After `500ms` without valid attitude, the model freezes; reconnection, non-increasing timestamps, or gaps over `250ms` realign it. Time discontinuities cancel incomplete candidate windows/manual calibration and reinitialize attitude, but preserve accepted bias within the same source session. A new source session or page reload clears bias, which is automatically re-estimated after another approximately 3-second stationary dwell.
-
-Six-axis data cannot fully distinguish bias from steady slow rotation: automatic tracking may absorb slow residual rotation below the threshold above. Initial estimation and manual calibration likewise require actual stillness; quality checks alone cannot establish it, and neither perfect motion detection nor preservation of arbitrarily slow motion is guaranteed. After calibration, genuine rotation ≥0.005 rad/s (about 0.29°/s) must remain measurable rather than being removed as bias. Without an external heading reference such as a magnetometer, Yaw is unobservable and still drifts. No absolute or drift-free heading is provided. This is not for navigation or a replacement for full sensor calibration. Motion acceleration, vibration, residual bias, and telemetry extraction affect accuracy; this is preview only.
-
-After modifying the dashboard or attitude preview source, rebuild and update the complete runtime package, then restart the application normally; see [Source Builds](../development/open-source-build.md).
-
-After an application update, verify versions and configuration against the runtime inventory.
+See [Data Contracts](../development/data-contracts.md#web-attitude-preview-inputs) for fields and time continuity. After customizing the page or attitude preview, follow [Source Builds](../development/open-source-build.md) to rebuild and update the complete runtime package, check versions and configuration, and restart the application normally.
 
 
 ### Manual Runs and Network Outputs
@@ -177,7 +175,7 @@ The following are independent startup examples. First exit the previous foregrou
 
 - Default HTTP uses TCP `80`; WebRTC media uses UDP/TCP `8189`. Allowing HTTP alone does not establish media reachability. Enabled RTSP retains its ports/path. Defaults for `cam_demo`, mosaic demo, and ROS2 do not change.
 - `rtsp.bps/codec` apply to both Web and RTSP. Web video supports H.264 only: H.265 shows unsupported without transcoding, while HTTP/IMU may continue. MP4, bag, and tee are independent of network switches. Camera and IMU acquisition remain active with both network outputs off.
-- Port conflicts, Web exit, and slow clients degrade only Web without taking over services, using hidden RTSP fallbacks, or relaxing save integrity. Source failures retain the existing failure policy. Network recovery creates a new session and waits for a real keyframe; a frozen picture alone does not establish source failure.
+- Port conflicts, Web-service exit, or slow clients may limit or interrupt browser output. The application does not take over other services or automatically switch to RTSP. Recording must still meet its completeness criteria, and acquisition-source faults can still stop the application. After network recovery, a new connection waits for a keyframe to resume video; a frozen picture alone does not mean acquisition has stopped.
 
 On exit it prints an IMU summary:
 
@@ -230,13 +228,13 @@ save_data:
   drop_min_interval: 10
 ```
 
-Boundaries:
+Configuration requirements:
 
-- The release supports only `official` camera timestamps and `host` IMU timestamps. When specifying these settings, use top-level `camera_timestamp_path: official` and `imu_timestamp_mode: host`. The corresponding CLI arguments take only those fixed values.
+- Timestamp settings support only `official` for cameras and `host` for IMU. Use top-level `camera_timestamp_path: official` and `imu_timestamp_mode: host`. The corresponding CLI arguments accept only those fixed values.
 
 - `camera.width` / `camera.height` support `1280x1088` (default), `640x480`, `720x480`, `1280x720`, either axial orientation; other values are rejected before the camera starts.
-- The full four-camera path is fixed to four channels; single-sensor diagnostics use `cam_demo --camera-id`.
-- The non-ROS public frame-rate set is 25/30/40/50/60fps; default `30`, other values rejected before the camera starts.
+- `sensor_demo` always acquires four cameras; use `cam_demo --camera-id` for single-camera diagnostics.
+- non-ROS supports `25/30/40/50/60fps`, default `30`; other values are rejected before the camera starts.
 - `camera.auto_exposure` is a boolean, default `true`: ignore the exposure duration and use automatic exposure. Set `false` to use `camera.exposure_time_us` (default `2000`), with gains fixed to `1x` on each camera for capture requiring fixed exposure settings.
 - `camera.exposure_time_us` must be an integer in `1..4294967295` microseconds; zero, negatives, fractions, overflow, and trailing text are rejected. The matched system limits the usable range, and configuration failure fails startup without silently reverting to auto. Settings are startup-only: stop and restart after changes.
 - `rtsp.codec` supports `h264` and `h265`.
@@ -268,7 +266,7 @@ The camera defaults to `official` trigger-time estimates and the IMU defaults to
 
 ## 4. Saving Four-Channel Images and IMU
 
-For normal power-on use, prefer [Web Recording Control](#web-recording-control) above. See [Saving Data](save-data-guide.md) for whole-package verification, mutually-exclusive ROS1 bag/MP4 configuration, graceful exit, acceptance, offline conversion, and recovery. The CLI examples below are for custom paths or unattended startup; gracefully stop any existing `sensor_demo` first.
+For normal power-on use, prefer [Web Recording Control](#web-recording-control) above. See [Saving Data](save-data-guide.md) for runtime-package verification, ROS1 bag/MP4 format selection, normal stopping, result and file checks, offline conversion, and recovery. The CLI examples below are for custom paths or unattended startup; gracefully stop any existing `sensor_demo` first.
 
 ROS bag saving is suitable for keeping JPEG image frames, camera parameters, and IMU data:
 
@@ -288,9 +286,9 @@ cd /root/demo
 
 MP4 mode requires `rtsp.codec: h264`, the full four-channel camera mask `0x0f`, and must not enable `--record-bag` or `record-frame-skip` at the same time. The configured final output directory must not end with `.partial`; if the target directory or a same-named `.partial` already exists, the program automatically writes to the sibling `<dirname>-YYYYMMDDTHHMMSSZ[-NNNN]`, and the exit summary `SENSOR_MP4_RESULT path=` gives the real directory.
 
-Current MP4 sessions contain `camera0.mp4` through `camera3.mp4`, four `cameraN_timestamps.csv`, extended `imu.csv`, `exposure.jsonl`, `camera_params.yaml`, `session_status.json`, and `publication_receipt.json`, with FSYNC diagnostic columns in `imu.csv`, without a separate sidecar. Image CSV uses microsecond-quantized realtime group times; exposure sidecars retain per-camera input observations. IMU CSV `sample_realtime_ns` comes from the output bridge and retains MONOTONIC, RAW, burst/sequence/generation, origin, and bridge bases/half-width. See [Data Contracts](../development/data-contracts.md). `.partial` is recovery only.
+MP4 sessions contain `camera0.mp4` through `camera3.mp4`, four `cameraN_timestamps.csv`, `imu.csv`, `exposure.jsonl`, `camera_params.yaml`, `session_status.json`, and `publication_receipt.json`. FSYNC diagnostics are columns in `imu.csv`, not a separate file. Image CSV uses microsecond-quantized realtime group times; `exposure.jsonl` retains per-camera input observations. IMU CSV `sample_realtime_ns` is converted from MONOTONIC to system time, with original clocks, batches, sequences, source sessions, and conversion records retained. See [Data Contracts](../development/data-contracts.md). `.partial` is for recovery, not a complete recording.
 
-To convert to a JPEG dataset offline, use the scripts in the public demo repository on the host:
+To convert to a JPEG dataset offline, use the scripts in the Demo source on your development computer:
 
 ```bash
 python3 scripts/rosbag_extract.py /root/save_demo/record.bag /data/record_dataset
@@ -299,7 +297,7 @@ python3 scripts/mp4_extract.py /root/save_demo/mp4_session /data/mp4_dataset
 
 ## 5. Run Camera RTSP Alone
 
-On an autostart system, gracefully stop the combined entry with `./start_sensor_demo.sh stop` before running the standalone camera Demo; do not stop `cam-service`.
+On an autostart system, gracefully stop `sensor_demo` with `./start_sensor_demo.sh stop` before running the standalone camera Demo; do not stop `cam-service`.
 
 ```bash
 cd /root/demo
@@ -420,9 +418,11 @@ Key fields:
 - `gyro_rps`: angular velocity in `rad/s`.
 - `--print-metrics` adds generation, evidence, source, packet/burst flags, MONOTONIC observation, independent RAW burst completion, estimated period, and same-domain MONOTONIC differences. Never directly subtract RAW and MONOTONIC.
 
+FSYNC startup configuration is `imu.fsync_diagnostics: true` by default; CLI `--imu-fsync-diagnostics off` disables it. It does not correct sample timestamps or associate camera frames; see the [FSYNC data contract](../development/data-contracts.md#independent-fsync-diagnostics) for fields and unresolved status.
+
 V2 `accel_mps2` outputs `[X, Y, Z]`. No coordinate transform relative to the main board or cameras is provided.
 
-The library, standalone demos, and checked-in default YAML all use `800Hz`; explicit CLI values can override YAML. Distinguish supported rates, defaults, and the actual configuration after site-specific changes.
+The IMU library, standalone demos, and default YAML use `800Hz`; explicit CLI values can override YAML. When checking data rates, use the current configuration rather than confuse supported rates or defaults with modified settings.
 
 The IMU buffer defaults to `4096` and accepts powers of two from `256..8192`; watermark is fixed at `1`. The seven native rates listed above and independent FSYNC diagnostics are supported. Use a delivered system compatible with the application, without mixing system components from other sources.
 
@@ -432,7 +432,9 @@ If startup fails on permissions or system configuration, keep the full error and
 ## 8. Serial Demo
 
 
-UART1/UART7 use `3.3V` logic at `/dev/ttyS1` and `/dev/ttyS7`; DEBUG_UART uses `1.8V` and is not for `serial_port_demo`. UART1 uses CN1 GH1.25 4-pin and UART7 CN2 GH1.25 5-pin; UART7 pin 4 is the independent PPS input without RX/TX switching. See the {ref}`Interface Wiring Diagram <wiring-diagram>` for pin numbers and signal order. Power-pin load ratings and hot-plug conditions still await confirmation. Wire with power off by default, leave adapter VCC disconnected, and prevent reverse feed. See [Hardware Connection and Safety](../getting-started/hardware-and-safety.md#uart).
+UART1/UART7 use `3.3V` logic at `/dev/ttyS1` and `/dev/ttyS7`; DEBUG_UART uses `1.8V` and is not for `serial_port_demo`. UART1 uses CN1 GH1.25 4-pin and UART7 CN2 GH1.25 5-pin; UART7 pin 4 is the independent PPS input without RX/TX switching. See the {ref}`Interface Wiring Diagram <wiring-diagram>` for pin numbers and signal order.
+
+**Before wiring, disconnect power from the board and peripherals, and unplug the USB-to-UART adapter from the computer.** Use an adapter with matching `3.3V` logic and connect only TX, RX, and GND (TX to the peer's RX, RX to its TX). **Leave adapter VCC disconnected and never backfeed power through UART.** Do not use the connector's power pin as an adapter supply or assume hot-plugging is safe. Power-pin load capacity and hot-plug conditions are unconfirmed; do not use them as a basis for powering peripherals. See [Hardware Connection and Safety](../getting-started/hardware-and-safety.md#uart).
 
 ```bash
 cd /root/demo
@@ -450,7 +452,8 @@ The default configuration is `/dev/ttyS1`, `115200`, `txrx`. Common examples:
 
 While waiting to receive, `SIGINT` or `SIGTERM` exits normally and restores serial settings. I/O errors report failure.
 
-## 9. Verification Suggestions
+(9-verification-suggestions)=
+## 9. Checks After Use
 
 
 - Browser: check that all four images update, six-axis data is valid, and attitude is available. Expand diagnostics to inspect reception and decoding. `unknown` means the browser did not report the decoder type.
@@ -548,5 +551,3 @@ TX-only options require `--mode tx`. Invalid arguments exit `2`; interface, I/O,
 `tx_queued=N` means the kernel accepted N frames, not that the peer received them. Local SocketCAN loopback cannot check external wiring. Check the received ID, format, and payload on another node. If communication fails, use `ip -details -statistics link show can0` to check error counters and BUS-OFF status.
 
 Use `scripts/build_can_demo.sh` for a standalone build and `scripts/package_runtime.sh` for a full package; see [Building the Public Demo Source](../development/open-source-build.md).
-
-FSYNC startup configuration is `imu.fsync_diagnostics: true` by default; CLI `--imu-fsync-diagnostics off` disables it. It does not correct sample timestamps or associate camera frames; see the [FSYNC data contract](../development/data-contracts.md#independent-fsync-diagnostics) for fields and unresolved status.

@@ -1,12 +1,6 @@
 # PTP Sync
 
-> **Example note:** This page is an **X5 master + Mid-360 slave** configuration example, used to explain LinuxPTP master configuration, startup, and verification. Other PTP devices that support IEEE 1588v2 UDP/IP can refer to this flow, but must adapt it to the actual network port, address, slave, configuration file, and device-side verification method.
->
-> The main body of this document is the X5 acting as a LinuxPTP IEEE1588v2 UDP/IP master. Mid-360 is only the example slave used to verify the master-side configuration.
->
-> Example device: X5 board, default PTP subnet address `192.168.1.12/24`.
->
-> All commands below use Mid-360 as the example; if you switch to another PTP slave, you usually only need to replace the slave device IP, subnet address, and capture target.
+This example configures the X5 (`192.168.1.12/24`) as a LinuxPTP master for a Livox Mid-360. For other IEEE 1588v2 UDP/IP devices, adapt the interface, addresses, configuration file, and packet capture target to the device. Check synchronization on the receiving device.
 
 ## 1. Requirements
 
@@ -22,7 +16,7 @@ This example uses the following system and interfaces. Check the actual device p
 | Hardware timestamp | `SOF_TIMESTAMPING_TX_HARDWARE`, `SOF_TIMESTAMPING_RX_HARDWARE`, `SOF_TIMESTAMPING_RAW_HARDWARE` |
 | Tools | `ptp4l`, `phc2sys`, `pmc`, `tcpdump` |
 
-## 2. Safety Boundaries
+## 2. Wiring and Configuration Precautions
 
 1. Do not connect Mid-360's RJ45 to PoE.
 2. Only one PTP master is allowed in the same Mid-360 network.
@@ -47,7 +41,7 @@ If your Mid-360 has been changed to another IP, use `--lidar-ip`; if the LiDAR s
 
 ## 4. One-Click Configuration and Verification
 
-The script is at `RoboBaton_4p_demo/scripts/env_setup/configure_x5_ptp_master.sh`. If you already have this public repository, copy the script to the device directly:
+Copy `scripts/env_setup/configure_x5_ptp_master.sh` from the non-ROS Demo source directory to the device:
 
 ```bash
 X5_IP=192.168.1.12  # change to the actual board address

@@ -1,6 +1,6 @@
 # ROS2 Demo Usage
 
-This page explains V2 ROS2 startup, configuration, and data checks. Before use, check topics, compressed images, native IMU rates, and required camera rates on the target board.
+Use ROS2 to subscribe to four cameras, IMU, and temperature in your own application. This page covers startup, configuration, and data checks. After the first launch, follow Quick Check to confirm the required topics, images, and received rates.
 
 ```{important}
 ROS2 and non-ROS RTSP are two independent usage paths. The ROS2 demo does not provide RTSP; do not mix directories, headers, or `.so` between the non-ROS `/root/demo` runtime package and the ROS2 `/root/ros2_demo` install package.
@@ -8,7 +8,7 @@ ROS2 and non-ROS RTSP are two independent usage paths. The ROS2 demo does not pr
 
 ## Feature Boundary
 
-The ROS2 package is `robobaton_4p_ros2_demo`; software versions follow packaged `VERSION`/`package.xml` and `--version`, not an automatic increase for V2 hardware or documentation revisions. Main artifacts:
+The ROS2 package is `robobaton_4p_ros2_demo`. Check its software version in the packaged `VERSION`/`package.xml` and program `--version` output. Common programs and configuration:
 
 - Node: `robobaton_sensors_node`
 - IMU frequency check tool: `robobaton_imu_rate_monitor`
@@ -16,16 +16,18 @@ The ROS2 package is `robobaton_4p_ros2_demo`; software versions follow packaged 
 - Default configuration: `config/robobaton_sensors.yaml`
 - Install environment script: `robobaton_ros2_env.bash` in the install root, for uniformly loading the ROS2 underlay, this package's overlay, the FastDDS SHM profile, and the log-buffering setting.
 
-Exposed capabilities:
+Available data:
 
 - Four raw images: `sensor_msgs/msg/Image`, encoding `nv12`.
 - Four compressed images: `sensor_msgs/msg/CompressedImage`, JPEG payload; published only when there is a compressed subscriber.
 - Four `sensor_msgs/msg/CameraInfo`.
 - IMU: `sensor_msgs/msg/Imu`.
 - Temperature: `sensor_msgs/msg/Temperature`.
-- Per-frame ISP exposure observations and per-sample native-clock/output-bridge IMU timing JSON.
+- Per-frame ISP exposure observations and per-sample IMU timing JSON, for inspecting original clock timestamps and their conversion to system time.
 
-RTSP, physical sampling/exposure-sync guarantees, TF extrinsics, and camera calibration are unavailable. CameraInfo has current width/height only; IMU orientation is unavailable and no FSYNC association exists.
+The node does not provide RTSP or publish calibration parameters or TF. `CameraInfo` reports image dimensions only. IMU orientation is unavailable, FSYNC does not associate frames, and timestamps do not guarantee simultaneous exposure and sampling.
+
+For calibration, stop the ROS2 node normally, then {ref}`restore browser preview <non-ros-autostart>`. Follow [4P Calibration](calibration-workbench.md) to record a ROS1 bag on the device page and process it on your computer.
 
 CAM1..CAM4 map respectively to software cam0..cam3 and `/robobaton/cam0..3`. See [Hardware Connection and Safety](../getting-started/hardware-and-safety.md#camera-interface).
 
@@ -48,7 +50,7 @@ CAM1..CAM4 map respectively to software cam0..cam3 and `/robobaton/cam0..3`. See
 | `/robobaton/imu/data` | `sensor_msgs/msg/Imu` | ICM-42670-P gyro/accel | `SensorDataQoS`, keep last 100 |
 | `/robobaton/imu/temperature` | `sensor_msgs/msg/Temperature` | ICM-42670-P temperature | `SensorDataQoS`, keep last 10 |
 | `/robobaton/cam0..3/exposure` | `std_msgs/msg/String` | `robobaton_exposure_v1` per-frame ISP observation JSON | Reliable, keep last 8 |
-| `/robobaton/imu/timing` | `std_msgs/msg/String` | Per-sample `robobaton_imu_timing_v3` native-clock/output-bridge JSON | Reliable, keep last256 |
+| `/robobaton/imu/timing` | `std_msgs/msg/String` | Per-sample `robobaton_imu_timing_v3` timing JSON with original clocks and system-time conversion records | Reliable, keep last 256 |
 
 Exposure `timestamp_ns` equals that camera's Image stamp and represents a trigger-time estimate by default. `exposure.status=1` is an estimate, not proof of applied exposure; `0` means unavailable. Source frame ID, source time, and RAW query-completion time are diagnostic only. See [Per-frame Exposure Observations](../development/data-contracts.md#per-frame-exposure-observations).
 
@@ -194,7 +196,7 @@ Only when the launch has been stopped, `ros2 daemon stop` has run, and you have 
 | `camera.camera_mask` | `15` | bit0..bit3 map respectively to CAM1..CAM4 / software cam0..cam3; only single or full four-channel is supported, not 2/3 channels. |
 | `camera.fps` | `30` | Supports `25/30/40/50/60fps`; other values are rejected before the camera starts. |
 | `camera.rotate_degrees` | `0` | Supports `0/90/180/270`; `180` only allows `30fps`, `25/40/50/60fps` rejected; `0/180` output `1280x1088`, `90/270` output `1088x1280`. |
-| `camera.frame_set_max_skew_ns` | `10000000` | Group admission bound on trigger-capture differences in ns, not exposure duration or synchronization accuracy. |
+| `camera.frame_set_max_skew_ns` | `10000000` | Maximum allowed difference in trigger capture times across cameras in one frame set (ns). This is not the exposure duration or synchronization accuracy. |
 | `camera.frame_set_timeout_ms` | `100` | Frame-set wait timeout in ms. |
 | `camera.queue_capacity` | `4` | Per-channel ROS publish queue capacity, must be greater than 0. |
 | `camera.queue_policy` | `block` | Supports `block`, `drop_newest`; `drop_newest` does not guarantee complete four-frame groups. |
@@ -226,8 +228,10 @@ raw `Image` uses NV12 with possible alignment padding. `Image.step` gives the ro
 The compressed topic is a standard `CompressedImage` JPEG payload, preserving the original message `header`. It is published only when an `/image_raw/compressed` subscriber exists and can be used by general visualization tools that do not support raw NV12.
 
 
-`header.stamp` is not publication time. Cameras use realtime trigger estimates; IMU and Temperature use a per-burst MONOTONIC→REALTIME bridge. `/robobaton/imu/timing` uses `robobaton_imu_timing_v3` and retains native clocks and bridge observations. Backward wall-clock steps are retained, with no conversion to simulation `/clock`. See [Data Contracts](../development/data-contracts.md#imu).
+`header.stamp` is not message publication time. Cameras use trigger-time estimates on the system realtime clock. IMU and Temperature convert MONOTONIC timestamps for each batch read to REALTIME so outputs can use Unix system time. Backward steps caused by system-clock correction are retained, without conversion to simulation `/clock`. A shared time axis does not establish physical synchronization between camera exposure and IMU sampling.
 
-`CameraInfo` only carries the current frame width/height, with the distortion model and calibration matrices empty. IMU orientation is unavailable, and messages set `orientation_covariance[0] = -1.0`; gyro/accel covariance is currently not fabricated. `robobaton_imu_link` only identifies the source of the IMU message; it does not establish a transform to the camera, base, optical frame, or other coordinate systems, nor declare TF or extrinsics.
+For timestamp analysis, subscribe to `/robobaton/imu/timing`. Each `robobaton_imu_timing_v3` JSON record includes the sample sequence, original `sample_monotonic_ns`, converted `sample_realtime_ns`, and the `bridge_monotonic_ns` / `bridge_realtime_ns` clock observations used for conversion. `bridge_uncertainty_ns` is the rounded-up half-width of the clock-observation window, **not a physical error bound on sensor sampling time**. Do not directly subtract the independent RAW clock from MONOTONIC. See [Data Contracts](../development/data-contracts.md#imu) for complete fields and parsing precautions.
+
+`CameraInfo` only carries the current frame width/height, with the distortion model and calibration matrices empty. IMU orientation is unavailable, and messages set `orientation_covariance[0] = -1.0`; gyro/accel covariance does not provide calibrated noise estimates. `robobaton_imu_link` only identifies the IMU message source; it does not define physical axis directions or transforms to camera, base, optical, or other frames. Applications that need these relationships must determine and configure calibration and transforms for their actual installation, rather than assume TF or extrinsics are supplied.
 
 `imu.fsync_diagnostics` is a read-only startup bool, default `true`; use `--ros-args -p imu.fsync_diagnostics:=false` to disable it. Six diagnostic fields reuse the timing v3 topic without adding frame association or a physical synchronization guarantee.
