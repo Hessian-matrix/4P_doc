@@ -40,7 +40,7 @@ IMU 库 ABI 为 6.0：库文件为 `libicm42670.so.6.0.0`，SONAME 为 `libicm42
 
 相机仅完整四路或单颗诊断，不支持 2/3 路；旋转 `180` 仅支持 `30fps`。
 
-需要 RTSP 时请使用 non-ROS。ROS2 不发布 TF 或标定参数，`CameraInfo` 仅含宽高，IMU 不提供姿态。需要相机内参、畸变参数或外参时，请按[离线标定指南](../usage/calibration-workbench.md)采集数据，并在自己的程序中加载标定结果。
+需要 RTSP 时请使用 non-ROS。ROS2 不发布 TF 或标定参数，`CameraInfo` 仅含宽高，IMU 不提供姿态。需要相机内参、畸变参数或外参时，请按[离线标定指南](../usage/calibration-overview.md)采集数据，并在自己的程序中加载标定结果。
 
 相机库 ABI 为 3.0，支持按前缀尺寸读取 frame-info 结构。逐帧 `exposure` 是曝光观测值，不保证就是该帧实际生效的曝光；`official` 时间戳估计触发时刻，不是实际曝光时刻。即使软件版本相同，也须核对[发布说明](../release-and-support.md)、manifest、头文件与实际加载的库，确认包内文件配套。
 

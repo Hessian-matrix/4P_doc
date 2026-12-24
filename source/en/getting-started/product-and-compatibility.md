@@ -40,7 +40,7 @@ Both demo packages are preinstalled. The non-ROS `sensor_demo` starts at boot an
 
 Cameras support only full four-camera operation or single-sensor diagnostics, not 2/3 cameras; rotation `180` requires `30fps`.
 
-Use non-ROS for RTSP. ROS2 does not publish TF or calibration parameters. `CameraInfo` reports image dimensions only, and IMU orientation is unavailable. For camera intrinsics, distortion parameters, or extrinsics, follow the [offline calibration guide](../usage/calibration-workbench.md) and load the results in your application.
+Use non-ROS for RTSP. ROS2 does not publish TF or calibration parameters. `CameraInfo` reports image dimensions only, and IMU orientation is unavailable. For camera intrinsics, distortion parameters, or extrinsics, follow the [offline calibration guide](../usage/calibration-overview.md) and load the results in your application.
 
 The camera library ABI is 3.0 and supports reading the frame-info structure by prefix size. Per-frame `exposure` values are observations, not guaranteed settings applied to that frame. The `official` timestamp estimates trigger time, not actual exposure time. Even with identical software versions, check [release information](../release-and-support.md), manifests, headers, and loaded libraries to confirm that the package files match.
 

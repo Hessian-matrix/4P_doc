@@ -27,7 +27,7 @@ ROS2 包名为 `robobaton_4p_ros2_demo`；软件版本可查看包内 `VERSION`/
 
 节点不提供 RTSP，不发布标定参数或 TF。`CameraInfo` 仅含当前宽高，IMU 不提供姿态，FSYNC 不关联图像帧，时间戳不保证曝光与采样同步。
 
-如需标定，请先正常退出 ROS2 节点，再按{ref}`启停说明 <non-ros-autostart>`恢复设备网页预览。按[《4P标定》](calibration-workbench.md)录制 ROS1 bag 并在电脑上处理。
+如需标定，请先正常退出 ROS2 节点，再按{ref}`启停说明 <non-ros-autostart>`恢复设备网页预览。按[标定数据采集](calibration-capture.md)录制 ROS1 bag 并在电脑上处理。
 
 CAM1..CAM4 依次对应软件 cam0..cam3 与 `/robobaton/cam0..3`；见[硬件连接与安全](../getting-started/hardware-and-safety.md#相机接口)。
 

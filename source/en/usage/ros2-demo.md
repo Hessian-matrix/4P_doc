@@ -27,7 +27,7 @@ Available data:
 
 The node does not provide RTSP or publish calibration parameters or TF. `CameraInfo` reports image dimensions only. IMU orientation is unavailable, FSYNC does not associate frames, and timestamps do not guarantee simultaneous exposure and sampling.
 
-For calibration, stop the ROS2 node normally, then {ref}`restore browser preview <non-ros-autostart>`. Follow [4P Calibration](calibration-workbench.md) to record a ROS1 bag on the device page and process it on your computer.
+For calibration, stop the ROS2 node normally, then {ref}`restore browser preview <non-ros-autostart>`. Follow [Recording Calibration Data](calibration-capture.md) to record a ROS1 bag on the device page and process it on your computer.
 
 CAM1..CAM4 map respectively to software cam0..cam3 and `/robobaton/cam0..3`. See [Hardware Connection and Safety](../getting-started/hardware-and-safety.md#camera-interface).
 

@@ -7,7 +7,7 @@ For everyday recording, use the Web workflow: **open the device homepage → sel
 
 Recording saves the device's four cameras and the same IMU. It is **not a screen recording and does not automatically download to your computer**. Only one ROS1 bag or H.264 MP4 session can run at a time.
 
-For [offline camera and IMU calibration](calibration-workbench.md), choose ROS1 bag, not MP4. Keep the entire file with each camera's exposure data. No image extraction is needed.
+For [offline camera and IMU calibration](calibration-capture.md), choose ROS1 bag, not MP4. Keep the entire file with each camera's exposure data. No image extraction is needed.
 
 ### 1.1 Open the Recording Card
 

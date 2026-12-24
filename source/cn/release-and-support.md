@@ -36,7 +36,7 @@
 
 ## 已知限制
 
-- 示例程序不附带设备专属内参、畸变参数或外参。[离线标定](usage/calibration-workbench.md)结果需要在使用数据的程序中加载，不会自动写回设备。
+- 示例程序不附带设备专属内参、畸变参数或外参。[离线标定](usage/calibration-results.md)结果需要在使用数据的程序中加载，不会自动写回设备。
 - ROS2 不提供 RTSP；需要 RTSP 时使用 non-ROS `/root/demo`。
 - 同一时间只运行一个相机采集应用。切换前先正常退出旧应用，并保持 `cam-service` 运行。
 - 上表中的帧率选项适用于 non-ROS 相机、RTSP、ROS1 bag、H.264 MP4 和 ROS2 图像节点。使用 `--rotate 180` 时请选择 `30fps`。

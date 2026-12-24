@@ -27,6 +27,7 @@ RoboBaton 4P V2 可同时采集四路图像和六轴 IMU 数据。设备已预�
 请使用 ``V2_main`` 分支。编译步骤见 :doc:`development/open-source-build`。
 
 .. toctree::
+   :caption: 入门与使用
    :maxdepth: 1
 
    getting-started/Product_Introduction
@@ -37,7 +38,22 @@ RoboBaton 4P V2 可同时采集四路图像和六轴 IMU 数据。设备已预�
    getting-started/tf-card
    time-sync/system-time-sync
    quick-start
+
+.. toctree::
+   :caption: 相机与 IMU 标定
+   :maxdepth: 1
+
+   usage/calibration-overview
+   usage/calibration-target
+   usage/calibration-capture
    usage/calibration-workbench
+   usage/calibration-results
+   usage/calibration-faq
+
+.. toctree::
+   :maxdepth: 1
+   :caption: 开发、维护与支持
+
    development/code-and-interfaces
    ops/fix-and-upgrade
    changelog

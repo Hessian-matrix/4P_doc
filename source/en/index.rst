@@ -27,6 +27,7 @@ Developer examples
 Use the ``V2_main`` branch. For build instructions, see :doc:`development/open-source-build`.
 
 .. toctree::
+   :caption: Getting Started and Usage
    :maxdepth: 1
 
    getting-started/Product_Introduction
@@ -37,7 +38,22 @@ Use the ``V2_main`` branch. For build instructions, see :doc:`development/open-s
    getting-started/tf-card
    time-sync/system-time-sync
    quick-start
+
+.. toctree::
+   :caption: Camera and IMU Calibration
+   :maxdepth: 1
+
+   usage/calibration-overview
+   usage/calibration-target
+   usage/calibration-capture
    usage/calibration-workbench
+   usage/calibration-results
+   usage/calibration-faq
+
+.. toctree::
+   :maxdepth: 1
+   :caption: Development, Maintenance and Support
+
    development/code-and-interfaces
    ops/fix-and-upgrade
    changelog

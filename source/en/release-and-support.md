@@ -36,7 +36,7 @@ The matching system defaults to public NTP servers and the `Asia/Shanghai` (UTC+
 
 ## Known Limitations
 
-- The examples do not include device-specific intrinsics, distortion coefficients, or extrinsics. Load [offline calibration](usage/calibration-workbench.md) results in your application. The workbench does not write them back to the device.
+- The examples do not include device-specific intrinsics, distortion coefficients, or extrinsics. Load [offline calibration](usage/calibration-results.md) results in your application. The workbench does not write them back to the device.
 - ROS2 does not provide RTSP; use non-ROS `/root/demo` when RTSP is needed.
 - Run only one camera acquisition application at a time. Exit the previous application normally before switching, and keep `cam-service` running.
 - The frame rates above apply to the non-ROS camera, RTSP, ROS1 bag, H.264 MP4, and the ROS2 image node. Select `30fps` when using `--rotate 180`.
