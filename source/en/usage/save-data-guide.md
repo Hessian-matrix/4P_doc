@@ -114,15 +114,16 @@ Alternatively, run the following in a **terminal on your computer**. Set `DEVICE
 
 ```bash
 DEVICE_IP='<device-ip>'
-mkdir -p ./recordings
+RECORDINGS="$HOME/recordings"
+mkdir -p "$RECORDINGS"
 
 # ROS bag: copy one file
 REMOTE_PATH='/root/demo/save_data/session-123.bag'
-scp "root@${DEVICE_IP}:${REMOTE_PATH}" ./recordings/
+scp "root@${DEVICE_IP}:${REMOTE_PATH}" "$RECORDINGS/"
 
 # MP4: copy the entire session directory (choose the matching format)
 REMOTE_PATH='/root/demo/save_data/session-123'
-scp -r "root@${DEVICE_IP}:${REMOTE_PATH}" ./recordings/
+scp -r "root@${DEVICE_IP}:${REMOTE_PATH}" "$RECORDINGS/"
 ```
 
 For TF, use the actual `/mnt/sdcard/recordings/...` path from the details. Clean up only identified historical sessions after copying and checking the data. Never delete staging, markers, or output paths during recording. See section 6 for offline MP4-to-JPEG conversion and section 8 for bag inspection/extraction.
@@ -381,34 +382,107 @@ MP4 uses nominal playback timing; `cameraN_timestamps.csv` joins encoded `frame_
 
 Exit code 2, `published_partial`, a `.partial` directory, a marker, or a receipt mismatch is not a complete session.
 
-## 6. Convert MP4 to Timestamp-Named JPEG
+(offline-recording-tools)=
+## 6. Computer Setup and MP4 Extraction
 
-Offline conversion should run on a Host with a full `ffmpeg` and `ffprobe`. The ffprobe helper in the runtime package cannot replace the offline tools.
+### 6.1 Shared Setup: Host, Scripts, and Directories
+
+This section and section 8 process the data copied in section 1.6 in a **terminal on your computer**, not on a device that is recording. Commands use Linux / WSL Bash; publishing the MP4 script's output requires host libc and filesystem support for `renameat2(RENAME_NOREPLACE)`. Obtain the [non-ROS Demo source](../development/open-source-build.md) matching the device runtime package and keep the complete `scripts/` directory: `rosbag_extract.py` imports its sibling `rosbag_info.py`.
+
+| Operation | Host dependencies |
+|---|---|
+| Inspect/extract bags and export JSON metadata below | Python 3 standard library; no ROS installation, `rosbag` Python package, or PyYAML required |
+| Convert MP4 to JPEG | Python 3 plus full `ffmpeg` and `ffprobe` on PATH, including H.264 decoding and JPEG encoding |
+
+On Ubuntu / Debian, install the required host tools with:
 
 ```bash
-NON_ROS_ROOT="$HOME/RoboBaton_4p_demo"  # change to the actual repository directory
-cd ${NON_ROS_ROOT}
+sudo apt-get update
+sudo apt-get install -y python3 ffmpeg
+```
+
+Set directories in the same terminal. `NON_ROS_ROOT` is the source repository on your computer; `RECORDINGS` is your computer's copied-data directory. Neither is the device's `/root/demo`:
+
+```bash
+NON_ROS_ROOT="$HOME/RoboBaton_4p_demo"  # change to your source repository directory
+RECORDINGS="$HOME/recordings"          # change to your actual copy destination
+cd "$NON_ROS_ROOT"
+python3 --version
+```
+
+Replace every `session-123` below with the actual copied filename/directory name. Keep original data unchanged and extract into a different output directory that **does not yet exist**. Do not pre-create the dataset directory or overwrite a previous result. Check free space on the computer's destination drive first, allowing for originals, four-channel JPEGs, and conversion staging; JPEG output may be much larger than MP4.
+
+### 6.2 Convert All Four MP4 Channels
+
+```bash
+SESSION="$RECORDINGS/session-123"
+DATASET="$RECORDINGS/session-123_mp4_dataset"
 command -v ffmpeg
 command -v ffprobe
+ffmpeg -version | sed -n '1p'
+ffprobe -version | sed -n '1p'
 
-python3 scripts/mp4_extract.py \
-  /root/data/robobaton/run_30fps_mp4 \
-  /root/data/robobaton/run_30fps_mp4_dataset
+python3 scripts/mp4_extract.py "$SESSION" "$DATASET"
+python3 -m json.tool "$DATASET/conversion_summary.json"
+
+# The converter does not copy exposure; preserve the original input observations separately
+cp -n "$SESSION/exposure.jsonl" "$DATASET/exposure.jsonl"
 ```
 
-Recovery data can also be converted:
+Do not source the device runtime package's `env.sh` for offline processing; its `ffprobe` helper cannot replace the full tool required here. Each `ffmpeg` / `ffprobe` invocation has a default timeout of `1800` seconds. If necessary, append `--tool-timeout-seconds <seconds>` to the extraction command.
+
+Successful output has the following structure; original MP4 files are not copied into the dataset:
+
+```text
+session-123_mp4_dataset/
+├── camera0/ ... camera3/              # <timestamp_ns>.jpg in each directory
+├── camera0_timestamps.csv ... camera3_timestamps.csv
+├── imu.csv
+├── camera_params.yaml
+├── session_status.json
+├── publication_receipt.json          # copied when a matching source receipt exists
+├── conversion_summary.json
+└── exposure.jsonl                    # copied separately by cp above
+```
+
+- JPEGs are decoded from H.264 and re-encoded, not the original JPEG payloads found in a bag. Filenames use the exact integer `timestamp_ns` in that camera's timestamp CSV: microsecond-quantized realtime group time, not original per-camera nanosecond timestamps.
+- `cameraN_timestamps.csv` is copied unchanged, with columns `frame_index,timestamp_ns,key_frame,encoded_bytes` and contiguous `frame_index` values starting at `0`. The tool checks correspondence between the index, MP4 timestamp tags, and decoded frame counts; do not estimate counts as video duration multiplied by fps.
+- `imu.csv` is copied unchanged, retaining `sample_realtime_ns`, native clocks, session/sample sequences, six-axis measurements, temperature, clock-bridge observations, and FSYNC diagnostics. It is neither resampled nor converted to the bag extractor's reduced CSV format.
+- Join exposure to each camera's CSV using `camera_id` and `group_timestamp_ns // 1000 * 1000`; input exposure observations may outnumber encoded frames. Check `exposure.status` before using `duration_ns`: `status=0` does not mean zero exposure, and `status=1` does not certify exposure applied to that frame.
+
+In the same terminal, use the integer CSV timestamps to locate the first image of each camera. Do not round-trip filenames through floating-point seconds. This checks four first frames, not the entire recording.
+
+```bash
+python3 - "$DATASET" <<'PY'
+import csv
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+for camera in range(4):
+    with (root / f"camera{camera}_timestamps.csv").open(newline="") as f:
+        row = next(csv.DictReader(f))
+    timestamp = int(row["timestamp_ns"])
+    image = root / f"camera{camera}" / f"{timestamp}.jpg"
+    if not image.is_file():
+        raise FileNotFoundError(image)
+    print(camera, row["frame_index"], timestamp, image)
+PY
+```
+
+### 6.3 Check Conversion Results and Recovery Limits
+
+Compare `images_by_camera`, `total_images`, `video_streams` / `decoded_frames`, and per-camera first/last timestamps in `conversion_summary.json` with CSV data-row counts and the source recording result. All four channels `0,1,2,3` are extracted by default. Complete data also requires equal nonzero four-channel image counts and the recording criteria in sections 1.4 / 5.3. `source_outcome=published_complete`, `source_data_complete=true`, `source_inventory_complete=true`, and `source_publication_incomplete_marker=false` are the converter's checks of source publication state, not substitutes for IMU health, sequence, or payload checks.
+
+You can also attempt conversion of finalized recovery directories with the required sidecars, video, and indexes, using a different output directory:
 
 ```bash
 python3 scripts/mp4_extract.py \
-  /root/data/robobaton/run_30fps_mp4.partial \
-  /root/data/robobaton/run_30fps_mp4_recovery_dataset
+  "$RECORDINGS/session-123.partial" \
+  "$RECORDINGS/session-123_recovery_dataset"
 ```
 
-But `conversion_summary.json` keeps the source outcome, with `source_data_complete=false`; successful conversion does not equal complete source data.
-
-The default requires all four channels `0,1,2,3`. A complete source must exactly match the four-channel MP4 and timestamp-file inventory in status/receipt. Selecting a subset with `--expected-cameras` does not make an incomplete source complete.
-
-The output directory must not exist; a same-named directory created by another program during conversion is not overwritten either.
+A `.partial` source or one with a `.publication_incomplete` marker remains recovery-only, with `source_data_complete=false` in the summary, even if its status previously claimed complete. Missing files, invalid indexes, video/index mismatches, or conflicting receipts cause errors; the tool does not reconstruct missing data. A complete source requires an exact four-channel MP4/CSV inventory matching status/receipt. Do not use `--expected-cameras` to select a subset of a complete session: it may be rejected, and cannot turn partial data into complete data. Successful conversion is not proof of recording completeness; retain the original session and error information.
 
 ## 7. Advanced: CLI/YAML ROS1 Bag Recording
 
@@ -521,38 +595,126 @@ Drops apply to complete four-camera groups and set `data_complete=false`. Readab
 
 ## 8. View and Unpack a ROS1 Bag
 
-The runtime package includes `bin/rosbag_info.py`, requiring usable `/usr/bin/python3` on-device. After saving, view the bag status directly on-device:
+### 8.1 Inspect the Bag and Message Counts First
+
+Complete the {ref}`computer setup <offline-recording-tools>`, then run these commands in the same terminal at the source repository root:
+
+```bash
+BAG="$RECORDINGS/session-123.bag"
+DATASET="$RECORDINGS/session-123_bag_dataset"
+python3 scripts/rosbag_info.py "$BAG"
+python3 scripts/rosbag_info.py --yaml --header-freq "$BAG"
+```
+
+Plain output reports the path, bag version, recording start/end times, duration, size, total messages, types, and per-topic counts; YAML is convenient for further processing. Check the following topics instead of relying on file size:
+
+| Topic | Contents and checks |
+|---|---|
+| `/camera0/image/compressed` … `/camera3/image/compressed` | Four-channel JPEG; require equal nonzero counts and compare each camera with the recording result |
+| `/cameraN/camera_info` | Camera information; require all four cameras, but do not treat its message count as frame count |
+| `/cameraN/frame_metadata` | Per-frame source sequence, grouping, and exposure observations; compare with that camera's images |
+| `/imu/data` | Native six-axis `sensor_msgs/Imu`; require nonzero count and compare recording-admitted/written counts |
+| `/robobaton/imu/timing` | Per-sample native clocks, realtime conversion, and sequence/FSYNC diagnostics |
+| `/robobaton/session_config`, `/robobaton/session_status` | Session configuration and recording end state; retain for completeness assessment |
+
+`--header-freq` implies `--freq` and reads the entire bag. YAML `frequency` is the inverse median interval of bag-index **record times**, identified by `frequency_basis`; batched writes can make it much higher than sampling rate without implying an over-speed or damaged IMU. `header_frequency` separately uses `Header.stamp` from `sensor_msgs/Imu`, `CompressedImage`, and `CameraInfo`; all connections for a topic must share the same type and MD5. Other types, mixed schemas, fewer than two messages, or a nonpositive median period have no such value. Frequencies are calculated after sorting timestamps: they cannot check original publication order or prove losslessness or physical synchronization. Recording start/end times are not sampling boundaries either.
+
+For inspection **on the device** only, the runtime package includes a pure-Python tool. After saving has finished, use it without copying source to the device:
 
 ```bash
 DEMO_DIR=/root/demo  # change to the actual full runtime package directory
-cd ${DEMO_DIR}
-python3 bin/rosbag_info.py /root/data/robobaton/run_30fps.bag
-python3 bin/rosbag_info.py --yaml --freq /root/data/robobaton/run_30fps.bag
+cd "$DEMO_DIR"
+python3 bin/rosbag_info.py /root/demo/save_data/session-123.bag
 ```
 
-With `--freq`, `frequency` is the inverse median interval of bag-index **record times**, explicitly identified by `frequency_basis`. Batched writes can make it much higher than the sensor sampling rate; this does not mean the IMU ran too fast or the payload is damaged. `--header-freq` (implies `--freq`) reads `Header.stamp` from `sensor_msgs/Imu`, `CompressedImage`, and `CameraInfo`, reporting its frequency separately as `header_frequency`. All connections of a topic must share the same type and MD5. Other types, mixed schemas, fewer than two messages, or a nonpositive median period have no such value. Intervals are computed after sorting timestamps; this cannot check publication order or prove losslessness or hardware synchronization. Scanning reads the complete bag; original record-time statistics retain their meaning.
+Replace the bag path with the actual final path; do not mix this device terminal with the computer terminal. The tool requires usable `/usr/bin/python3`, not ROS.
+
+### 8.2 Extract Four-Camera JPEGs, IMU, and Camera Information
+
+Back at the **source repository root on your computer**, reuse `BAG` and `DATASET` from 8.1:
 
 ```bash
-python3 bin/rosbag_info.py --yaml --header-freq /root/data/robobaton/run_30fps.bag
+python3 scripts/rosbag_extract.py "$BAG" "$DATASET"
+python3 -m json.tool "$DATASET/conversion_summary.json"
+head -n 3 "$DATASET/imu.csv"
 ```
 
-Using the host repository script on the Host:
+```text
+session-123_bag_dataset/
+├── camera0/ ... camera3/       # <Header.stamp as integer nanoseconds>.jpg
+├── imu.csv
+├── camera_params.yaml
+└── conversion_summary.json
+```
+
+- Existing compressed JPEG payloads are written directly without re-encoding. Filenames use message `Header.stamp`, not bag record time. A repeated timestamp within one camera gets a `_<sequence>` suffix; repeated timestamp and sequence cause failure rather than overwriting images. Check sequence and original order against the bag/metadata; filename sorting alone cannot establish continuity.
+- `imu.csv` starts with `timestamp_ns,sequence,frame_id` from the `/imu/data` Header, followed by orientation, angular velocity, linear acceleration, and their covariances. Angular velocity is in `rad/s`, acceleration in `m/s²`. Orientation is unavailable: these columns are not an estimated attitude. The CSV **does not contain** extended timing, temperature, or FSYNC columns; export `/robobaton/imu/timing` separately for timing diagnostics. This is not the same format as native MP4 `imu.csv`.
+- `camera_params.yaml` comes from each `CameraInfo`, retaining the supplied dimensions and matrices. Its presence does not establish valid calibration or estimate intrinsics/extrinsics automatically.
+- `image_messages_by_camera` and `imu_messages` in `conversion_summary.json` should equal their corresponding topic counts from info; four-channel image counts should also be equal and nonzero. Check `duplicate_image_timestamps`. `ignored_messages` includes unextracted metadata/timing/session messages, not evidence that they were lost or damaged.
+
+By default the extractor requires images and CameraInfo for all four cameras, but **does not prove source recording completeness, require nonzero IMU count, or check final session state automatically**. It produces no image timestamp CSV, exposure, or timing sidecar. Continue below if you need that metadata, and retain the original bag.
+
+### 8.3 Export Timestamp, Exposure, and Session JSON Metadata
+
+Run this directly in the same computer terminal. It reuses the official script's bag reader without requiring ROS, writing JSON from `std_msgs/String` messages to a new `metadata/` directory. Each row retains independent bag `record_time_ns` outside `data`; `data` preserves the original message fields and integer precision:
 
 ```bash
-NON_ROS_ROOT="$HOME/RoboBaton_4p_demo"  # change to the actual repository directory
-cd ${NON_ROS_ROOT}
-python3 scripts/rosbag_info.py /root/data/robobaton/run_30fps.bag
+python3 - "$BAG" "$DATASET/metadata" <<'PY'
+import json
+import struct
+import sys
+from contextlib import ExitStack
+from pathlib import Path
+
+sys.path.insert(0, str(Path("scripts").resolve()))
+from rosbag_info import iter_bag_messages
+
+bag, destination = sys.argv[1:]
+output = Path(destination)
+output.mkdir()  # Stop if it exists; do not overwrite
+names = {
+    f"/camera{camera}/frame_metadata": f"camera{camera}_frame_metadata.jsonl"
+    for camera in range(4)
+}
+names.update({
+    "/robobaton/imu/timing": "imu_timing.jsonl",
+    "/robobaton/session_config": "session_config.jsonl",
+    "/robobaton/session_status": "session_status.jsonl",
+})
+with ExitStack() as stack:
+    streams = {
+        topic: stack.enter_context((output / name).open("x", encoding="utf-8"))
+        for topic, name in names.items()
+    }
+    for message in iter_bag_messages(bag):
+        if message.connection.topic not in streams:
+            continue
+        payload = message.payload
+        if message.connection.datatype != "std_msgs/String" or len(payload) < 4:
+            raise ValueError("expected a serialized std_msgs/String")
+        length, = struct.unpack_from("<I", payload)
+        if length != len(payload) - 4:
+            raise ValueError("invalid std_msgs/String length")
+        row = {
+            "record_time_ns": message.timestamp_ns,
+            "data": json.loads(payload[4:].decode("utf-8")),
+        }
+        streams[message.connection.topic].write(json.dumps(row, ensure_ascii=False) + "\n")
+print(output)
+PY
+
+head -n 1 "$DATASET/metadata/camera0_frame_metadata.jsonl"
+head -n 1 "$DATASET/metadata/imu_timing.jsonl"
+cat "$DATASET/metadata/session_status.jsonl"
 ```
 
-On your development computer, use the script in the Demo source to extract IMU CSV, camera parameters, and four-channel JPEG:
+Output contains four `cameraN_frame_metadata.jsonl` files plus `imu_timing.jsonl`, `session_config.jsonl`, and `session_status.jsonl`. An empty file means no messages were exported for that topic, not that metadata is complete. A failed command may leave partial exports; do not treat them as successful, and choose a new metadata directory when retrying.
 
-```bash
-python3 scripts/rosbag_extract.py \
-  /root/data/robobaton/run_30fps.bag \
-  /root/data/robobaton/run_30fps_dataset
-```
+In bag metadata, `data.camera_id` identifies the camera, `data.camera_timestamp_ns` matches the image Header timestamp/filename, and `data.sequence` matches the image Header sequence and filename suffix used for repeated timestamps. Use `data.source_group_order` to compare retained groups and drop spacing across cameras, not source `frame_id` as a file index; do not substitute outer `record_time_ns` for acquisition time. Check `data.exposure.status` before interpreting exposure. IMU timing `data.generation/data.sample_sequence` distinguishes sessions and order; compare `data.sample_realtime_ns` with the `/imu/data` Header (`timestamp_ns` in the extracted IMU CSV). Retain native MONOTONIC, independent RAW, and bridge observations, without subtracting across clock domains. See [Data Contracts](../development/data-contracts.md) for fields and association limits.
 
-The output directory must not exist. The current tool supports uncompressed, fully-indexed ROS1 bag v2.0; `.partial.bag` can be used for recovery analysis but cannot be upgraded to complete data.
+### 8.4 Completeness and Recovery Limits
+
+These tools support only **uncompressed ROS1 bag v2.0 with a finalized index**. Unindexed or truncated files cannot be extracted directly. A finalized, readable `.partial.bag` can be analyzed for recovery using a new dataset directory, but readability, successful extraction, or equal four-channel counts cannot upgrade it to complete data. The extraction summary makes no source-completeness claim. Combine the final result, session status, IMU health, and actual message/sequence checks in sections 1.4 / 7.4. Do not merely rename a suffix or remove missing channels/error information to make checks pass.
 
 (persistence-fps-boundary)=
 

@@ -114,15 +114,16 @@
 
 ```bash
 DEVICE_IP='<设备IP>'
-mkdir -p ./recordings
+RECORDINGS="$HOME/recordings"
+mkdir -p "$RECORDINGS"
 
 # ROS bag：复制一个文件
 REMOTE_PATH='/root/demo/save_data/session-123.bag'
-scp "root@${DEVICE_IP}:${REMOTE_PATH}" ./recordings/
+scp "root@${DEVICE_IP}:${REMOTE_PATH}" "$RECORDINGS/"
 
 # MP4：复制整个 session 目录（按实际格式二选一）
 REMOTE_PATH='/root/demo/save_data/session-123'
-scp -r "root@${DEVICE_IP}:${REMOTE_PATH}" ./recordings/
+scp -r "root@${DEVICE_IP}:${REMOTE_PATH}" "$RECORDINGS/"
 ```
 
 TF 录制同样使用详情中的 `/mnt/sdcard/recordings/...` 实际路径。仅在复制并核对数据后再清理已确认的历史会话；录制中不要删除 staging、marker 或目标路径。MP4 离线转 JPEG 见第 6 节，bag 查看与解包见第 8 节。
@@ -383,34 +384,107 @@ MP4 使用名义播放帧率，`cameraN_timestamps.csv` 按 `frame_index` 关联
 
 退出码 2、`published_partial`、`.partial` 目录、marker 或 receipt 不匹配都不是完整 session。
 
-## 6. MP4 转换为时间戳命名 JPEG
+(offline-recording-tools)=
+## 6. 电脑端准备与 MP4 提取
 
-离线转换应在有完整 `ffmpeg` 和 `ffprobe` 的 Host 上执行。运行包内的 ffprobe helper 不能替代离线工具。
+### 6.1 共用准备：主机、脚本与目录
+
+本节和第 8 节都在**电脑终端**处理第 1.6 节取回的数据，不在正在录制的设备上解包。以下使用 Linux / WSL 的 Bash；MP4 脚本发布输出时需要主机 libc 和文件系统支持 `renameat2(RENAME_NOREPLACE)`。先准备与设备运行包配套的 [non-ROS Demo 源码](../development/open-source-build.md)，保留完整 `scripts/` 目录；`rosbag_extract.py` 会导入同目录的 `rosbag_info.py`。
+
+| 操作 | 主机依赖 |
+|---|---|
+| 查看 bag、提取 bag、导出下文 JSON 元数据 | Python 3 标准库，无需安装 ROS、`rosbag` Python 包或 PyYAML |
+| MP4 转 JPEG | Python 3，加 PATH 中完整的 `ffmpeg` 和 `ffprobe`（含 H.264 解码与 JPEG 编码） |
+
+Ubuntu / Debian 可安装所需主机工具：
 
 ```bash
-NON_ROS_ROOT="$HOME/RoboBaton_4p_demo"  # 改成实际仓库目录
-cd ${NON_ROS_ROOT}
+sudo apt-get update
+sudo apt-get install -y python3 ffmpeg
+```
+
+在同一个终端设置目录。`NON_ROS_ROOT` 是电脑上的源码仓库，`RECORDINGS` 是电脑上的录制数据目录；两者都不是设备端的 `/root/demo`：
+
+```bash
+NON_ROS_ROOT="$HOME/RoboBaton_4p_demo"  # 改成实际源码仓库目录
+RECORDINGS="$HOME/recordings"          # 改成实际复制目的目录
+cd "$NON_ROS_ROOT"
+python3 --version
+```
+
+以下 `session-123` 均须替换为实际复制的文件/目录名。原始数据只读保留，提取到另一个**尚不存在**的输出目录；不要预先创建 dataset 目录，也不要覆盖上一次结果。开始前检查电脑目标盘空间，计入原件、四路 JPEG 及转换临时目录；JPEG 数据量可能明显大于 MP4。
+
+### 6.2 转换四路 MP4
+
+```bash
+SESSION="$RECORDINGS/session-123"
+DATASET="$RECORDINGS/session-123_mp4_dataset"
 command -v ffmpeg
 command -v ffprobe
+ffmpeg -version | sed -n '1p'
+ffprobe -version | sed -n '1p'
 
-python3 scripts/mp4_extract.py \
-  /root/data/robobaton/run_30fps_mp4 \
-  /root/data/robobaton/run_30fps_mp4_dataset
+python3 scripts/mp4_extract.py "$SESSION" "$DATASET"
+python3 -m json.tool "$DATASET/conversion_summary.json"
+
+# 转换工具不复制曝光文件；需要曝光时单独保留这份原始输入观测
+cp -n "$SESSION/exposure.jsonl" "$DATASET/exposure.jsonl"
 ```
 
-恢复数据也可转换：
+不要加载板端运行包的 `env.sh` 来处理离线数据；包内 `ffprobe` helper 不能替代这里的完整工具。每次 `ffmpeg` / `ffprobe` 调用默认超时 `1800` 秒；确需调整时在提取命令后加 `--tool-timeout-seconds <seconds>`，将占位符替换为秒数。
+
+成功后目录如下；原始 MP4 不会复制到 dataset：
+
+```text
+session-123_mp4_dataset/
+├── camera0/ ... camera3/              # 每路 <timestamp_ns>.jpg
+├── camera0_timestamps.csv ... camera3_timestamps.csv
+├── imu.csv
+├── camera_params.yaml
+├── session_status.json
+├── publication_receipt.json          # 源目录有匹配 receipt 时复制
+├── conversion_summary.json
+└── exposure.jsonl                    # 由上面的 cp 单独复制
+```
+
+- JPEG 是 H.264 解码后重新编码的图片，不是 bag 内的原始 JPEG；文件名精确使用该路 timestamp CSV 的整数 `timestamp_ns`，其含义仍是微秒量化的 realtime 组时间，而非逐路原始纳秒时间。
+- `cameraN_timestamps.csv` 原样复制，列为 `frame_index,timestamp_ns,key_frame,encoded_bytes`；`frame_index` 从 `0` 连续计数。工具检查索引、MP4 时间标签及解码帧数一一对应，不能只用视频时长乘以 fps 估算张数。
+- `imu.csv` 原样复制，保留 `sample_realtime_ns`、原生时钟、会话/样本序号、六轴、温度、时钟转换及 FSYNC 诊断列；不会重采样或改成 bag 提取器的精简 CSV 格式。
+- 用 `camera_id` 和 `group_timestamp_ns // 1000 * 1000` 对照曝光与该路 CSV；输入曝光观测可能比实际编码帧多。先检查 `exposure.status` 再使用 `duration_ns`，`status=0` 不是零曝光，`status=1` 也不证明该帧实际生效曝光。
+
+在同一终端按 CSV 的整数时间戳定位每路第一张图片。不要经浮点秒换算文件名。此例只检查四个首帧文件，不检查全程完整性。
+
+```bash
+python3 - "$DATASET" <<'PY'
+import csv
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+for camera in range(4):
+    with (root / f"camera{camera}_timestamps.csv").open(newline="") as f:
+        row = next(csv.DictReader(f))
+    timestamp = int(row["timestamp_ns"])
+    image = root / f"camera{camera}" / f"{timestamp}.jpg"
+    if not image.is_file():
+        raise FileNotFoundError(image)
+    print(camera, row["frame_index"], timestamp, image)
+PY
+```
+
+### 6.3 核对转换结果与恢复边界
+
+检查 `conversion_summary.json` 的 `images_by_camera`、`total_images`、`video_streams` 中的 `decoded_frames` 及各路首末时间，与 CSV 数据行数和源录制结果对照。默认提取四路 `0,1,2,3`；完整数据还应满足四路张数相等且非零，以及第 1.4 / 5.3 节的录制判据。`source_outcome=published_complete`、`source_data_complete=true`、`source_inventory_complete=true` 和 `source_publication_incomplete_marker=false` 是转换器对源发布状态的核对，不能代替 IMU 健康、序号和载荷检查。
+
+已完成收尾且具备所需 sidecar、视频和索引的恢复目录也可尝试转换，须另选输出目录：
 
 ```bash
 python3 scripts/mp4_extract.py \
-  /root/data/robobaton/run_30fps_mp4.partial \
-  /root/data/robobaton/run_30fps_mp4_recovery_dataset
+  "$RECORDINGS/session-123.partial" \
+  "$RECORDINGS/session-123_recovery_dataset"
 ```
 
-但 `conversion_summary.json` 会保留源 outcome，且 `source_data_complete=false`；转换成功不等于源数据完整。
-
-默认要求四路 `0,1,2,3`。完整源必须与 status/receipt 中记录的四路 MP4 和时间戳文件清单精确一致；使用 `--expected-cameras` 只选子集，不能使不完整源成为完整数据。
-
-输出目录必须不存在；即使转换期间有其他程序创建了同名目录，也不会覆盖。
+`.partial` 或存在 `.publication_incomplete` marker 的源始终是恢复数据，摘要中的 `source_data_complete=false`，即使源 status 曾写为 complete。缺文件、索引不合法、视频/索引不匹配或 receipt 冲突会报错，不会补造缺失数据。完整源要求 status/receipt 与四路 MP4/CSV 清单精确一致；不要对完整会话用 `--expected-cameras` 选子集，它可能直接被拒绝，也不能用它把部分数据变成完整数据。转换成功不等于录制完整，原始 session 和错误信息仍须保留。
 
 ## 7. 进阶：CLI/YAML 保存 ROS1 bag
 
@@ -523,38 +597,126 @@ success=yes
 
 ## 8. 查看和解包 ROS1 bag
 
-运行包包含 `bin/rosbag_info.py`，需要板端可用的 `/usr/bin/python3`。保存完成后可直接在板端查看 bag 状态：
+### 8.1 先查包与消息数
+
+先完成{ref}`电脑端准备 <offline-recording-tools>`，在源码仓库根目录的同一个终端执行：
+
+```bash
+BAG="$RECORDINGS/session-123.bag"
+DATASET="$RECORDINGS/session-123_bag_dataset"
+python3 scripts/rosbag_info.py "$BAG"
+python3 scripts/rosbag_info.py --yaml --header-freq "$BAG"
+```
+
+普通输出给出路径、bag 版本、起止记录时间、时长、大小、消息总数、类型以及每个 topic 的数量；YAML 便于后续读取。应核对以下 topic，而不是只看文件大小：
+
+| Topic | 内容与核对重点 |
+|---|---|
+| `/camera0/image/compressed` … `/camera3/image/compressed` | 四路 JPEG；消息数相等且非零，并与录制结果逐路比较 |
+| `/cameraN/camera_info` | 每路相机信息；须四路齐全，不用它的消息数当帧数 |
+| `/cameraN/frame_metadata` | 逐帧源序号、分组和曝光观测；与对应相机图像核对 |
+| `/imu/data` | 原始六轴的 `sensor_msgs/Imu`，数量非零并与录制接收/写入计数核对 |
+| `/robobaton/imu/timing` | 逐样本原生时钟、realtime 转换与序号/FSYNC 诊断 |
+| `/robobaton/session_config`、`/robobaton/session_status` | 本次配置及录制结束状态；保留用于完整性判断 |
+
+`--header-freq` 隐含 `--freq` 并读取完整 bag。YAML 的 `frequency` 是 bag index **record time** 相邻间隔中位数的倒数（`frequency_basis` 明示基准）；批量写入可使它远高于采样率，不表示 IMU 超速或损坏。`header_frequency` 另用 `sensor_msgs/Imu`、`CompressedImage`、`CameraInfo` 的 `Header.stamp`；同一 topic 的所有 connection 必须类型与 MD5 一致。其他类型、混合 schema、不足两条或中位周期非正时无该值。频率在时间戳排序后计算，不能用来检查原发布顺序、证明无丢样或物理同步；起止记录时间也不是采样边界。
+
+若只需在**设备端**查包，停止保存后可用运行包附带的纯 Python 工具，无需传回源码：
 
 ```bash
 DEMO_DIR=/root/demo  # 改成实际完整运行包目录
-cd ${DEMO_DIR}
-python3 bin/rosbag_info.py /root/data/robobaton/run_30fps.bag
-python3 bin/rosbag_info.py --yaml --freq /root/data/robobaton/run_30fps.bag
+cd "$DEMO_DIR"
+python3 bin/rosbag_info.py /root/demo/save_data/session-123.bag
 ```
 
-`--freq` 的 `frequency` 是 bag index **record time** 相邻间隔中位数的倒数，输出 `frequency_basis` 明示该基准。批量写入时可远高于传感器采样率，不表示 IMU 超速或载荷损坏。`--header-freq`（隐含 `--freq`）读取 `sensor_msgs/Imu`、`CompressedImage`、`CameraInfo` 的 `Header.stamp`，将频率另列为 `header_frequency`；同一 topic 的所有 connection 必须类型与 MD5 一致。其他类型、混合 schema 或不足两条／中位周期非正时无该数值。时间戳排序后计算相邻间隔，不能据此检查发布顺序、证明无丢样或硬件同步；扫描需要读取完整 bag，原 record-time 统计含义不变。
+把路径换成实际最终路径；设备端命令不与电脑端终端混用。该工具需要可用的 `/usr/bin/python3`，也不依赖 ROS。
+
+### 8.2 提取四目 JPEG、IMU 和相机信息
+
+回到**电脑端源码仓库根目录**，沿用 8.1 的 `BAG`、`DATASET`：
 
 ```bash
-python3 bin/rosbag_info.py --yaml --header-freq /root/data/robobaton/run_30fps.bag
+python3 scripts/rosbag_extract.py "$BAG" "$DATASET"
+python3 -m json.tool "$DATASET/conversion_summary.json"
+head -n 3 "$DATASET/imu.csv"
 ```
 
-在 Host 使用开发机仓库脚本时：
+```text
+session-123_bag_dataset/
+├── camera0/ ... camera3/       # 每路 <Header.stamp 纳秒整数>.jpg
+├── imu.csv
+├── camera_params.yaml
+└── conversion_summary.json
+```
+
+- JPEG 是 bag 内已有压缩载荷直接写出，不重新编码。文件名来自该消息 `Header.stamp`，不是 bag record time。某路重复时间戳时附加 `_<sequence>`；时间戳与 sequence 都重复则失败，不覆盖已有图像。序号与原始顺序仍应对照 bag/metadata，不能只按文件名排序判断连续性。
+- `imu.csv` 的 `timestamp_ns,sequence,frame_id` 来自 `/imu/data` Header，后接姿态、角速度、线加速度及各自协方差；角速度单位 `rad/s`，加速度单位 `m/s²`。姿态不可用，不能把 orientation 列当成已解算姿态。它**不包含**扩展 timing、温度或 FSYNC 列；这些时间诊断须另导出 `/robobaton/imu/timing`，不要与 MP4 原生 `imu.csv` 混为一种格式。
+- `camera_params.yaml` 来自各路 `CameraInfo`，保留消息提供的尺寸和矩阵；文件存在不表示已有有效标定，不会自动估计内外参。
+- `conversion_summary.json` 的 `image_messages_by_camera`、`imu_messages` 应分别等于 info 的对应 topic 消息数，四路图像数还应相等且非零。检查 `duplicate_image_timestamps`；`ignored_messages` 包含未提取的 metadata/timing/session 消息，不代表这些消息丢失或损坏。
+
+提取器默认要求四路图像及 CameraInfo，但**不会据此证明源录制完整，也不会要求 IMU 数量非零或自动检查最终状态**。它不输出图像 timestamp CSV、曝光或 timing sidecar；需要这些元数据时继续下一步，并保留原始 bag。
+
+### 8.3 导出时间戳、曝光与会话 JSON 元数据
+
+以下在同一个电脑终端直接运行，复用正式脚本的 bag 读取器，不需要 ROS。它把 `std_msgs/String` 中的 JSON 逐条写入新建的 `metadata/`，外层同时保留独立的 bag `record_time_ns`，内层 `data` 保留原消息字段及整数精度：
 
 ```bash
-NON_ROS_ROOT="$HOME/RoboBaton_4p_demo"  # 改成实际仓库目录
-cd ${NON_ROS_ROOT}
-python3 scripts/rosbag_info.py /root/data/robobaton/run_30fps.bag
+python3 - "$BAG" "$DATASET/metadata" <<'PY'
+import json
+import struct
+import sys
+from contextlib import ExitStack
+from pathlib import Path
+
+sys.path.insert(0, str(Path("scripts").resolve()))
+from rosbag_info import iter_bag_messages
+
+bag, destination = sys.argv[1:]
+output = Path(destination)
+output.mkdir()  # 已存在则停止，避免覆盖
+names = {
+    f"/camera{camera}/frame_metadata": f"camera{camera}_frame_metadata.jsonl"
+    for camera in range(4)
+}
+names.update({
+    "/robobaton/imu/timing": "imu_timing.jsonl",
+    "/robobaton/session_config": "session_config.jsonl",
+    "/robobaton/session_status": "session_status.jsonl",
+})
+with ExitStack() as stack:
+    streams = {
+        topic: stack.enter_context((output / name).open("x", encoding="utf-8"))
+        for topic, name in names.items()
+    }
+    for message in iter_bag_messages(bag):
+        if message.connection.topic not in streams:
+            continue
+        payload = message.payload
+        if message.connection.datatype != "std_msgs/String" or len(payload) < 4:
+            raise ValueError("expected a serialized std_msgs/String")
+        length, = struct.unpack_from("<I", payload)
+        if length != len(payload) - 4:
+            raise ValueError("invalid std_msgs/String length")
+        row = {
+            "record_time_ns": message.timestamp_ns,
+            "data": json.loads(payload[4:].decode("utf-8")),
+        }
+        streams[message.connection.topic].write(json.dumps(row, ensure_ascii=False) + "\n")
+print(output)
+PY
+
+head -n 1 "$DATASET/metadata/camera0_frame_metadata.jsonl"
+head -n 1 "$DATASET/metadata/imu_timing.jsonl"
+cat "$DATASET/metadata/session_status.jsonl"
 ```
 
-在开发机上，使用 Demo 源码中的脚本解包为 IMU CSV、相机参数和四路 JPEG：
+输出为四个 `cameraN_frame_metadata.jsonl`、`imu_timing.jsonl`、`session_config.jsonl` 和 `session_status.jsonl`。空文件表示对应 topic 没有导出的消息，不能当作元数据齐全。命令报错时可能留下部分导出，不能当作成功；重试时换新的 metadata 目录。
 
-```bash
-python3 scripts/rosbag_extract.py \
-  /root/data/robobaton/run_30fps.bag \
-  /root/data/robobaton/run_30fps_dataset
-```
+bag metadata 中的 `data.camera_id` 指定相机，`data.camera_timestamp_ns` 对应图像 Header 时间/文件名，`data.sequence` 对应图像 Header 序号及重复时间戳时的文件名后缀。用 `data.source_group_order` 比较四路保留组及丢组间隔，不把源 `frame_id` 当文件索引，也不要用外层 `record_time_ns` 替代采集时间。读取 `data.exposure.status` 后再解释曝光。IMU timing 的 `data.generation/data.sample_sequence` 用于区分会话和顺序，`data.sample_realtime_ns` 对照 `/imu/data` Header（即提取后 IMU CSV 的 `timestamp_ns`）；保留原生 MONOTONIC、独立 RAW 和桥接观测，不跨时钟域直接相减。字段与关联边界见[数据合同](../development/data-contracts.md)。
 
-输出目录必须不存在。当前工具支持未压缩、索引完整的 ROS1 bag v2.0；`.partial.bag` 可用于恢复分析，但不能因此升级为完整数据。
+### 8.4 完整性与恢复边界
+
+上述工具只支持**未压缩、索引已完成的 ROS1 bag v2.0**；缺索引或截断文件不能直接提取。已经封口且可读的 `.partial.bag` 可换一个全新 dataset 目录尝试恢复分析，但可读、提取成功、四路计数相等都不能把它升级为完整数据。解包摘要没有源完整性承诺；完整录制须结合第 1.4 / 7.4 节的最终结果、session status、IMU 健康及实际消息/序号核对。不要只改后缀，也不要为让检查通过而删掉缺路或错误信息。
 
 (persistence-fps-boundary)=
 
